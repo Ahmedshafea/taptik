@@ -28,9 +28,17 @@ export function maskPhone(value: string | null | undefined): string | null {
   return `•••••${digits.slice(-3)}`;
 }
 
-/** Client IP for rate limiting. Behind a proxy the first X-Forwarded-For entry wins. */
+/**
+ * Client IP for rate limiting. Forwarding headers can be typed by anyone, so
+ * they are only read where a proxy in front of the app sets them itself:
+ * on Vercel (which overwrites X-Forwarded-For and X-Real-IP on every request),
+ * or when TRUST_PROXY=1 says a reverse proxy does the same. Anywhere else the
+ * headers are ignored and every caller shares one bucket.
+ */
 export function clientIp(headers: Headers): string {
-  const forwarded = headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]!.trim();
-  return headers.get('x-real-ip') ?? 'local';
+  const behindTrustedProxy = process.env.VERCEL === '1' || process.env.TRUST_PROXY === '1';
+  if (!behindTrustedProxy) return 'direct';
+  const real = headers.get('x-real-ip') ?? headers.get('x-vercel-forwarded-for') ?? headers.get('x-forwarded-for');
+  if (real) return real.split(',')[0]!.trim();
+  return 'unknown';
 }

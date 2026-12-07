@@ -35,7 +35,17 @@ function fresh(now: number): Entry {
 function entryFor(key: string, now: number): Entry {
   let entry = store.get(key);
   if (!entry) {
-    if (store.size >= MAX_KEYS) store.clear();
+    if (store.size >= MAX_KEYS) {
+      // Drop the oldest tenth. Never wipe everything: that would lift every
+      // active lockout for anyone able to send 5,000 distinct keys.
+      let drop = Math.ceil(MAX_KEYS / 10);
+      for (const [oldKey, oldEntry] of store) {
+        if (drop <= 0) break;
+        if (oldEntry.blockedUntil > now) continue;
+        store.delete(oldKey);
+        drop -= 1;
+      }
+    }
     entry = fresh(now);
     store.set(key, entry);
   }

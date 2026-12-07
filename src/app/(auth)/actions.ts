@@ -32,8 +32,8 @@ export type ResetState = { error?: string | null };
 
 /**
  * Forgot password. The answer is the same whether or not the address exists.
- * When no email provider is configured (a local install), the link is shown on
- * the page so the owner can still get back in.
+ * When no email provider is configured, the link goes to the server log; only
+ * the local dev server (`next dev`) also shows it on the page.
  */
 export async function requestResetAction(_prev: ResetRequestState, formData: FormData): Promise<ResetRequestState> {
   const email = String(formData.get('email') ?? '').trim();
@@ -62,7 +62,11 @@ export async function requestResetAction(_prev: ResetRequestState, formData: For
     if (result.sent) return { ok: true, link: null };
   }
 
-  return { ok: true, link };
+  // No email went out. The link is never shown to whoever typed the address:
+  // that would let anyone reset anyone's password. It is written to the server
+  // log for the operator, and shown on the page only by the local dev server.
+  console.warn(`[password-reset] no email provider configured; reset link for ${user.email}: ${link}`);
+  return { ok: true, link: process.env.NODE_ENV === 'development' ? link : null };
 }
 
 /** Sets a new password from a one-hour, single-use token, then ends every old session. */

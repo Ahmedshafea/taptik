@@ -13,6 +13,9 @@ const LOGIN_MAX_PER_WINDOW = 10;
 const FAILURE_THRESHOLD = 5;
 const FAILURE_SPAN_MS = 10 * 60_000;
 const BLOCK_MS = 15 * 60_000;
+/** Per-account cap that does not depend on the caller's address. */
+const ACCOUNT_FAILURE_THRESHOLD = 10;
+const ACCOUNT_FAILURE_SPAN_MS = 15 * 60_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -49,7 +52,8 @@ export async function POST(request: Request) {
   const fail = (reason: string) => NextResponse.redirect(`${origin}/login?error=${reason}`, 303);
 
   const key = `${ip}|${email.toLowerCase()}`;
-  const blocked = blockedFor('login', key);
+  const accountKey = email.toLowerCase();
+  const blocked = Math.max(blockedFor('login', key), blockedFor('login-account', accountKey));
   if (blocked > 0) return tooMany(blocked);
 
   const burst = hit('login', key, { windowMs: LOGIN_WINDOW_MS, max: LOGIN_MAX_PER_WINDOW, dayMax: 400 });
@@ -64,7 +68,12 @@ export async function POST(request: Request) {
       spanMs: FAILURE_SPAN_MS,
       blockMs: BLOCK_MS,
     });
-    if (outcome.blocked) return tooMany(BLOCK_MS / 1000);
+    const accountOutcome = registerFailure('login-account', accountKey, {
+      threshold: ACCOUNT_FAILURE_THRESHOLD,
+      spanMs: ACCOUNT_FAILURE_SPAN_MS,
+      blockMs: BLOCK_MS,
+    });
+    if (outcome.blocked || accountOutcome.blocked) return tooMany(BLOCK_MS / 1000);
     if (outcome.delayMs > 0) await sleep(outcome.delayMs);
     return fail('credentials');
   }
@@ -73,6 +82,7 @@ export async function POST(request: Request) {
   if (staff && staff.status === 'disabled') return fail('disabled');
 
   clearFailures('login', key);
+  clearFailures('login-account', accountKey);
   const token = await createSession(user.id, SESSION_DAYS, {
     userAgent: request.headers.get('user-agent'),
     ip,

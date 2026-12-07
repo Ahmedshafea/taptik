@@ -1633,7 +1633,11 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
         icon: section.icon,
         items: items
           .filter((item) => item.section_id === section.id)
-          .map((item) => ({ ...item, option_groups: groupsByItem.get(item.id) ?? [] })),
+          // A group with no options yet is hidden: shown as required, it would make the item impossible to order.
+          .map((item) => ({
+            ...item,
+            option_groups: (groupsByItem.get(item.id) ?? []).filter((group) => group.options.length > 0),
+          })),
       }))
       .filter((section) => section.items.length > 0),
     loyalty_slug: program?.join_enabled ? program.slug : null,
@@ -1657,9 +1661,11 @@ function mapOrderItem(row: Record<string, unknown>): OrderItem {
 
 async function attachOrderOptions(merchantId: string, orders: Order[]): Promise<Order[]> {
   if (orders.length === 0) return orders;
+  const orderIds = orders.map((order) => order.id);
   const rows = await all<Record<string, unknown>>(
-    `select order_item_id, group_name, option_name, price_delta from order_item_options where merchant_id = ?`,
-    [merchantId]
+    `select order_item_id, group_name, option_name, price_delta from order_item_options
+      where merchant_id = ? and order_id in (${orderIds.map(() => '?').join(',')})`,
+    [merchantId, ...orderIds]
   );
   const byItem = new Map<string, { group_name: string; option_name: string; price_delta: number }[]>();
   for (const row of rows) {

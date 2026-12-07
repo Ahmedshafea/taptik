@@ -135,10 +135,17 @@ export default async function OrdersPage() {
 
                 <ul className="mt-3 space-y-1 text-sm">
                   {order.items.map((item) => (
-                    <li key={item.id} className="flex items-center justify-between gap-2">
-                      <span className="min-w-0 flex-1 truncate">
-                        {item.name_ar}
-                        <span className="ms-1 text-xs text-muted-foreground">× {item.qty}</span>
+                    <li key={item.id} className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">
+                          {item.name_ar}
+                          <span className="ms-1 text-xs text-muted-foreground">× {item.qty}</span>
+                        </span>
+                        {item.options && item.options.length > 0 ? (
+                          <span className="block text-xs font-semibold text-foreground/80">
+                            {item.options.map((option) => option.option_name).join(' · ')}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {formatMoney(item.unit_price * item.qty, order.currency ?? 'SAR', locale)}
