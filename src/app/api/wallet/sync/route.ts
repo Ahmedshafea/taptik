@@ -1,4 +1,5 @@
 import { requireRole } from '@/lib/auth';
+import { sameSecret } from '@/lib/cron-auth';
 import { drainWalletQueue } from '@/lib/wallet/sync';
 import { drainMessageDeliveries } from '@/lib/wallet/messages';
 
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   const secret = process.env.WALLET_CRON_SECRET;
   const sent = request.headers.get('x-cron-secret');
-  if (!(secret && sent && sent === secret)) await requireRole(['owner', 'manager']);
+  if (!(secret && sameSecret(sent, secret))) await requireRole(['owner', 'manager']);
   const result = await drainWalletQueue(25);
   const messages = await drainMessageDeliveries(25);
   return Response.json({ ...result, messages });

@@ -450,7 +450,7 @@
     "delete": "Delete",
     "keepValue": "Leave empty to keep the current value",
     "maskedNote": "Secrets stay on the server; only the last 4 characters are shown here.",
-    "envNote": "No keys are required to run the app. The database is the local file data/app.db; keys you add here stay on the server and are never sent to the browser.",
+    "envNote": "Only the database link (Postgres) is required to run the app. Keys you add here stay on the server and are never sent to the browser.",
     "links": "Hosting and domain links",
     "addLink": "Add link",
     "linkLabel": "Label",
@@ -1221,7 +1221,8 @@
     "nameRequired": "Enter your name.",
     "phoneRequired": "Invalid mobile number. Use this format: {example}",
     "addressRequired": "Enter the full delivery address.",
-    "deliveryOff": "Delivery is not available right now."
+    "deliveryOff": "Delivery is not available right now.",
+    "ordersOff": "This place isn't taking online orders right now. Please order from the staff."
   },
   "menuSettings": {
     "title": "Menu settings",

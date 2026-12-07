@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -9,9 +10,12 @@ import { CardActions } from './card-actions';
 
 export const dynamic = 'force-dynamic';
 
+// metadata, viewport and the page share one read per request
+const loadCardByCode = cache(getCardByCode);
+
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
   const { code } = await params;
-  const found = await getCardByCode(code);
+  const found = await loadCardByCode(code);
   const bg = found?.program.background_color.replace('#', '') ?? '0f172a';
 
   return {
@@ -24,13 +28,13 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
 
 export async function generateViewport({ params }: { params: Promise<{ code: string }> }): Promise<Viewport> {
   const { code } = await params;
-  const found = await getCardByCode(code);
+  const found = await loadCardByCode(code);
   return { themeColor: found?.program.background_color ?? '#0f172a' };
 }
 
 export default async function CardPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const found = await getCardByCode(code);
+  const found = await loadCardByCode(code);
   if (!found) notFound();
 
   const t = await getTranslations('card');

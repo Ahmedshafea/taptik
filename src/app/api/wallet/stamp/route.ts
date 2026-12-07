@@ -21,7 +21,8 @@ export async function GET(request: Request) {
 
   const png = stampHeroPng({
     count,
-    total: Number(params.get('total')) || program?.stamps_required || 9,
+    // the card image never draws more than 30 stamps, whatever the link says
+    total: Math.max(1, Math.min(30, Number(params.get('total')) || program?.stamps_required || 9)),
     background: program?.background_color ?? '#0f172a',
     foreground: program?.text_color ?? '#ffffff',
   });

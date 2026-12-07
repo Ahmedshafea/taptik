@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Banknote, Bike, Clock, MapPin, Phone, Receipt, Utensils } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
+import { merchantTimeZone } from '@/lib/timezone';
 import { listFinishedOrders, listLiveOrders } from '@/lib/repo';
 import { LiveRefresh } from '@/components/live-refresh';
 import { Elapsed } from '@/components/elapsed';
@@ -32,11 +33,11 @@ export default async function OrdersPage() {
   const branchId = staff.role === 'cashier' ? staff.branch_id : null;
   const [live, recent] = await Promise.all([
     listLiveOrders(staff.merchant_id, branchId),
-    listFinishedOrders(staff.merchant_id, 8),
+    listFinishedOrders(staff.merchant_id, 8, branchId),
   ]);
 
   const time = (value: string) =>
-    new Date(value).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    new Date(value).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: merchantTimeZone(merchant) });
 
   const advance = (order: Order): { status: OrderStatus; label: string } | null => {
     if (order.status === 'new') return { status: 'preparing', label: t('startPreparing') };
@@ -45,7 +46,7 @@ export default async function OrdersPage() {
     return null;
   };
 
-  const waiterCalls = await listOpenWaiterCalls(staff.merchant_id);
+  const waiterCalls = await listOpenWaiterCalls(staff.merchant_id, branchId);
   const settings = await getAppSettings(staff.merchant_id);
   const money = (value: number) => formatMoney(value, merchant.currency, settings.cashier.currencyDisplay === 'code' ? 'en' : locale);
 

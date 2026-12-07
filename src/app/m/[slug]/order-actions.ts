@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createOrder, getPublicMenu, joinProgram, normalizePhone, RepoError, setOrderLoyaltyCard } from '@/lib/repo';
+import { createOrder, getAppSettings, getPublicMenu, joinProgram, normalizePhone, RepoError, setOrderLoyaltyCard } from '@/lib/repo';
 import { isValidPhone } from '@/lib/phone';
 import { EXISTING_CARD } from '@/lib/order-card';
 import { limitPublic } from '@/lib/guard';
@@ -20,6 +20,8 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   if (!allowed.ok) return { error: allowed.message };
   const menu = await getPublicMenu(slug);
   if (!menu) return { error: 'orders.branchMissing' };
+  // the switch in menu settings is enforced here too, not only by hiding the button
+  if (!(await getAppSettings(menu.merchant.id)).menu.ordersEnabled) return { error: 'orders.ordersOff' };
 
   let lines: Line[] = [];
   try {

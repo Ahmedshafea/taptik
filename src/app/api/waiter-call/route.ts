@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createWaiterCall, getPublicMenu } from '@/lib/repo';
+import { createWaiterCall, getAppSettings, getPublicMenu } from '@/lib/repo';
 import { hit, RATE_MESSAGE_AR } from '@/lib/rate-limit';
 import { clientIp } from '@/lib/security';
 
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
   const back = String(form.get('back') ?? '');
 
   const menu = await getPublicMenu(slug);
-  if (menu) {
+  // a shop that turned the waiter button off doesn't receive calls from an old link either
+  if (menu && (await getAppSettings(menu.merchant.id)).menu.waiterCall) {
     await createWaiterCall(menu.merchant.id, menu.branch.id, table);
   }
 

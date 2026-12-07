@@ -37,6 +37,8 @@ export async function sendInviteEmail(params: {
         subject,
         text,
       }),
+      // a stuck mail service must not keep the invite button spinning
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
       const detail = await res.text();
