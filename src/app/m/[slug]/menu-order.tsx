@@ -1,8 +1,8 @@
 'use client';
 
 import { formatMoney } from '@/lib/format';
-import { useEffect, useMemo, useState } from 'react';
-import { useActionState } from 'react';
+import { startTransition, useActionState, useEffect, useMemo, useState } from 'react';
+import { isValidPhone, phonePlaceholder } from '@/lib/phone';
 import { useTranslations } from 'next-intl';
 import {
   CakeSlice,
@@ -77,6 +77,9 @@ export function MenuOrder({
   const t = useTranslations('publicMenu');
   const tOrders = useTranslations('orders');
   const [state, formAction, pending] = useActionState(placeOrderAction, EMPTY);
+  // checked in the browser first so a typo is caught before anything is sent
+  const [localError, setLocalError] = useState<string | null>(null);
+  const phoneExample = phonePlaceholder(menu.merchant.country);
 
   const storageKey = `menu-cart-v2:${menu.branch.menu_slug}`;
   const [cart, setCart] = useState<Record<string, CartLine>>({});
@@ -262,7 +265,22 @@ export function MenuOrder({
               })}
             </div>
 
-            <form action={formAction} className="space-y-3 px-4 pb-4">
+            <form
+              // Sent by hand instead of action={...}: a form action clears every field after
+              // each try, so a guest who mistyped the number had to start over.
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                const phone = String(data.get('customer_phone') ?? '').trim();
+                if ((contactRequired || phone) && !isValidPhone(menu.merchant.country, phone)) {
+                  setLocalError('orders.phoneRequired');
+                  return;
+                }
+                setLocalError(null);
+                startTransition(() => formAction(data));
+              }}
+              className="space-y-3 px-4 pb-4"
+            >
               <input type="hidden" name="slug" value={menu.branch.menu_slug} />
               <input
                 type="hidden"
@@ -339,7 +357,7 @@ export function MenuOrder({
                 </label>
                 <label className="block text-xs">
                   <span className={skin.muted}>{contactRequired ? t('phoneRequired') : t('yourPhone')}</span>
-                  <input name="customer_phone" dir="ltr" inputMode="tel" autoComplete="tel" required={contactRequired} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                  <input name="customer_phone" dir="ltr" inputMode="tel" autoComplete="tel" required={contactRequired} placeholder={phoneExample} onChange={() => setLocalError(null)} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
                 </label>
               </div>
 
@@ -380,7 +398,14 @@ export function MenuOrder({
                 <textarea name="note" rows={2} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
               </label>
 
-              {state.error ? <p className="text-xs text-destructive">{tOrders(state.error.replace('orders.', '') as never)}</p> : null}
+              {localError ?? state.error ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {(tOrders as unknown as (key: string, values?: Record<string, string>) => string)(
+                    ((localError ?? state.error) as string).replace('orders.', ''),
+                    { example: phoneExample }
+                  )}
+                </p>
+              ) : null}
 
               {fee > 0 ? (
                 <div className={`flex items-center justify-between text-xs ${skin.muted}`}>

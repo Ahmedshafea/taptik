@@ -1185,7 +1185,7 @@
     "delivery": "Delivery",
     "deliveryFee": "Delivery fee",
     "nameRequired": "Enter your name.",
-    "phoneRequired": "Enter a valid mobile number.",
+    "phoneRequired": "Invalid mobile number. Use this format: {example}",
     "addressRequired": "Enter the full delivery address.",
     "deliveryOff": "Delivery is not available right now."
   },

@@ -1187,7 +1187,7 @@
     "delivery": "دليفري",
     "deliveryFee": "رسوم التوصيل",
     "nameRequired": "اكتب الاسم.",
-    "phoneRequired": "اكتب رقم موبايل صحيح.",
+    "phoneRequired": "رقم الموبايل غلط. اكتبه بالشكل ده: {example}",
     "addressRequired": "اكتب عنوان التوصيل بالتفصيل.",
     "deliveryOff": "الدليفري مش متاح دلوقتي."
   },
