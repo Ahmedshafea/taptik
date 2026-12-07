@@ -6,6 +6,7 @@ import { getPublicMenu } from '@/lib/repo';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { getAppSettings, getMerchantTheme, listBranchTables } from '@/lib/repo';
 import { themeById } from '@/lib/themes';
+import { clock12, openState } from '@/lib/hours';
 
 /** The menu's surface is the same for every shop; only the brand colour changes. */
 const MENU_SURFACE = [
@@ -46,6 +47,7 @@ export default async function PublicMenuPage({
   const theme = themeById(await getMerchantTheme(menu.merchant.id));
   const { menu: menuSettings } = await getAppSettings(menu.merchant.id);
   const tables = await listBranchTables(menu.merchant.id, menu.branch.id);
+  const hours = openState(menuSettings.opensAt, menuSettings.closesAt, menu.merchant.timezone);
   // White-label: a neutral light page, the restaurant's colour on buttons and accents only.
   const customBrand = isBrandColor(menu.merchant.brand_color);
   const brand = customBrand ? await brandColorFor(menu.merchant) : theme.app.primary;
@@ -78,6 +80,13 @@ export default async function PublicMenuPage({
           tables={tables}
           initialTable={tableParam}
           welcome={menuSettings.welcome}
+          info={{
+            prep: menuSettings.prepMin ? (menuSettings.prepMin === menuSettings.prepMax ? `${menuSettings.prepMin}` : `${menuSettings.prepMin} - ${menuSettings.prepMax}`) : null,
+            hours: hours ? { open: hours.open, time: clock12(hours.time, locale) } : null,
+            promo: menuSettings.promoTitle
+              ? { title: menuSettings.promoTitle, text: menuSettings.promoText, sectionId: menuSettings.promoSectionId || null }
+              : null,
+          }}
           localeSwitcher={<LocaleSwitcher />}
         />
         {menu.sections.length === 0 ? (

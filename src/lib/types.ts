@@ -240,11 +240,14 @@ export interface PublicMenu {
     logo_url: string | null;
     currency: string;
     country: string;
+    timezone: string;
     phone: string | null;
     menu_theme: 'dark' | 'light';
     brand_color: string | null;
   };
-  branch: { id: string; name: string; city: string | null; phone: string | null; menu_slug: string };
+  branch: { id: string; name: string; city: string | null; phone: string | null; menu_slug: string; address: string | null };
+  rating: { average: number; count: number } | null;
+  other_branches: { name: string; city: string | null; menu_slug: string }[];
   sections: { id: string; name_ar: string; name_en: string | null; icon: string | null; items: MenuItem[] }[];
   loyalty_slug: string | null;
 }

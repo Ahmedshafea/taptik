@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Check } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
-import { getAppSettings, getMerchantTheme, listBranchTables, listBranches } from '@/lib/repo';
+import { getAppSettings, getMerchantTheme, listBranchTables, listBranches, listMenu } from '@/lib/repo';
 import { THEMES, themeById } from '@/lib/themes';
 import { saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setThemeAction } from '../store-actions';
 import { isLegacySlug } from '@/lib/slug';
@@ -19,6 +19,7 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
   const active = themeById(themeId);
   const { menu } = await getAppSettings(merchant.id);
   const branches = await listBranches(merchant.id);
+  const sections = await listMenu(merchant.id);
   const branchTables = await Promise.all(
     branches.map(async (branch) => ({ branch, tables: await listBranchTables(merchant.id, branch.id) }))
   );
@@ -149,6 +150,50 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
             <span className="text-sm font-medium">{t('welcome')}</span>
             <input name="welcome" defaultValue={menu.welcome} maxLength={200} className="input" placeholder={t('welcomePlaceholder')} />
           </label>
+          <div className="grid gap-3 rounded-lg border p-3 md:col-span-2 md:grid-cols-2">
+            <p className="text-sm font-semibold md:col-span-2">{t('infoTitle')}</p>
+            <label className="field">
+              <span className="text-sm font-medium">{t('prepRange')}</span>
+              <span className="flex items-center gap-2" dir="ltr">
+                <input name="prepMin" type="number" min={0} max={180} defaultValue={menu.prepMin || ''} placeholder="15" className="input w-20" />
+                <span className="text-muted-foreground">-</span>
+                <input name="prepMax" type="number" min={0} max={180} defaultValue={menu.prepMax || ''} placeholder="20" className="input w-20" />
+                <span className="text-xs text-muted-foreground">{t('minutes')}</span>
+              </span>
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('hours')}</span>
+              <span className="flex items-center gap-2" dir="ltr">
+                <input name="opensAt" type="time" defaultValue={menu.opensAt} className="input" />
+                <span className="text-muted-foreground">-</span>
+                <input name="closesAt" type="time" defaultValue={menu.closesAt} className="input" />
+              </span>
+              <span className="hint-text">{t('hoursHint')}</span>
+            </label>
+          </div>
+
+          <div className="grid gap-3 rounded-lg border p-3 md:col-span-2 md:grid-cols-2">
+            <p className="text-sm font-semibold md:col-span-2">{t('promoTitleLabel')}</p>
+            <label className="field">
+              <span className="text-sm font-medium">{t('promoTitle')}</span>
+              <input name="promoTitle" maxLength={60} defaultValue={menu.promoTitle} placeholder={t('promoTitlePlaceholder')} className="input" />
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('promoSection')}</span>
+              <select name="promoSectionId" defaultValue={menu.promoSectionId} className="input">
+                <option value="">{t('promoNoSection')}</option>
+                {sections.map((section) => (
+                  <option key={section.id} value={section.id}>{section.name_ar}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field md:col-span-2">
+              <span className="text-sm font-medium">{t('promoText')}</span>
+              <input name="promoText" maxLength={160} defaultValue={menu.promoText} placeholder={t('promoTextPlaceholder')} className="input" />
+              <span className="hint-text">{t('promoHint')}</span>
+            </label>
+          </div>
+
           <label className="field">
             <span className="text-sm font-medium">{t('deliveryFee')}</span>
             <input name="deliveryFee" type="number" min={0} step="0.5" defaultValue={menu.deliveryFee} className="input" dir="ltr" />

@@ -17,6 +17,21 @@ export async function setThemeAction(formData: FormData): Promise<void> {
   redirect('/settings/menu?saved=1');
 }
 
+function clockOrEmpty(value: FormDataEntryValue | null): string {
+  const text = String(value ?? '').trim();
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? text : '';
+}
+
+/** Minutes, 0-180; a single value becomes a range of one, and max is never below min. */
+function prepRange(formData: FormData): { prepMin: number; prepMax: number } {
+  const clean = (name: string) => Math.max(0, Math.min(180, Math.round(Number(formData.get(name) ?? 0) || 0)));
+  const min = clean('prepMin');
+  const max = clean('prepMax');
+  if (!min && !max) return { prepMin: 0, prepMax: 0 };
+  const low = min || max;
+  return { prepMin: low, prepMax: Math.max(low, max) };
+}
+
 export async function saveMenuSettingsAction(formData: FormData): Promise<void> {
   const { merchant } = await requireRole(['owner']);
   const current = await getAppSettings(merchant.id);
@@ -32,6 +47,12 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       waiterCall: flag(formData, 'waiterCall'),
       deliveryEnabled: flag(formData, 'deliveryEnabled'),
       deliveryFee: Math.max(0, Math.min(100000, Number(String(formData.get('deliveryFee') ?? '0').replace(',', '.')) || 0)),
+      ...prepRange(formData),
+      opensAt: clockOrEmpty(formData.get('opensAt')),
+      closesAt: clockOrEmpty(formData.get('closesAt')),
+      promoTitle: String(formData.get('promoTitle') ?? '').trim().slice(0, 60),
+      promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
+      promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
     },
   });
   revalidatePath('/', 'layout');

@@ -10,6 +10,16 @@ export interface MenuSettings {
   /** Delivery orders from the public menu, with one fixed fee added to the total. */
   deliveryEnabled: boolean;
   deliveryFee: number;
+  /** Usual wait shown under the name, e.g. 15-20 minutes; 0 hides it. */
+  prepMin: number;
+  prepMax: number;
+  /** Daily opening hours as "HH:MM"; empty hides them. Closing may be after midnight. */
+  opensAt: string;
+  closesAt: string;
+  /** The highlighted offer box on the menu; hidden when the title is empty. */
+  promoTitle: string;
+  promoText: string;
+  promoSectionId: string;
 }
 
 export interface CashierSettings {
@@ -35,6 +45,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
     waiterCall: true,
     deliveryEnabled: false,
     deliveryFee: 0,
+    prepMin: 0,
+    prepMax: 0,
+    opensAt: '',
+    closesAt: '',
+    promoTitle: '',
+    promoText: '',
+    promoSectionId: '',
   },
   cashier: {
     sound: true,

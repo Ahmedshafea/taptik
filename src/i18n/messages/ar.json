@@ -1166,7 +1166,19 @@
     "addToStart": "أضف أصناف عشان تبدأ الطلب",
     "cartEmptyHint": "اختار من المنيو وهتلاقي طلبك هنا",
     "showAll": "اعرض كل الأصناف",
-    "allCategories": "الكل"
+    "allCategories": "الكل",
+    "ratingsCount": "{n, plural, one {تقييم واحد} two {تقييمين} few {# تقييمات} other {# تقييم}}",
+    "prepRange": "{range} دقيقة",
+    "openUntil": "مفتوح لحد {time}",
+    "closedOpensAt": "مقفول دلوقتي · بيفتح {time}",
+    "changeBranch": "تغيير",
+    "branchesTitle": "فروع المطعم",
+    "currentBranch": "الفرع ده",
+    "browseSection": "تصفّح {name}",
+    "rateTitle": "عجبك الطلب؟",
+    "rateHint": "قيّم الطلب من 1 لـ 5 نجوم.",
+    "rateThanks": "شكراً على تقييمك!",
+    "rateStar": "{n} من 5"
   },
   "orders": {
     "title": "الطلبات",
@@ -1240,7 +1252,20 @@
     "menuLinkHint": "بالإنجليزي: حروف صغيرة وأرقام وشَرطة (-)، مثلًا saber-cafe. لو غيّرته، اطبع كود الـQR من جديد.",
     "menuLinkArabic": "الرابط الحالي بالعربي. اكتب رابط بالإنجليزي واحفظ.",
     "slugTaken": "الرابط ده مستخدم، جرّب اسم تاني.",
-    "slugInvalid": "الرابط لازم يكون بالإنجليزي: حروف صغيرة وأرقام وشَرطة، من 3 لـ 40 حرف."
+    "slugInvalid": "الرابط لازم يكون بالإنجليزي: حروف صغيرة وأرقام وشَرطة، من 3 لـ 40 حرف.",
+    "infoTitle": "معلومات تظهر تحت اسم المطعم",
+    "prepRange": "وقت التحضير المعتاد",
+    "minutes": "دقيقة",
+    "hours": "ساعات العمل",
+    "hoursHint": "لو بتقفل بعد نص الليل اكتب وقت القفل عادي (مثلاً 01:00).",
+    "promoTitleLabel": "مربع العرض في المنيو",
+    "promoTitle": "عنوان العرض",
+    "promoTitlePlaceholder": "عرض الصباح",
+    "promoSection": "الزرار يفتح قسم",
+    "promoNoSection": "من غير زرار",
+    "promoText": "تفاصيل العرض",
+    "promoTextPlaceholder": "اطلب أي فطار وخد القهوة بنص التمن",
+    "promoHint": "سيب العنوان فاضي عشان تخفي المربع."
   },
   "cashierSettings": {
     "title": "إعدادات الكاشير",

@@ -11,6 +11,7 @@ import {
   CupSoda,
   EggFried,
   Flame,
+  Gift,
   MapPin,
   Minus,
   Phone,
@@ -18,6 +19,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Star,
   Salad,
   Sandwich,
   ShoppingBag,
@@ -68,6 +70,7 @@ export function MenuOrder({
   initialTable = '',
   welcome = '',
   localeSwitcher = null,
+  info = { prep: null, hours: null, promo: null },
 }: {
   menu: PublicMenu;
   brand: string;
@@ -83,6 +86,11 @@ export function MenuOrder({
   initialTable?: string;
   welcome?: string;
   localeSwitcher?: React.ReactNode;
+  info?: {
+    prep: string | null;
+    hours: { open: boolean; time: string } | null;
+    promo: { title: string; text: string; sectionId: string | null } | null;
+  };
 }) {
   const t = useTranslations('publicMenu');
   const tOrders = useTranslations('orders');
@@ -105,6 +113,7 @@ export function MenuOrder({
   const [searching, setSearching] = useState(false);
   // 'all' lists every item; a category pill shows only that category
   const [category, setCategory] = useState<string>('all');
+  const [branchesOpen, setBranchesOpen] = useState(false);
   const sectionName = (section: PublicMenu['sections'][number]) =>
     locale === 'en' && section.name_en ? section.name_en : section.name_ar;
   const [sheet, setSheet] = useState<MenuItem | null>(null);
@@ -551,19 +560,43 @@ export function MenuOrder({
 
             {welcome ? <p className={`text-sm font-semibold leading-7 ${skin.muted}`}>{welcome}</p> : null}
 
-            {place || menu.branch.phone ? (
+            {menu.rating || info.prep || place || menu.branch.address || info.hours || menu.branch.phone ? (
               <div className="flex flex-wrap items-center gap-2 border-t border-[var(--menu-border)] pt-3">
-                {place ? (
-                  <span className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${skin.chip}`}>
+                {menu.rating ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-950">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    <span dir="ltr">{menu.rating.average.toFixed(1)}</span>
+                    <span className="font-semibold text-amber-700">({t('ratingsCount', { n: menu.rating.count })})</span>
+                  </span>
+                ) : null}
+                {info.prep ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">
+                    <Clock className="h-3.5 w-3.5" />
+                    {t('prepRange', { range: info.prep })}
+                  </span>
+                ) : null}
+                {place || menu.branch.address || info.hours ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800">
                     <MapPin className="h-3.5 w-3.5" style={{ color: brand }} />
-                    {place}
+                    {[place || null, menu.branch.address].filter(Boolean).join(' · ')}
+                    {info.hours ? (
+                      <span className={info.hours.open ? 'text-emerald-700' : 'text-red-600'}>
+                        {(place || menu.branch.address) ? '· ' : ''}
+                        {info.hours.open ? t('openUntil', { time: info.hours.time }) : t('closedOpensAt', { time: info.hours.time })}
+                      </span>
+                    ) : null}
+                    {menu.other_branches.length > 0 ? (
+                      <button type="button" onClick={() => setBranchesOpen(true)} className="ms-1 text-[11px] font-extrabold underline" style={{ color: brand }}>
+                        {t('changeBranch')}
+                      </button>
+                    ) : null}
                   </span>
                 ) : null}
                 {menu.branch.phone ? (
                   <a
                     href={`tel:${menu.branch.phone}`}
                     dir="ltr"
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${skin.chip}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
                   >
                     <Phone className="h-3.5 w-3.5" style={{ color: brand }} />
                     {menu.branch.phone}
@@ -619,6 +652,30 @@ export function MenuOrder({
 
       <div id="menu-items" className={`mx-auto w-full max-w-6xl scroll-mt-16 px-4 pt-6 sm:px-8 ${ordersEnabled && count > 0 ? 'pb-28' : ''}`}>
         <div className="space-y-5">
+          {info.promo ? (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border p-4" style={{ backgroundColor: brandSoft, borderColor: brandLine }}>
+              <div className="flex items-center gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl shadow-sm" style={{ backgroundColor: brand, color: onBrandText }}>
+                  <Gift className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-black">{info.promo.title}</p>
+                  {info.promo.text ? <p className={`mt-0.5 text-xs leading-5 ${skin.muted}`}>{info.promo.text}</p> : null}
+                </div>
+              </div>
+              {info.promo.sectionId && menu.sections.some((section) => section.id === info.promo!.sectionId) ? (
+                <button
+                  type="button"
+                  onClick={() => setCategory(info.promo!.sectionId!)}
+                  className="shrink-0 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold shadow-sm transition hover:shadow"
+                  style={{ color: brand }}
+                >
+                  {t('browseSection', { name: sectionName(menu.sections.find((section) => section.id === info.promo!.sectionId)!) })}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="flex items-center justify-between">
             <h2 className="text-base font-black sm:text-lg">{activeTitle}</h2>
             <span className="rounded-lg bg-slate-200/70 px-2.5 py-1 text-xs font-bold text-slate-600">{t('itemsCount', { n: shownItems.length })}</span>
@@ -772,6 +829,40 @@ export function MenuOrder({
             </span>
             <span dir="ltr" className="text-base font-black">{money(subtotal)}</span>
           </button>
+        </div>
+      ) : null}
+
+      {branchesOpen ? (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setBranchesOpen(false);
+          }}
+        >
+          <div className={`menu-sheet w-full max-w-md overflow-hidden rounded-t-3xl shadow-2xl sm:rounded-3xl ${skin.card}`} role="dialog" aria-modal="true" aria-label={t('branchesTitle')}>
+            <div className={`flex items-center justify-between border-b px-5 py-4 ${skin.chip}`}>
+              <p className="text-base font-black">{t('branchesTitle')}</p>
+              <button type="button" aria-label={t('close')} onClick={() => setBranchesOpen(false)} className={`grid h-8 w-8 place-items-center rounded-full ${skin.soft}`}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2.5 p-5">
+              <div className="flex items-center justify-between rounded-2xl border p-3.5" style={{ borderColor: brand, backgroundColor: brandSoft }}>
+                <span className="text-sm font-black">{place || menu.branch.name}</span>
+                <span className="rounded-md px-2 py-0.5 text-[10px] font-extrabold" style={{ backgroundColor: brand, color: onBrandText }}>{t('currentBranch')}</span>
+              </div>
+              {menu.other_branches.map((entry) => (
+                <a
+                  key={entry.menu_slug}
+                  href={`/m/${encodeURIComponent(entry.menu_slug)}`}
+                  className={`flex items-center justify-between rounded-2xl border p-3.5 text-sm font-bold transition hover:bg-slate-50 ${skin.chip}`}
+                >
+                  <span>{[entry.name, entry.city].filter(Boolean).join('، ')}</span>
+                  <MapPin className="h-4 w-4" style={{ color: brand }} />
+                </a>
+              ))}
+            </div>
+          </div>
         </div>
       ) : null}
 

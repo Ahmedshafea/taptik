@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { BellRing, Bike, CheckCircle2, Clock, CreditCard, MapPin, Receipt, Sparkles, Utensils } from 'lucide-react';
+import { BellRing, Bike, Star, CheckCircle2, Clock, CreditCard, MapPin, Receipt, Sparkles, Utensils } from 'lucide-react';
 import { joinPath } from '@/lib/slug';
 import { EXISTING_CARD } from '@/lib/order-card';
-import { getPublicOrder, getPublicMenu } from '@/lib/repo';
+import { getOrderRating, getPublicOrder, getPublicMenu } from '@/lib/repo';
+import { rateOrderAction } from './rate-action';
 import { getAppSettings, getMerchantTheme } from '@/lib/repo';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { menuThemeCss, themeById } from '@/lib/themes';
@@ -25,6 +26,7 @@ export default async function OrderStatusPage({
   const { slug, token } = await params;
   const order = await getPublicOrder(slug, token);
   if (!order) notFound();
+  const myRating = await getOrderRating(order.id);
 
   const menu = await getPublicMenu(slug);
   const theme = themeById(await getMerchantTheme(order.merchant_id));
@@ -148,6 +150,40 @@ export default async function OrderStatusPage({
         <p className="mt-2 text-[11px]" style={{ color: theme.menu.muted }}>
           {order.mode === 'delivery' ? t('payOnDelivery') : t('payAtCounter')}
         </p>
+
+        {status === 'ready' || status === 'served' ? (
+          <div className="mt-4 rounded-xl border p-3 text-center" style={{ borderColor: theme.menu.border }}>
+            {myRating ? (
+              <p className="flex items-center justify-center gap-1.5 text-sm font-bold">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <Star key={index} className="h-4 w-4" style={index < myRating ? { color: '#f59e0b', fill: '#f59e0b' } : { color: theme.menu.muted }} />
+                ))}
+                <span className="ms-1">{t('rateThanks')}</span>
+              </p>
+            ) : (
+              <form action={rateOrderAction}>
+                <input type="hidden" name="slug" value={slug} />
+                <input type="hidden" name="token" value={token} />
+                <p className="text-sm font-bold">{t('rateTitle')}</p>
+                <p className="text-xs" style={{ color: theme.menu.muted }}>{t('rateHint')}</p>
+                <div className="mt-2 flex items-center justify-center gap-1" dir="ltr">
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <button
+                      key={value}
+                      type="submit"
+                      name="rating"
+                      value={value}
+                      aria-label={t('rateStar', { n: value })}
+                      className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-110"
+                    >
+                      <Star className="h-7 w-7" style={{ color: '#f59e0b' }} />
+                    </button>
+                  ))}
+                </div>
+              </form>
+            )}
+          </div>
+        ) : null}
 
         {menuSettings.waiterCall && order.mode === 'dine_in' ? (
           <form action="/api/waiter-call" method="post" className="mt-3">

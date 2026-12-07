@@ -1294,6 +1294,25 @@ export async function setOrderLoyaltyCard(merchantId: string, orderId: string, c
   ]);
 }
 
+/** A guest rates their own order once, after the kitchen marked it ready. */
+export async function rateOrder(rawSlug: string, trackingToken: string, rating: number): Promise<boolean> {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return false;
+  const order = await getPublicOrder(rawSlug, trackingToken);
+  if (!order || (order.status !== 'ready' && order.status !== 'served')) return false;
+  await run('insert into order_ratings (order_id, merchant_id, rating, created_at) values (?, ?, ?, ?) on conflict (order_id) do nothing', [
+    order.id,
+    order.merchant_id,
+    rating,
+    ts(),
+  ]);
+  return true;
+}
+
+export async function getOrderRating(orderId: string): Promise<number | null> {
+  const row = await one<{ rating: number }>('select rating from order_ratings where order_id = ?', [orderId]);
+  return row ? Number(row.rating) : null;
+}
+
 export async function getAppBaseUrl(): Promise<string> {
   const configured = await getPlatformSetting('app_url');
   const fromEnv = process.env.NEXT_PUBLIC_APP_URL;
@@ -1604,9 +1623,9 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
   if (!slug) return null;
 
   const branch = await one<Record<string, unknown>>(
-    `select b.id, b.name, b.city, b.phone, b.menu_slug, b.merchant_id,
+    `select b.id, b.name, b.city, b.address, b.phone, b.menu_slug, b.merchant_id,
             m.name as merchant_name, m.logo_url, m.currency, m.phone as merchant_phone,
-            m.menu_theme, m.brand_color, m.country
+            m.menu_theme, m.brand_color, m.country, m.timezone
        from branches b
        join merchants m on m.id = b.merchant_id
       where b.menu_slug = ? and b.is_active = 1`,
@@ -1668,6 +1687,16 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
   }
 
   const program = await getActiveProgram(merchantId);
+  const ratingRow = await one<{ n: number; avg: number | null }>(
+    'select count(*) as n, avg(rating)::float as avg from order_ratings where merchant_id = ?',
+    [merchantId]
+  );
+  const siblings = await all<{ name: string; city: string | null; menu_slug: string }>(
+    `select name, city, menu_slug from branches
+      where merchant_id = ? and is_active = 1 and menu_slug is not null and id <> ?
+      order by created_at asc`,
+    [merchantId, String(branch.id)]
+  );
 
   return {
     merchant: {
@@ -1676,6 +1705,7 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
       logo_url: (branch.logo_url as string) ?? null,
       currency: String(branch.currency),
       country: String(branch.country ?? ''),
+      timezone: String(branch.timezone ?? 'UTC'),
       phone: (branch.merchant_phone as string) ?? null,
       menu_theme: branch.menu_theme === 'light' ? 'light' : 'dark',
       brand_color: (branch.brand_color as string) ?? null,
@@ -1686,6 +1716,7 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
       city: (branch.city as string) ?? null,
       phone: (branch.phone as string) ?? null,
       menu_slug: String(branch.menu_slug),
+      address: (branch.address as string) ?? null,
     },
     sections: sections
       .map((section) => ({
@@ -1703,6 +1734,9 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
       }))
       .filter((section) => section.items.length > 0),
     loyalty_slug: program?.join_enabled ? program.slug : null,
+    // shown once a few guests have rated, so one early rating does not stand for the shop
+    rating: ratingRow && Number(ratingRow.n) >= 3 ? { average: Number(ratingRow.avg ?? 0), count: Number(ratingRow.n) } : null,
+    other_branches: siblings,
   };
 }
 
