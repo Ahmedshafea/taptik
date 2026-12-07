@@ -909,6 +909,7 @@ export async function listMerchantsOverview(): Promise<MerchantOverview[]> {
        (select count(*) from customers c where c.merchant_id = m.id) as customer_count,
        (select count(*) from cards k where k.merchant_id = m.id) as card_count
      from merchants m
+     where m.slug is distinct from 'platform-console'
      order by m.created_at desc`
   );
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyPassword } from '@/lib/password';
 import { createSession, findUserByEmail, getStaffByUserId } from '@/lib/repo';
-import { cookieSecure, homeForRole, SESSION_COOKIE } from '@/lib/auth';
+import { cookieSecure, homeForStaff, SESSION_COOKIE } from '@/lib/auth';
 import { blockedFor, clearFailures, hit, registerFailure } from '@/lib/rate-limit';
 import { clientIp, safeNextPath } from '@/lib/security';
 
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     ip,
   });
 
-  const fallback = staff ? homeForRole(staff.role) : '/onboarding';
+  const fallback = staff ? homeForStaff(staff) : '/onboarding';
   const target = safeNextPath(rawNext, fallback);
 
   const response = NextResponse.redirect(`${origin}${target}`, 303);

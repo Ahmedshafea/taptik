@@ -13,7 +13,8 @@
     "wallet:sync": "node scripts/wallet-sync.mjs",
     "digest": "node scripts/digest.mjs",
     "billing": "node scripts/billing.mjs",
-    "admin:grant": "node scripts/grant-admin.mjs"
+    "admin:grant": "node scripts/grant-admin.mjs",
+    "admin:create": "node scripts/create-platform-admin.mjs"
   },
   "overrides": {
     "postcss": "8.5.34"

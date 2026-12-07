@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { clearSessionCookie, currentUser, homeForRole, SESSION_COOKIE, setSessionCookie } from '@/lib/auth';
+import { clearSessionCookie, currentUser, homeForRole, homeForStaff, SESSION_COOKIE, setSessionCookie } from '@/lib/auth';
 import { hashPassword, verifyPassword } from '@/lib/password';
 import { checkPassword, passwordErrorKey } from '@/lib/password-policy';
 import {
@@ -103,7 +103,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
   await setSessionCookie(token);
 
   if (!staff) redirect('/onboarding');
-  redirect(homeForRole(staff.role));
+  redirect(homeForStaff(staff));
 }
 
 export async function signupAction(_prev: FormState, formData: FormData): Promise<FormState> {

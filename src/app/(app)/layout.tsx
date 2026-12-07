@@ -5,6 +5,7 @@ import { requireApp } from '@/lib/auth';
 import { getEntitlement } from '@/lib/billing/entitlements';
 import { getMerchantTheme } from '@/lib/repo';
 import { themeCss } from '@/lib/themes';
+import { isPlatformConsole } from '@/lib/platform';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // subscription notice for owner and manager, computed from the server clock
   let notice: { tone: 'info' | 'warn' | 'bad'; text: string } | null = null;
-  if (staff.role !== 'cashier') {
+  if (staff.role !== 'cashier' && !isPlatformConsole(merchant)) {
     const t = await getTranslations('billing.banner');
     const ent = await getEntitlement(merchant.id);
     const days = Math.max(0, Math.ceil(ent.msLeft / 86_400_000));

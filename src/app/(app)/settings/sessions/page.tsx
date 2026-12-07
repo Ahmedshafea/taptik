@@ -5,6 +5,7 @@ import { listSessions } from '@/lib/repo';
 import { formatDate } from '@/lib/format';
 import { getLocale } from 'next-intl/server';
 import { revokeOtherSessionsAction, revokeSessionAction } from './actions';
+import { PasswordForm } from './password-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,6 +84,8 @@ export default async function SessionsPage() {
           </li>
         ))}
       </ul>
+
+      <PasswordForm />
     </div>
   );
 }

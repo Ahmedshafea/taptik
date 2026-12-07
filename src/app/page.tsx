@@ -14,7 +14,7 @@ import {
   Store,
   UtensilsCrossed,
 } from 'lucide-react';
-import { currentUser, homeForRole } from '@/lib/auth';
+import { currentUser, homeForStaff } from '@/lib/auth';
 import { getStaffByUserId } from '@/lib/repo';
 import { listPlans } from '@/lib/billing/entitlements';
 import LocaleSwitcher from '@/components/locale-switcher';
@@ -46,7 +46,7 @@ export default async function LandingPage() {
   const user = await currentUser();
   if (user) {
     const staff = await getStaffByUserId(user.id);
-    redirect(staff ? homeForRole(staff.role) : '/onboarding');
+    redirect(staff ? homeForStaff(staff) : '/onboarding');
   }
 
   const t = await getTranslations('landing');

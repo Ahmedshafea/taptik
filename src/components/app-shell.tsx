@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isPlatformConsole } from '@/lib/platform';
 import { getLocale, getTranslations } from 'next-intl/server';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { MobileNav } from '@/components/mobile-nav';
@@ -26,7 +27,8 @@ export default async function AppShell({
   const tCommon = await getTranslations('common');
   const locale = await getLocale();
   const appName = await productName(locale);
-  const openOrders = await countOpenOrders(merchant.id, staff.role === 'cashier' ? staff.branch_id : null);
+  const consoleOnly = isPlatformConsole(merchant);
+  const openOrders = consoleOnly ? 0 : await countOpenOrders(merchant.id, staff.role === 'cashier' ? staff.branch_id : null);
 
   const all: RoleItem[] = [
     { href: '/dashboard', label: t('dashboard'), icon: 'dashboard', roles: ['owner', 'manager'] },
@@ -89,7 +91,7 @@ export default async function AppShell({
         items,
       };
     })
-    .filter((section) => section.items.length > 0) as NavSection[];
+    .filter((section) => !consoleOnly && section.items.length > 0) as NavSection[];
 
   const adminItems: NavItem[] = staff.is_platform_admin
     ? [
@@ -145,6 +147,7 @@ export default async function AppShell({
             <span className="truncate text-sm font-semibold">{merchant.name}</span>
           </div>
           <div className="flex items-center gap-2">
+            {consoleOnly ? null : (
             <Link
               href="/orders"
               aria-label={t('orders')}
@@ -157,6 +160,7 @@ export default async function AppShell({
                 </span>
               ) : null}
             </Link>
+            )}
             <LocaleSwitcher />
             <AccountMenu
               name={staff.full_name ?? staff.email}

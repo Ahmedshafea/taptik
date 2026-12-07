@@ -72,7 +72,7 @@
     "loyaltyAddon": "Loyalty",
     "menuSettings": "Menu settings",
     "cashierSettings": "Cashier settings",
-    "sessions": "Sessions",
+    "sessions": "Security & password",
     "adminPlans": "Plans"
   },
   "auth": {
@@ -1248,5 +1248,16 @@
     "current": "This session",
     "unknownDevice": "Unknown device",
     "started": "Started {date}"
+  },
+  "password": {
+    "title": "Change password",
+    "subtitle": "Your other devices will be signed out.",
+    "current": "Current password",
+    "new": "New password",
+    "confirm": "Confirm new password",
+    "save": "Save password",
+    "done": "Password changed.",
+    "wrongCurrent": "Current password is incorrect",
+    "mismatch": "The new passwords do not match"
   }
 }
