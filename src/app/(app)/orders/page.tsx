@@ -1,0 +1,224 @@
+import { getLocale, getTranslations } from 'next-intl/server';
+import { Banknote, Clock, Receipt, Utensils } from 'lucide-react';
+import { requireRole } from '@/lib/auth';
+import { formatMoney } from '@/lib/format';
+import { listFinishedOrders, listLiveOrders } from '@/lib/repo';
+import { LiveRefresh } from '@/components/live-refresh';
+import { Elapsed } from '@/components/elapsed';
+import { OrderSound } from '@/components/order-sound';
+import { getAppSettings, listOpenWaiterCalls } from '@/lib/repo';
+import { Printer } from 'lucide-react';
+import { resolveWaiterAction } from './actions';
+import { BellRing } from 'lucide-react';
+import { ActionMenu, ActionMenuItem } from '@/components/ui/action-menu';
+import { setOrderStatusAction } from './actions';
+import type { Order, OrderStatus } from '@/lib/types';
+
+export const dynamic = 'force-dynamic';
+
+const STATUS_STYLE: Record<OrderStatus, string> = {
+  new: 'bg-amber-500/15 text-amber-600',
+  preparing: 'bg-sky-500/15 text-sky-600',
+  ready: 'bg-emerald-500/15 text-emerald-600',
+  served: 'bg-neutral-500/15 text-neutral-500',
+  cancelled: 'bg-rose-500/15 text-rose-600',
+};
+
+export default async function OrdersPage() {
+  const { staff } = await requireRole(['owner', 'manager', 'cashier']);
+  const t = await getTranslations('orders');
+  const locale = (await getLocale()) === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
+
+  const branchId = staff.role === 'cashier' ? staff.branch_id : null;
+  const [live, recent] = await Promise.all([
+    listLiveOrders(staff.merchant_id, branchId),
+    listFinishedOrders(staff.merchant_id, 8),
+  ]);
+
+  const time = (value: string) =>
+    new Date(value).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+
+  const advance = (order: Order): { status: OrderStatus; label: string } | null => {
+    if (order.status === 'new') return { status: 'preparing', label: t('startPreparing') };
+    if (order.status === 'preparing') return { status: 'ready', label: t('markReady') };
+    if (order.status === 'ready') return { status: 'served', label: t('markServed') };
+    return null;
+  };
+
+  const waiterCalls = await listOpenWaiterCalls(staff.merchant_id);
+  const settings = await getAppSettings(staff.merchant_id);
+  const money = (value: number) => formatMoney(value, 'SAR', settings.cashier.currencyDisplay === 'code' ? 'en' : locale);
+
+  return (
+    <div className="space-y-5">
+      {waiterCalls.length > 0 ? (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3" data-testid="waiter-calls">
+          <p className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+            <BellRing className="h-4 w-4" /> نداءات الويتر ({waiterCalls.length})
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {waiterCalls.map((call) => (
+              <li key={call.id} className="flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs">
+                <span className="font-semibold">{call.table_label ? `ترابيزة ${call.table_label}` : call.branch_name}</span>
+                <form action={resolveWaiterAction}>
+                  <input type="hidden" name="id" value={call.id} />
+                  <button type="submit" className="rounded-md bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white">تم</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <LiveRefresh seconds={15} />
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="page-title">{t('title')}</h1>
+          <p className="page-subtitle">{t('subtitle')}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <OrderSound
+            newCount={live.filter((order) => order.status === 'new').length}
+            labels={{ enable: t('enableSound'), enabled: t('soundOn') }}
+            defaultEnabled={(await getAppSettings(staff.merchant_id)).cashier.sound}
+          />
+          <p className="text-xs text-muted-foreground">{t('liveCount', { n: live.length })}</p>
+        </div>
+      </div>
+
+      {live.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border p-6 text-center">
+          <p className="text-sm font-medium">{t('emptyOrders')}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t('emptyHint')}</p>
+        </div>
+      ) : (
+        <div className="grid items-start gap-3 md:grid-cols-3">
+          {(['new', 'preparing', 'ready'] as OrderStatus[]).map((status) => {
+            const column = live.filter((order) => order.status === status);
+            return (
+              <section key={status} className="space-y-2">
+                <h2 className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-1.5 text-xs font-semibold">
+                  <span>{t(`status.${status}` as never)}</span>
+                  <span className="num">{column.length}</span>
+                </h2>
+                {column.length === 0 ? <p className="px-2 text-[11px] text-muted-foreground">{t('columnEmpty')}</p> : null}
+                {column.map((order) => {
+            const next = advance(order);
+            return (
+              <article key={order.id} className="rounded-2xl border border-border bg-card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-2 text-sm font-bold">
+                      {t('orderNumber', { n: order.order_number })}
+                      <span className="text-muted-foreground">·</span>
+                      <Elapsed
+                        since={order.created_at}
+                        warnAfter={10}
+                        labels={{ now: t('justNow'), minutes: t('minutesAgo'), late: t('late'), hours: t('hoursAgo') }}
+                      />
+                    </p>
+                    {order.branch_name ? (
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{order.branch_name}</p>
+                    ) : null}
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      {order.mode === 'pickup' ? <Receipt className="h-3.5 w-3.5" /> : <Utensils className="h-3.5 w-3.5" />}
+                      {order.mode === 'pickup' ? t('pickup') : t('table', { n: order.table_label ?? '' })}
+                      <span className="mx-1">·</span>
+                      <Clock className="h-3.5 w-3.5" />
+                      {time(order.created_at)}
+                    </p>
+                  </div>
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
+                    {t(`status.${order.status}` as never)}
+                  </span>
+                </div>
+
+                <ul className="mt-3 space-y-1 text-sm">
+                  {order.items.map((item) => (
+                    <li key={item.id} className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 flex-1 truncate">
+                        {item.name_ar}
+                        <span className="ms-1 text-xs text-muted-foreground">× {item.qty}</span>
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {formatMoney(item.unit_price * item.qty, order.currency ?? 'SAR', locale)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                {order.note ? <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">{t('note')}: {order.note}</p> : null}
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+                  <span className="flex items-center gap-1 text-sm font-bold">
+                    <Banknote className="h-4 w-4 text-muted-foreground" />
+                    <span>{money(order.total)}</span>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {next ? (
+                      <form action={setOrderStatusAction}>
+                        <input type="hidden" name="id" value={order.id} />
+                        <input type="hidden" name="status" value={next.status} />
+                        <button className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
+                          {next.label}
+                        </button>
+                      </form>
+                    ) : null}
+                    {settings.cashier.printing !== 'none' ? (
+                      <a
+                        href={`/receipt/${order.id}?auto=1`}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={t('print')}
+                        className="grid h-9 w-9 place-items-center rounded-lg border"
+                      >
+                        <Printer className="h-4 w-4" />
+                      </a>
+                    ) : null}
+                    <ActionMenu label={t('actions')}>
+                      <ActionMenuItem className="text-destructive">
+                        <form action={setOrderStatusAction}>
+                          <input type="hidden" name="id" value={order.id} />
+                          <input type="hidden" name="status" value="cancelled" />
+                          <button type="submit" className="text-destructive">
+                            {t('cancel')}
+                          </button>
+                        </form>
+                      </ActionMenuItem>
+                    </ActionMenu>
+                  </div>
+                </div>
+              </article>
+                );
+              })}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{t('finishedToday')}</h2>
+        <ul className="divide-y divide-border/60 rounded-2xl border border-border bg-card">
+          {recent.length === 0 ? (
+            <li className="p-4 text-sm text-muted-foreground">{t('finishedEmpty')}</li>
+          ) : (
+            recent.map((order) => (
+              <li key={order.id} className="flex items-center justify-between gap-2 p-3 text-sm">
+                <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
+                  {t('orderNumber', { n: order.order_number })}
+                  <span className="text-muted-foreground">·</span>
+                  <span className="text-xs text-muted-foreground">{time(order.created_at)}</span>
+                </span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
+                  {t(`status.${order.status}` as never)}
+                </span>
+                <span className="text-xs font-semibold">{formatMoney(order.total, order.currency ?? 'SAR', locale)}</span>
+              </li>
+            ))
+          )}
+        </ul>
+      </section>
+    </div>
+  );
+}

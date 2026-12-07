@@ -1,0 +1,50 @@
+{
+  "name": "loyalty-saas",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/migrate.mjs && node scripts/seed-demo.mjs && next dev",
+    "build": "node scripts/migrate.mjs && next build",
+    "start": "node scripts/migrate.mjs && next start",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed-demo.mjs",
+    "typecheck": "tsc --noEmit",
+    "wallet:sync": "node scripts/wallet-sync.mjs",
+    "digest": "node scripts/digest.mjs",
+    "billing": "node scripts/billing.mjs",
+    "admin:grant": "node scripts/grant-admin.mjs"
+  },
+  "overrides": {
+    "postcss": "8.5.34"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@radix-ui/react-dialog": "^1.1.6",
+    "@radix-ui/react-label": "^2.1.2",
+    "@radix-ui/react-select": "^2.1.6",
+    "@radix-ui/react-slot": "^1.1.2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "html5-qrcode": "^2.3.8",
+    "lucide-react": "^0.475.0",
+    "next": "15.5.29",
+    "next-intl": "^4.16.3",
+    "pdf-lib": "^1.17.1",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sql.js": "^1.13.0",
+    "tailwind-merge": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/sql.js": "^1.16.1",
+    "autoprefixer": "^10.4.20",
+    "postcss": "8.5.34",
+    "tailwindcss": "^3.4.17",
+    "tailwindcss-animate": "^1.0.7",
+    "typescript": "^5.7.0"
+  }
+}

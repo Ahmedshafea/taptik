@@ -1,0 +1,103 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { getMerchant, getSessionUser, getStaffByUserId } from './repo';
+import type { Merchant, Role, Staff, UserRecord } from './types';
+
+export const SESSION_COOKIE = 'loyalty_session';
+const SESSION_DAYS = 30;
+
+/**
+ * App-owned sessions: a random token in an httpOnly cookie, matched against the
+ * sessions table in the local database. No external auth service.
+ */
+export async function currentUser(): Promise<UserRecord | null> {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value ?? '';
+  if (!token) return null;
+  return getSessionUser(token);
+}
+
+const LOCAL_HOST = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/;
+
+/**
+ * Session cookies are always Secure in production. The one exception is a
+ * production build served on http://localhost, where a Secure cookie would never
+ * come back and nobody could sign in while testing locally.
+ */
+export function cookieSecure(requestUrl?: string): boolean {
+  const appUrl = (process.env.APP_URL ?? '').trim();
+  if (process.env.NODE_ENV === 'production') {
+    if (appUrl) return !LOCAL_HOST.test(appUrl);
+    if (requestUrl) return !LOCAL_HOST.test(requestUrl);
+    return true;
+  }
+  return appUrl.startsWith('https://') || (requestUrl ?? '').startsWith('https://');
+}
+
+export async function setSessionCookie(token: string) {
+  const store = await cookies();
+  store.set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
+    secure: cookieSecure(),
+  });
+}
+
+export async function clearSessionCookie() {
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
+}
+
+export function homeForRole(role: Role) {
+  return role === 'cashier' ? '/cashier' : '/dashboard';
+}
+
+export async function requireUser(): Promise<UserRecord> {
+  const user = await currentUser();
+  if (!user) redirect('/login');
+  return user;
+}
+
+export async function requireApp() {
+  const user = await requireUser();
+  const staff = await getStaffByUserId(user.id);
+  if (!staff) redirect('/onboarding');
+  if (staff.status !== 'active') redirect('/login?error=disabled');
+
+  const merchant = await getMerchant(staff.merchant_id);
+  if (!merchant) redirect('/onboarding');
+
+  return { user, staff, merchant };
+}
+
+export async function requireRole(roles: Role[]) {
+  const context = await requireApp();
+  if (!roles.includes(context.staff.role)) redirect(homeForRole(context.staff.role));
+  return context;
+}
+
+export async function requirePlatformAdmin() {
+  const user = await requireUser();
+  const staff = await getStaffByUserId(user.id);
+  if (!staff) redirect('/onboarding');
+  if (!staff.is_platform_admin) redirect(homeForRole(staff.role));
+  return { user, staff };
+}
+
+export type AppContext = { user: UserRecord; staff: Staff; merchant: Merchant };
+
+/** Same checks as requireApp, but returns null instead of redirecting (route handlers). */
+export async function appContextOrNull(): Promise<AppContext | null> {
+  const user = await currentUser();
+  if (!user) return null;
+
+  const staff = await getStaffByUserId(user.id);
+  if (!staff || staff.status !== 'active') return null;
+
+  const merchant = await getMerchant(staff.merchant_id);
+  if (!merchant) return null;
+
+  return { user, staff, merchant };
+}

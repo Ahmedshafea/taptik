@@ -1,0 +1,201 @@
+import { getLocale, getTranslations } from 'next-intl/server';
+import { requireRole } from '@/lib/auth';
+import { listPlans } from '@/lib/billing/entitlements';
+import { planPriceMap } from '@/lib/repo';
+import { billingSummary } from '@/lib/billing/service';
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { changePlanAction, payNowAction } from './actions';
+
+export const dynamic = 'force-dynamic';
+
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
+  const sp = await searchParams;
+  const { staff, merchant } = await requireRole(['owner', 'manager']);
+  const t = await getTranslations('billing');
+  const tPlan = await getTranslations('billing.features');
+  const planNames = t.raw('planNames') as Record<string, string>;
+  const planLabel = (id: string, fallback: string) => planNames[id] ?? fallback;
+  const locale = await getLocale();
+  const isOwner = staff.role === 'owner';
+
+  const { sub, ent, payments, pending, cfg } = await billingSummary(merchant.id);
+  const plans = await listPlans();
+  const planPrices = await planPriceMap(merchant.currency);
+  const priceOf = (planId: string) => planPrices.get(planId) ?? null;
+  const currentPlan = plans.find((plan) => plan.id === ent.planId) ?? null;
+  // 0 means "no price in this shop's currency yet", never a real amount.
+  const storedPrice = sub && Number(sub.price_per_month) > 0 ? Number(sub.price_per_month) : null;
+  // A shop that subscribed earlier can pay less than the plan's price today.
+  // When that happens the screen says it in words instead of showing two prices.
+  const currentPlanPrice = currentPlan ? priceOf(currentPlan.id) : null;
+  const priceDiffers = Boolean(currentPlan && storedPrice !== null && currentPlanPrice !== null && currentPlanPrice !== storedPrice);
+  const days = Math.max(0, Math.ceil(ent.msLeft / 86_400_000));
+  const graceDays = Math.max(0, Math.ceil(ent.graceMsLeft / 86_400_000));
+
+  const banner = sp.msg
+    ? { ok: ['changed', 'paid'].includes(sp.msg), text: t.has(`msgs.${sp.msg}` as never) ? t(`msgs.${sp.msg}` as never) : t('msgs.unknown') }
+    : null;
+
+  const stateTone = ent.state === 'blocked' ? 'destructive' : ent.state === 'grace' ? 'warning' : 'success';
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="page-title">{t('title')}</h1>
+        <p className="page-subtitle">{t('subtitle')}</p>
+      </div>
+
+      <div
+        data-testid="billing-mode"
+        data-mode={cfg.mode}
+        className={`rounded-lg border p-3 text-sm leading-relaxed ${cfg.mode === 'test' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}
+      >
+        {cfg.mode === 'test' ? t('testMode') : t('liveMode', { mode: t(`renewal.${cfg.billingMode}` as never) })}
+      </div>
+
+      {banner ? (
+        <div data-testid="billing-banner" className={`rounded-lg border p-3 text-sm ${banner.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-900'}`}>
+          {banner.text}
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            {t('current')}: <span data-testid="plan-name">{ent.planId ? planLabel(ent.planId, ent.planName ?? '—') : '—'}</span>
+            <Badge variant={stateTone} data-testid="access-state" data-state={ent.state}>{t(`state.${ent.state}` as never)}</Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p>
+            {ent.state === 'trial' ? t('trialEnds') : t('renewsOn')}:{' '}
+            <span data-testid="period-end" dir="ltr" className="num font-medium">{ent.endsAt ? formatDate(ent.endsAt, locale, merchant.timezone) : '—'}</span>
+            {ent.state === 'trial' || ent.state === 'active' ? <span className="text-muted-foreground"> · {t('daysLeft', { n: days })}</span> : null}
+          </p>
+          {sub ? (
+            <div className="space-y-0.5 text-xs" data-testid="price-summary">
+              <p className="text-muted-foreground">
+                {t('yourPrice')}:{' '}
+                {storedPrice === null ? (
+                  <span className="font-medium">{t('priceSoon')}</span>
+                ) : (
+                  <>
+                    <span dir="ltr" className="num font-medium">{formatMoney(storedPrice, merchant.currency)}</span> / {t('month')}
+                  </>
+                )}
+              </p>
+              {priceDiffers && currentPlan && currentPlanPrice !== null && storedPrice !== null ? (
+                <p className="text-muted-foreground">
+                  {t('planPriceNow', { price: formatMoney(currentPlanPrice, merchant.currency) })}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {ent.state === 'grace' ? (
+            <p data-testid="grace-note" className="rounded-md bg-amber-50 p-2 text-amber-900">{t('graceNote', { n: graceDays })}</p>
+          ) : null}
+          {ent.state === 'blocked' ? (
+            <p data-testid="blocked-note" className="rounded-md bg-red-50 p-2 text-red-900">{t('blockedNote')}</p>
+          ) : null}
+          {sub?.card_masked ? (
+            <p className="text-xs text-muted-foreground">{t('savedCard')}: <span dir="ltr">{sub.card_brand} {sub.card_masked}</span></p>
+          ) : null}
+          {pending?.payment_url ? (
+            <p>
+              <a data-testid="pending-pay" href={pending.payment_url} className="inline-block rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground">
+                {t('payPending', { amount: formatMoney(pending.amount_cents / 100, pending.currency) })}
+              </a>
+            </p>
+          ) : isOwner ? (
+            <form action={payNowAction}>
+              <Button type="submit" size="sm" data-testid="pay-now">{t('payNow')}</Button>
+            </form>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-3 md:grid-cols-3">
+        {plans.map((plan) => {
+          const current = plan.id === ent.planId;
+          return (
+            <Card key={plan.id} data-plan={plan.id} className={current ? 'border-primary' : ''}>
+              <CardHeader>
+                <CardTitle className="text-base">{planLabel(plan.id, plan.name)}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <p className="num text-xl font-semibold">
+                  {priceOf(plan.id) === null ? (
+                    <span className="text-sm font-normal text-muted-foreground">{t('priceSoon')}</span>
+                  ) : (
+                    <>
+                      {formatMoney(priceOf(plan.id) as number, merchant.currency)}{' '}
+                      <span className="text-xs font-normal text-muted-foreground">/ {t('month')}</span>
+                    </>
+                  )}
+                </p>
+                {current && storedPrice !== null && priceOf(plan.id) !== null && Number(priceOf(plan.id)) !== storedPrice ? (
+                  <p className="text-[11px] text-muted-foreground" data-testid="stored-price">
+                    {t('yourPrice')}: <span dir="ltr" className="num">{formatMoney(storedPrice, merchant.currency)}</span>
+                  </p>
+                ) : null}
+                <p>{plan.branch_limit === null ? t('branchesUnlimited') : t('branchesUpTo', { n: plan.branch_limit })}</p>
+                <ul className="list-disc space-y-0.5 ps-5 text-xs text-muted-foreground">
+                  {plan.features.length === 0 ? <li>{t('noExtras')}</li> : plan.features.map((f) => <li key={f}>{tPlan(f as never)}</li>)}
+                </ul>
+                {current ? (
+                  <Badge variant="secondary">{t('yourPlan')}</Badge>
+                ) : isOwner ? (
+                  <form action={changePlanAction}>
+                    <input type="hidden" name="plan_id" value={plan.id} />
+                    <Button type="submit" size="sm" variant="outline" data-testid={`change-${plan.id}`}>{t('changePlan')}</Button>
+                  </form>
+                ) : null}
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t('history')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {payments.length === 0 ? <p className="text-sm text-muted-foreground">{t('noPayments')}</p> : null}
+          {payments.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table data-testid="payment-history" className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-xs text-muted-foreground">
+                    <th className="py-1 text-start">{t('date')}</th>
+                    <th className="py-1 text-start">{t('plan')}</th>
+                    <th className="py-1 text-start">{t('amount')}</th>
+                    <th className="py-1 text-start">{t('status')}</th>
+                    <th className="py-1 text-start">{t('ref')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((p) => (
+                    <tr key={p.id} data-payment={p.status} className="border-b last:border-0">
+                      <td className="num py-1.5">{formatDateTime(p.paid_at ?? p.created_at, locale, merchant.timezone)}</td>
+                      <td className="py-1.5">{p.plan_id}</td>
+                      <td className="num py-1.5">{formatMoney(p.amount_cents / 100, p.currency)}</td>
+                      <td className="py-1.5">
+                        <Badge variant={p.status === 'paid' ? 'success' : p.status === 'failed' ? 'destructive' : 'secondary'}>{t(`pay.${p.status}` as never)}</Badge>
+                        {p.provider === 'test' ? <span className="ms-1 text-[11px] text-muted-foreground">{t('testTag')}</span> : null}
+                      </td>
+                      <td dir="ltr" className="num py-1.5 text-[11px] text-muted-foreground">{p.provider_txn_id ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
