@@ -1,0 +1,190 @@
+import Link from 'next/link';
+import { getLocale, getTranslations } from 'next-intl/server';
+import LocaleSwitcher from '@/components/locale-switcher';
+import { MobileNav } from '@/components/mobile-nav';
+import { AccountMenu } from '@/components/account-menu';
+import { countOpenOrders } from '@/lib/repo';
+import { Bell } from 'lucide-react';
+import { NavLinks, type NavItem, type NavSection } from '@/components/nav-links';
+import { ProductMark } from '@/components/product-mark';
+import { productName } from '@/lib/product';
+import type { Merchant, Staff } from '@/lib/types';
+
+type RoleItem = NavItem & { roles: string[] };
+
+export default async function AppShell({
+  children,
+  staff,
+  merchant,
+}: {
+  children: React.ReactNode;
+  staff: Staff;
+  merchant: Merchant;
+}) {
+  const t = await getTranslations('nav');
+  const tRoles = await getTranslations('roles');
+  const tCommon = await getTranslations('common');
+  const locale = await getLocale();
+  const appName = await productName(locale);
+  const openOrders = await countOpenOrders(merchant.id, staff.role === 'cashier' ? staff.branch_id : null);
+
+  const all: RoleItem[] = [
+    { href: '/dashboard', label: t('dashboard'), icon: 'dashboard', roles: ['owner', 'manager'] },
+    { href: '/orders', label: t('orders'), icon: 'orders', roles: ['owner', 'manager', 'cashier'] },
+    { href: '/cashier', label: t('cashier'), icon: 'cashier', roles: ['owner', 'manager', 'cashier'] },
+    { href: '/log', label: t('log'), icon: 'log', roles: ['owner', 'manager'] },
+    { href: '/menu', label: t('menuFull'), icon: 'menu', roles: ['owner', 'manager'] },
+    { href: '/menu/items', label: t('items'), icon: 'items', roles: ['owner', 'manager'] },
+    { href: '/menu/qr', label: t('qrCodes'), icon: 'links', roles: ['owner', 'manager'] },
+    { href: '/branches', label: t('branches'), icon: 'branches', roles: ['owner', 'manager'] },
+    { href: '/staff', label: t('staff'), icon: 'staff', roles: ['owner', 'manager'] },
+    { href: '/programs', label: t('programs'), icon: 'programs', roles: ['owner', 'manager'] },
+    { href: '/customers', label: t('customers'), icon: 'customers', roles: ['owner', 'manager'] },
+    { href: '/alerts', label: t('alerts'), icon: 'alerts', roles: ['owner', 'manager'] },
+    { href: '/messages', label: t('messages'), icon: 'messages', roles: ['owner', 'manager'] },
+    { href: '/digest', label: t('digest'), icon: 'digest', roles: ['owner', 'manager'] },
+    { href: '/billing', label: t('billing'), icon: 'billing', roles: ['owner', 'manager'] },
+    { href: '/settings', label: t('settings'), icon: 'settings', roles: ['owner'] },
+    { href: '/settings/menu', label: t('menuSettings'), icon: 'menu', roles: ['owner'] },
+    { href: '/settings/cashier', label: t('cashierSettings'), icon: 'cashier', roles: ['owner'] },
+  ];
+
+  const pick = (hrefs: string[]): NavItem[] =>
+    hrefs
+      .map((href) => all.find((item) => item.href === href))
+      .filter((item): item is RoleItem => Boolean(item) && item!.roles.includes(staff.role))
+      .map(({ href, label, icon }) => ({ href, label, icon }));
+
+  // Six primary entries; the extra screens live inside their parent's submenu.
+  const sections: NavSection[] = (
+    [
+      { key: 'home', label: t('dashboard'), icon: 'dashboard', href: '/dashboard', hrefs: ['/dashboard'] },
+      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/cashier', '/log'] },
+      { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/qr'] },
+      { key: 'branches', label: t('branches'), icon: 'branches', href: '/branches', hrefs: ['/branches'] },
+      { key: 'team', label: t('staff'), icon: 'staff', href: '/staff', hrefs: ['/staff'] },
+      {
+        key: 'loyalty',
+        label: t('loyaltyAddon'),
+        icon: 'programs',
+        href: '/programs',
+        hrefs: ['/programs', '/customers'],
+      },
+      {
+        key: 'settings',
+        label: t('settings'),
+        icon: 'settings',
+        href: '/settings',
+        hrefs: ['/settings', '/settings/menu', '/settings/cashier', '/billing', '/alerts', '/messages', '/digest'],
+      },
+    ] as const
+  )
+    .map((section) => {
+      const items = pick([...section.hrefs]);
+      return {
+        key: section.key,
+        label: section.label,
+        icon: section.icon,
+        href: items.some((item) => item.href === section.href) ? section.href : items[0]?.href ?? section.href,
+        items,
+      };
+    })
+    .filter((section) => section.items.length > 0) as NavSection[];
+
+  const adminItems: NavItem[] = staff.is_platform_admin
+    ? [
+        { href: '/admin', label: t('admin'), icon: 'admin' },
+        { href: '/admin/links', label: t('adminLinks'), icon: 'links' },
+        { href: '/admin/brand', label: t('adminBrand'), icon: 'brand' },
+        { href: '/admin/merchants', label: t('adminMerchants'), icon: 'merchants' },
+        { href: '/admin/plans', label: t('adminPlans'), icon: 'billing' },
+      ]
+    : [];
+
+  const adminSections: NavSection[] = [
+    { key: 'admin', label: t('admin'), icon: 'admin' as const, href: '/admin', items: adminItems },
+  ].filter((section) => section.items.length > 0);
+
+  return (
+    <div className="flex min-h-screen bg-muted/30">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e bg-background md:flex">
+        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-4">
+          <ProductMark locale={locale} className="h-8 w-8 text-sm" />
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-sm font-semibold">{merchant.name}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{appName}</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-2 py-3">
+          <NavLinks sections={sections} />
+
+          {adminSections.length > 0 ? (
+            <div className="mt-3 border-t border-border/60 pt-2">
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">
+                {t('admin')}
+              </p>
+              <NavLinks sections={adminSections} />
+            </div>
+          ) : null}
+        </nav>
+
+        <div className="shrink-0 border-t border-border/60 p-3">
+          <p className="truncate text-[13px] font-medium">{staff.full_name ?? staff.email}</p>
+          <p className="mb-2 text-[11px] text-muted-foreground">
+            {tRoles(staff.role)}
+            {staff.is_platform_admin ? ' · admin' : ''}
+          </p>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border/60 bg-background px-4">
+          <div className="flex items-center gap-2 md:hidden">
+            <ProductMark locale={locale} className="h-7 w-7 text-xs" />
+            <span className="truncate text-sm font-semibold">{merchant.name}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/orders"
+              aria-label={t('orders')}
+              className="relative grid h-9 w-9 place-items-center rounded-full border border-border hover:bg-muted"
+            >
+              <Bell className="h-4 w-4" />
+              {openOrders > 0 ? (
+                <span className="num absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+                  {openOrders}
+                </span>
+              ) : null}
+            </Link>
+            <LocaleSwitcher />
+            <AccountMenu
+              name={staff.full_name ?? staff.email}
+              role={tRoles(staff.role)}
+              settingsLabel={t('settings')}
+              signOutLabel={tCommon('signOut')}
+              sessionsLabel={t('sessions')}
+              labels={{ account: t('account') }}
+            />
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-5 pb-20 md:px-6 md:py-6 md:pb-6">{children}</main>
+      </div>
+
+      <MobileNav
+        sections={sections}
+        adminSections={adminSections}
+        labels={{
+          home: t('dashboard'),
+          orders: t('orders'),
+          menu: t('menu'),
+          more: tCommon('more'),
+          account: t('account'),
+          signOut: tCommon('signOut'),
+        }}
+        account={{ name: staff.full_name ?? staff.email, role: tRoles(staff.role) }}
+      />
+    </div>
+  );
+}

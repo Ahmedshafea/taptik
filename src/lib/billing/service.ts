@@ -1,0 +1,527 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { all, newId, nowIso, one, run, write } from '../db';
+import { sendEmail } from '../email';
+import { getPlatformSetting } from '../repo';
+import { DAY_MS, getEntitlement, PERIOD_DAYS, RENEW_NOTICE_DAYS } from './entitlements';
+import {
+  activeHmacSecret,
+  chargeSavedCard,
+  checkoutUrl,
+  computeHmac,
+  createIntention,
+  getPaymobConfig,
+  hmacString,
+  PaymobError,
+  TOKEN_HMAC_FIELDS,
+  TRANSACTION_HMAC_FIELDS,
+  verifyHmac,
+  type PaymobConfig,
+} from './paymob';
+
+export class BillingError extends Error {
+  constructor(public code: string, public detail = '') {
+    super(code);
+    this.name = 'BillingError';
+  }
+}
+
+export interface SubscriptionRow {
+  id: string;
+  merchant_id: string;
+  plan_id: string;
+  status: 'trialing' | 'active' | 'past_due' | 'canceled';
+  price_per_month: number;
+  currency: string;
+  trial_ends_at: string | null;
+  current_period_start: string;
+  current_period_end: string | null;
+  provider: string;
+  card_token: string | null;
+  card_masked: string | null;
+  card_brand: string | null;
+  renewal_notice_for: string | null;
+}
+
+export interface PlanLite {
+  id: string;
+  name: string;
+  price: number;
+  currency: string;
+}
+
+export interface PaymentRow {
+  id: string;
+  merchant_id: string;
+  plan_id: string;
+  amount_cents: number;
+  currency: string;
+  kind: string;
+  provider: 'paymob' | 'test';
+  status: 'pending' | 'paid' | 'failed';
+  special_reference: string;
+  provider_order_id: string | null;
+  provider_txn_id: string | null;
+  payment_url: string | null;
+  error: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export async function getSubscriptionRow(merchantId: string): Promise<SubscriptionRow | null> {
+  return one<SubscriptionRow>('select * from subscriptions where merchant_id = ?', [merchantId]);
+}
+
+export async function getPlan(planId: string): Promise<PlanLite | null> {
+  return one<PlanLite>('select id, name, price, currency from plans where id = ? and is_active = 1', [planId]);
+}
+
+/** The plan's price in one currency, or null when that currency has no price yet. */
+export async function planPriceFor(planId: string, currency: string): Promise<number | null> {
+  const row = await one<{ price: number }>('select price from plan_prices where plan_id = ? and currency = ?', [
+    planId,
+    currency.toUpperCase(),
+  ]);
+  return row ? Number(row.price) : null;
+}
+
+/** Every amount on the billing screens is in the merchant's own currency. */
+async function merchantCurrency(merchantId: string): Promise<string> {
+  const row = await one<{ currency: string }>('select currency from merchants where id = ?', [merchantId]);
+  return String(row?.currency ?? 'EGP').toUpperCase();
+}
+
+export async function listPayments(merchantId: string, limit = 20): Promise<PaymentRow[]> {
+  return all<PaymentRow>('select * from payments where merchant_id = ? order by created_at desc limit ?', [merchantId, limit]);
+}
+
+export async function pendingPayment(merchantId: string): Promise<PaymentRow | null> {
+  return one<PaymentRow>(
+    "select * from payments where merchant_id = ? and status = 'pending' and payment_url is not null order by created_at desc limit 1",
+    [merchantId]
+  );
+}
+
+export async function publicBase(): Promise<string> {
+  const raw = (process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? '').trim() || (await getPlatformSetting('app_url')) || 'http://localhost:3000';
+  return raw.replace(/\/+$/, '');
+}
+
+async function ownerContact(merchantId: string) {
+  return one<{ email: string; full_name: string | null; phone: string | null }>(
+    "select email, full_name, phone from staff where merchant_id = ? and role = 'owner' and status = 'active' order by created_at asc limit 1",
+    [merchantId]
+  );
+}
+
+/* --------------------------------------------------------------- checkout */
+
+export async function createCheckout(
+  merchantId: string,
+  planId: string,
+  kind: 'checkout' | 'renewal_link' | 'renewal_card' = 'checkout'
+): Promise<PaymentRow> {
+  const plan = await getPlan(planId);
+  if (!plan) throw new BillingError('plan_not_found');
+  const cfg = await getPaymobConfig();
+  const currency = await merchantCurrency(merchantId);
+  const price = await planPriceFor(plan.id, currency);
+  // No price in the shop's currency means nothing can be charged yet.
+  if (price === null || price <= 0) throw new BillingError('plan_not_priced');
+  const amountCents = Math.round(price * 100);
+  const id = newId();
+  const reference = `sub_${id.replace(/-/g, '')}`;
+  const time = nowIso();
+  const provider = cfg.mode === 'live' ? 'paymob' : 'test';
+
+  await run(
+    `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, created_at, updated_at)
+     values (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+    [id, merchantId, plan.id, amountCents, currency, kind, provider, reference, time, time]
+  );
+
+  if (cfg.mode === 'test') {
+    const url = `/billing/test-pay/${id}`;
+    await run('update payments set payment_url = ?, provider_order_id = ? where id = ?', [url, `test-${id.slice(0, 8)}`, id]);
+    return (await one<PaymentRow>('select * from payments where id = ?', [id])) as PaymentRow;
+  }
+
+  // a saved-card renewal makes its own intention on the MOTO integration (see runRenewals)
+  if (kind === 'renewal_card') return (await one<PaymentRow>('select * from payments where id = ?', [id])) as PaymentRow;
+
+  try {
+    const owner = await ownerContact(merchantId);
+    const base = await publicBase();
+    const methods = [cfg.cardIntegration, cfg.walletIntegration].filter((m): m is number => Boolean(m));
+    const intention = await createIntention(cfg, {
+      amountCents,
+      currency,
+      reference,
+      methods,
+      description: `Subscription ${plan.name}`,
+      billing: {
+        firstName: (owner?.full_name ?? 'Owner').split(' ')[0] || 'Owner',
+        lastName: (owner?.full_name ?? '').split(' ').slice(1).join(' ') || 'NA',
+        email: owner?.email ?? 'NA',
+        phone: owner?.phone ?? '+201000000000',
+      },
+      notificationUrl: `${base}/api/paymob/webhook`,
+      redirectUrl: `${base}/billing`,
+    });
+    const url = checkoutUrl(cfg, intention);
+    if (!url) throw new BillingError('paymob_no_checkout');
+    await run('update payments set payment_url = ?, provider_order_id = ?, updated_at = ? where id = ?', [url, intention.orderId, nowIso(), id]);
+  } catch (error) {
+    const detail = error instanceof PaymobError ? `${error.message} ${error.body}` : error instanceof Error ? error.message : String(error);
+    await run("update payments set status = 'failed', error = ?, updated_at = ? where id = ?", [detail.slice(0, 400), nowIso(), id]);
+    throw new BillingError('paymob_error', detail);
+  }
+  return (await one<PaymentRow>('select * from payments where id = ?', [id])) as PaymentRow;
+}
+
+/* ------------------------------------------------------------ plan change */
+
+/**
+ * Test mode: every change applies at once.
+ * Live mode: a cheaper or equal plan, or any change during the trial, applies at once
+ * (nothing is due yet); a dearer plan applies when its payment is confirmed by the webhook.
+ */
+export async function changePlan(
+  merchantId: string,
+  planId: string
+): Promise<{ applied: boolean; paymentUrl: string | null }> {
+  const sub = await getSubscriptionRow(merchantId);
+  const plan = await getPlan(planId);
+  if (!sub || !plan) throw new BillingError('plan_not_found');
+  if (sub.plan_id === plan.id) return { applied: true, paymentUrl: null };
+
+  const cfg = await getPaymobConfig();
+  const currency = await merchantCurrency(merchantId);
+  const targetPrice = await planPriceFor(plan.id, currency);
+  if (targetPrice === null || targetPrice <= 0) throw new BillingError('plan_not_priced');
+  const cheaper = targetPrice <= sub.price_per_month;
+  if (cfg.mode === 'test' || cheaper || sub.status === 'trialing') {
+    await applyPlan(merchantId, plan, targetPrice, currency);
+    return { applied: true, paymentUrl: null };
+  }
+  const payment = await createCheckout(merchantId, plan.id, 'checkout');
+  return { applied: false, paymentUrl: payment.payment_url };
+}
+
+async function applyPlan(merchantId: string, plan: PlanLite, price: number, currency: string) {
+  await run('update subscriptions set plan_id = ?, plan = ?, price_per_month = ?, currency = ?, updated_at = ? where merchant_id = ?', [
+    plan.id,
+    plan.id,
+    price,
+    currency,
+    nowIso(),
+    merchantId,
+  ]);
+}
+
+/* --------------------------------------------------------------- webhook */
+
+export type CallbackResult = { status: number; body: Record<string, unknown> };
+
+/**
+ * One entry point for a Paymob callback, used by the public webhook route and by the
+ * local test checkout. The signature is checked first; nothing else is read before that.
+ */
+export async function handleCallback(payload: unknown, receivedHmac: string | null): Promise<CallbackResult> {
+  const cfg = await getPaymobConfig();
+  const secret = await activeHmacSecret(cfg);
+  const body = (payload && typeof payload === 'object' ? payload : {}) as { type?: string; obj?: Record<string, unknown> };
+  const obj = body.obj;
+  if (!obj || typeof obj !== 'object') return { status: 400, body: { error: 'bad_payload' } };
+
+  const isToken = body.type === 'TOKEN';
+  const data = hmacString(obj, isToken ? TOKEN_HMAC_FIELDS : TRANSACTION_HMAC_FIELDS);
+  if (!verifyHmac(data, secret, receivedHmac)) return { status: 401, body: { error: 'bad_signature' } };
+
+  return isToken ? handleToken(obj) : handleTransaction(obj);
+}
+
+async function findPayment(obj: Record<string, unknown>): Promise<PaymentRow | null> {
+  const order = (obj.order ?? {}) as Record<string, unknown>;
+  const ref = String(order.merchant_order_id ?? obj.merchant_order_id ?? '');
+  if (ref) {
+    const hit = await one<PaymentRow>('select * from payments where special_reference = ?', [ref]);
+    if (hit) return hit;
+  }
+  const orderId = String(order.id ?? obj.order_id ?? '');
+  return orderId ? one<PaymentRow>('select * from payments where provider_order_id = ?', [orderId]) : null;
+}
+
+async function handleTransaction(obj: Record<string, unknown>): Promise<CallbackResult> {
+  const txnId = String(obj.id ?? '');
+  if (!txnId) return { status: 400, body: { error: 'no_transaction_id' } };
+
+  const payment = await findPayment(obj);
+  if (!payment) return { status: 200, body: { ignored: 'unknown_payment' } };
+
+  const success = obj.success === true && obj.pending !== true && obj.error_occured !== true && obj.is_refunded !== true && obj.is_voided !== true;
+  const eventKey = `txn:${txnId}:${success ? 'ok' : 'fail'}`;
+  if (await one('select id from webhook_events where event_key = ?', [eventKey])) {
+    return { status: 200, body: { duplicate: true } };
+  }
+
+  if (!success) {
+    if (obj.pending === true) return { status: 200, body: { ignored: 'pending' } };
+    await write([
+      { sql: "insert into webhook_events (id, provider, event_key) values (?, 'paymob', ?)", params: [newId(), eventKey] },
+      {
+        sql: "update payments set status = 'failed', provider_txn_id = ?, error = ?, updated_at = ? where id = ? and status = 'pending'",
+        params: [txnId, 'declined', nowIso(), payment.id],
+      },
+    ]);
+    return { status: 200, body: { recorded: 'failed' } };
+  }
+
+  // the signed amount and currency must be what we asked for
+  if (Number(obj.amount_cents) !== Number(payment.amount_cents) || String(obj.currency) !== payment.currency) {
+    return { status: 400, body: { error: 'amount_mismatch' } };
+  }
+  if (payment.status === 'paid') return { status: 200, body: { duplicate: true } };
+
+  const sub = await getSubscriptionRow(payment.merchant_id);
+  const plan = await getPlan(payment.plan_id);
+  if (!sub || !plan) return { status: 200, body: { ignored: 'no_subscription' } };
+
+  // extend from the end of the paid period if it is still ahead, otherwise from now
+  const now = Date.now();
+  const currentEnd = sub.status === 'trialing' ? sub.trial_ends_at ?? sub.current_period_end : sub.current_period_end;
+  const startMs = currentEnd && new Date(currentEnd).getTime() > now ? new Date(currentEnd).getTime() : now;
+  const newEnd = new Date(startMs + PERIOD_DAYS * DAY_MS).toISOString();
+  const time = nowIso();
+
+  await write([
+    { sql: "insert into webhook_events (id, provider, event_key) values (?, 'paymob', ?)", params: [newId(), eventKey] },
+    {
+      sql: "update payments set status = 'paid', provider_txn_id = ?, paid_at = ?, error = null, updated_at = ? where id = ?",
+      params: [txnId, time, time, payment.id],
+    },
+    {
+      sql: `update subscriptions set plan_id = ?, plan = ?, price_per_month = ?, currency = ?, status = 'active',
+              trial_ends_at = null, current_period_start = ?, current_period_end = ?, provider = ?, provider_ref = ?,
+              renewal_notice_for = null, updated_at = ? where merchant_id = ?`,
+      params: [plan.id, plan.id, payment.amount_cents / 100, payment.currency, new Date(startMs).toISOString(), newEnd, payment.provider, txnId, time, payment.merchant_id],
+    },
+  ]);
+  return { status: 200, body: { activated: true, merchantId: payment.merchant_id, periodEnd: newEnd } };
+}
+
+async function handleToken(obj: Record<string, unknown>): Promise<CallbackResult> {
+  const tokenId = String(obj.id ?? '');
+  const token = String(obj.token ?? '');
+  if (!tokenId || !token) return { status: 400, body: { error: 'bad_token_payload' } };
+  const eventKey = `token:${tokenId}`;
+  if (await one('select id from webhook_events where event_key = ?', [eventKey])) return { status: 200, body: { duplicate: true } };
+
+  const payment = await one<PaymentRow>('select * from payments where provider_order_id = ?', [String(obj.order_id ?? '')]);
+  if (!payment) return { status: 200, body: { ignored: 'unknown_order' } };
+
+  await write([
+    { sql: "insert into webhook_events (id, provider, event_key) values (?, 'paymob', ?)", params: [newId(), eventKey] },
+    {
+      // only the token and the masked number are stored, never card data
+      sql: 'update subscriptions set card_token = ?, card_masked = ?, card_brand = ?, updated_at = ? where merchant_id = ?',
+      params: [token, String(obj.masked_pan ?? ''), String(obj.card_subtype ?? ''), nowIso(), payment.merchant_id],
+    },
+  ]);
+  return { status: 200, body: { stored: 'card' } };
+}
+
+/* ------------------------------------------- test checkout (local only) */
+
+export function buildTestTransaction(payment: PaymentRow, success: boolean) {
+  const created = new Date().toISOString().replace('Z', '');
+  return {
+    type: 'TRANSACTION',
+    obj: {
+      id: Math.floor(Math.random() * 1e9),
+      pending: false,
+      amount_cents: payment.amount_cents,
+      success,
+      is_auth: false,
+      is_capture: false,
+      is_standalone_payment: true,
+      is_voided: false,
+      is_refunded: false,
+      is_3d_secure: true,
+      integration_id: 0,
+      has_parent_transaction: false,
+      order: { id: payment.provider_order_id ?? payment.id, merchant_order_id: payment.special_reference },
+      created_at: created,
+      currency: payment.currency,
+      error_occured: !success,
+      owner: 0,
+      source_data: { pan: '2346', type: 'card', sub_type: 'MasterCard' },
+    },
+  };
+}
+
+export function buildTestToken(payment: PaymentRow) {
+  return {
+    type: 'TOKEN',
+    obj: {
+      id: Math.floor(Math.random() * 1e9),
+      token: `test_tok_${newId().replace(/-/g, '')}`,
+      masked_pan: 'xxxx-xxxx-xxxx-2346',
+      merchant_id: 0,
+      card_subtype: 'MasterCard',
+      created_at: new Date().toISOString().replace('Z', ''),
+      email: 'test@example.com',
+      order_id: payment.provider_order_id ?? payment.id,
+    },
+  };
+}
+
+export async function signPayload(payload: { type: string; obj: Record<string, unknown> }): Promise<string> {
+  const cfg = await getPaymobConfig();
+  const secret = await activeHmacSecret(cfg);
+  const fields = payload.type === 'TOKEN' ? TOKEN_HMAC_FIELDS : TRANSACTION_HMAC_FIELDS;
+  return computeHmac(hmacString(payload.obj, fields), secret);
+}
+
+/** Pay a pending payment on the local test checkout, through the same signed-callback path. */
+export async function simulateTestPayment(paymentId: string, merchantId: string, opts: { success: boolean; saveCard: boolean }) {
+  const cfg = await getPaymobConfig();
+  if (cfg.mode !== 'test') throw new BillingError('not_test_mode');
+  const payment = await one<PaymentRow>("select * from payments where id = ? and merchant_id = ? and status = 'pending'", [paymentId, merchantId]);
+  if (!payment) throw new BillingError('payment_not_found');
+  if (opts.saveCard) {
+    const tok = buildTestToken(payment);
+    await handleCallback(tok, await signPayload(tok));
+  }
+  const txn = buildTestTransaction(payment, opts.success);
+  return handleCallback(txn, await signPayload(txn));
+}
+
+/* --------------------------------------------------------------- renewals */
+
+export interface RenewalRun {
+  merchantId: string;
+  action: 'link' | 'card_charge' | 'card_failed_link' | 'skipped';
+  url?: string | null;
+  outbox?: string;
+  emailed?: boolean;
+  note?: string;
+}
+
+function outboxDir() {
+  return path.join(process.cwd(), 'data', 'outbox');
+}
+
+/**
+ * Daily job. For every subscription ending within RENEW_NOTICE_DAYS (or already ended and not
+ * paid) make exactly one renewal attempt per period: charge the saved card if the shop uses
+ * that mode and has a token, otherwise create a payment link and send it to the owner.
+ */
+export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
+  const cfg = await getPaymobConfig();
+  const subs = await all<SubscriptionRow & { merchant_name: string }>(
+    `select s.*, m.name as merchant_name from subscriptions s join merchants m on m.id = s.merchant_id
+     where s.status != 'canceled'`
+  );
+  const out: RenewalRun[] = [];
+
+  for (const sub of subs) {
+    const end = sub.status === 'trialing' ? sub.trial_ends_at ?? sub.current_period_end : sub.current_period_end;
+    if (!end) continue;
+    if (new Date(end).getTime() > now.getTime() + RENEW_NOTICE_DAYS * DAY_MS) continue;
+    if (sub.renewal_notice_for === end) continue;
+
+    const plan = await getPlan(sub.plan_id);
+    if (!plan) continue;
+    const owner = await ownerContact(sub.merchant_id);
+    let action: RenewalRun['action'] = 'link';
+    let url: string | null = null;
+    let note = '';
+
+    if (cfg.billingMode === 'saved_card' && sub.card_token) {
+      try {
+        const payment = await createCheckout(sub.merchant_id, plan.id, 'renewal_card');
+        if (cfg.mode === 'test') {
+          // no real network in test mode: the charge result comes back as a signed callback
+          const txn = buildTestTransaction(payment, true);
+          await handleCallback(txn, await signPayload(txn));
+          action = 'card_charge';
+        } else {
+          if (!cfg.motoIntegration) throw new BillingError('no_moto_integration');
+          const methods = [cfg.motoIntegration];
+          const base = await publicBase();
+          const intention = await createIntention(cfg, {
+            amountCents: payment.amount_cents,
+            currency: payment.currency,
+            reference: payment.special_reference,
+            methods,
+            description: `Subscription ${plan.name}`,
+            billing: { firstName: owner?.full_name?.split(' ')[0] || 'Owner', lastName: 'NA', email: owner?.email ?? 'NA', phone: owner?.phone ?? '+201000000000' },
+            notificationUrl: `${base}/api/paymob/webhook`,
+            redirectUrl: null,
+          });
+          if (!intention.paymentKey) throw new BillingError('no_payment_key');
+          const res = await chargeSavedCard(cfg, sub.card_token, intention.paymentKey);
+          if (!res.ok) throw new BillingError('charge_rejected', `${res.status} ${res.body}`);
+          await run('update payments set provider_order_id = ? where id = ?', [intention.orderId, payment.id]);
+          action = 'card_charge';
+        }
+        await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [end, nowIso(), sub.id]);
+        out.push({ merchantId: sub.merchant_id, action });
+        continue;
+      } catch (error) {
+        action = 'card_failed_link';
+        note = error instanceof Error ? `${error.message} ${(error as BillingError).detail ?? ''}`.trim() : String(error);
+      }
+    }
+
+    let amount = 0;
+    let currency = sub.currency;
+    try {
+      const payment = await createCheckout(sub.merchant_id, plan.id, 'renewal_link');
+      amount = payment.amount_cents / 100;
+      currency = payment.currency;
+      url = payment.payment_url;
+      if (url && url.startsWith('/')) url = `${await publicBase()}${url}`;
+    } catch (error) {
+      out.push({ merchantId: sub.merchant_id, action: 'skipped', note: error instanceof Error ? error.message : String(error) });
+      continue;
+    }
+
+    const endDate = new Date(end).toISOString().slice(0, 10);
+    const subject = `تجديد الاشتراك - ${sub.merchant_name}`;
+    const bodyText = [
+      `اشتراك ${sub.merchant_name} (باقة ${plan.name}) بينتهي يوم ${endDate}.`,
+      `المبلغ: ${amount} ${currency}`,
+      `لينك الدفع: ${url}`,
+      `بعد انتهاء الاشتراك فيه ${7} أيام سماح، وبعدها شاشة الكاشير بتقف. بيانات العملاء والأرصدة بتفضل زي ما هي.`,
+    ].join('\n');
+
+    fs.mkdirSync(outboxDir(), { recursive: true });
+    const file = path.join(outboxDir(), `billing-${sub.merchant_id.slice(0, 8)}-${now.toISOString().slice(0, 10)}.txt`);
+    fs.writeFileSync(file, `To: ${owner?.email ?? '(owner email missing)'}\nSubject: ${subject}\n\n${bodyText}\n`, 'utf8');
+
+    let emailed = false;
+    const apiKey = (await getPlatformSetting('resend_api_key')) || process.env.RESEND_API_KEY || null;
+    if (apiKey && owner?.email) {
+      const from = (await getPlatformSetting('resend_from_email')) || process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+      const sent = await sendEmail({ to: owner.email, from, subject, text: bodyText, apiKey });
+      emailed = sent.sent;
+    }
+    await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [end, nowIso(), sub.id]);
+    out.push({ merchantId: sub.merchant_id, action, url, outbox: file, emailed, note });
+  }
+  return out;
+}
+
+export async function billingSummary(merchantId: string) {
+  const [sub, ent, payments, pending, cfg] = await Promise.all([
+    getSubscriptionRow(merchantId),
+    getEntitlement(merchantId),
+    listPayments(merchantId),
+    pendingPayment(merchantId),
+    getPaymobConfig(),
+  ]);
+  return { sub, ent, payments, pending, cfg: { mode: cfg.mode, billingMode: cfg.billingMode } };
+}
+export type { PaymobConfig };

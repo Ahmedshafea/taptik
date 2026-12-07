@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.env
+.env.local
+*.log
+.DS_Store
+next-env.d.ts
+tsconfig.tsbuildinfo
+# local database (your data lives here, do not commit it)
+data/*.db
+data/*.db.tmp
+data/uploads/

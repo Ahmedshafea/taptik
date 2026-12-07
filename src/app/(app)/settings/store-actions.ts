@@ -1,0 +1,71 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { requireRole } from '@/lib/auth';
+import { getAppSettings, saveAppSettings, saveBranchTables, setMerchantTheme } from '@/lib/repo';
+import { isThemeId } from '@/lib/themes';
+import { flag } from '@/lib/app-settings';
+
+/** One click on a theme card applies it to the dashboard and the customer menu. */
+export async function setThemeAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const theme = String(formData.get('theme') ?? '');
+  if (isThemeId(theme)) await setMerchantTheme(merchant.id, theme);
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1');
+}
+
+export async function saveMenuSettingsAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const current = await getAppSettings(merchant.id);
+  const currencyDisplay = String(formData.get('currencyDisplay') ?? 'symbol') === 'code' ? 'code' : 'symbol';
+  await saveAppSettings(merchant.id, {
+    ...current,
+    menu: {
+      welcome: String(formData.get('welcome') ?? '').trim().slice(0, 200),
+      currencyDisplay,
+      showCalories: flag(formData, 'showCalories'),
+      showPrepTime: flag(formData, 'showPrepTime'),
+      ordersEnabled: flag(formData, 'ordersEnabled'),
+      waiterCall: flag(formData, 'waiterCall'),
+    },
+  });
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1');
+}
+
+export async function saveCashierSettingsAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const current = await getAppSettings(merchant.id);
+  const numbering = String(formData.get('numbering') ?? 'continuous') === 'daily' ? 'daily' : 'continuous';
+  const printingRaw = String(formData.get('printing') ?? 'none');
+  const printing = printingRaw === '80mm' || printingRaw === '58mm' ? printingRaw : 'none';
+  const currencyDisplay = String(formData.get('currencyDisplay') ?? 'symbol') === 'code' ? 'code' : 'symbol';
+  await saveAppSettings(merchant.id, {
+    ...current,
+    cashier: {
+      sound: flag(formData, 'sound'),
+      autoAccept: flag(formData, 'autoAccept'),
+      numbering,
+      printing,
+      currencyDisplay,
+    },
+  });
+  revalidatePath('/', 'layout');
+  redirect('/settings/cashier?saved=1');
+}
+
+export async function saveTablesAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const branchId = String(formData.get('branchId') ?? '');
+  const raw = String(formData.get('tables') ?? '');
+  const labels = raw
+    .split(/[,\n،]/)
+    .map((label) => label.trim())
+    .filter(Boolean)
+    .slice(0, 60);
+  if (branchId) await saveBranchTables(merchant.id, branchId, labels);
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1');
+}

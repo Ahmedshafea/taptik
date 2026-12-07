@@ -1,0 +1,283 @@
+export type Role = 'owner' | 'manager' | 'cashier';
+export type StaffStatus = 'invited' | 'active' | 'disabled';
+
+export interface UserRecord {
+  id: string;
+  email: string;
+  password_hash: string;
+  full_name: string | null;
+  created_at: string;
+}
+
+export interface Merchant {
+  id: string;
+  name: string;
+  slug: string | null;
+  country: string;
+  currency: string;
+  phone: string | null;
+  email: string | null;
+  logo_url: string | null;
+  timezone: string;
+  default_locale: string;
+  menu_theme: 'dark' | 'light';
+  brand_color: string | null;
+  onboarding_completed: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Branch {
+  id: string;
+  merchant_id: string;
+  name: string;
+  code: string | null;
+  menu_slug: string | null;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  phone: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Staff {
+  id: string;
+  merchant_id: string;
+  user_id: string | null;
+  email: string;
+  full_name: string | null;
+  phone: string | null;
+  role: Role;
+  branch_id: string | null;
+  status: StaffStatus;
+  is_platform_admin: boolean;
+  invite_token: string;
+  invited_at: string;
+  accepted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Program {
+  id: string;
+  merchant_id: string;
+  name: string;
+  slug: string | null;
+  description: string | null;
+  type: 'points' | 'stamps' | 'cashback';
+  points_per_currency: number;
+  currency_per_point: number;
+  stamps_required: number | null;
+  reward_title: string | null;
+  reward_description: string | null;
+  reward_cost_points: number;
+  logo_url: string | null;
+  background_color: string;
+  text_color: string;
+  terms: string | null;
+  min_minutes_between_stamps: number;
+  max_invoice_amount: number | null;
+  invoice_required: boolean;
+  welcome_points: number;
+  join_enabled: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProgramReward {
+  id: string;
+  merchant_id: string;
+  program_id: string;
+  title: string;
+  cost_points: number;
+  description: string | null;
+  sort_order: number;
+  is_active: boolean;
+}
+
+export interface Customer {
+  id: string;
+  merchant_id: string;
+  full_name: string;
+  phone: string;
+  email: string | null;
+  birthday: string | null;
+  notes: string | null;
+  total_visits: number;
+  total_spent: number;
+  marketing_opt_in: boolean;
+  auth_provider: string;
+  external_id: string | null;
+  created_at: string;
+}
+
+export interface Card {
+  id: string;
+  merchant_id: string;
+  customer_id: string;
+  program_id: string;
+  card_number: string;
+  card_code: string | null;
+  welcome_granted: boolean;
+  points: number;
+  stamps: number;
+  balance: number;
+  status: 'active' | 'suspended' | 'expired';
+  issued_at: string;
+  expires_at: string | null;
+  last_visit_at: string | null;
+}
+
+export interface Transaction {
+  id: string;
+  merchant_id: string;
+  card_id: string;
+  branch_id: string | null;
+  staff_id: string | null;
+  type: 'earn' | 'redeem' | 'adjust' | 'refund';
+  amount: number;
+  points: number;
+  stamps: number;
+  note: string | null;
+  invoice_number: string | null;
+  created_at: string;
+  /** the card's balance right after this operation; null on rows written before the column existed */
+  points_after: number | null;
+  stamps_after: number | null;
+}
+
+export interface Subscription {
+  id: string;
+  merchant_id: string;
+  plan: string;
+  plan_id: string;
+  status: 'trialing' | 'active' | 'past_due' | 'canceled';
+  price_per_month: number;
+  currency: string;
+  trial_ends_at: string | null;
+  current_period_start: string;
+  current_period_end: string | null;
+  provider: string;
+}
+
+export interface PlatformSetting {
+  key: string;
+  label: string | null;
+  value: string | null;
+  is_secret: number | boolean;
+  updated_at: string;
+}
+
+export interface PlatformLink {
+  id: string;
+  label: string;
+  url: string;
+  kind: 'hosting' | 'domain' | 'docs' | 'other';
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface MenuSection {
+  id: string;
+  merchant_id: string;
+  name_ar: string;
+  name_en: string | null;
+  icon: string | null;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MenuOption {
+  id: string;
+  name_ar: string;
+  name_en: string | null;
+  price_delta: number;
+  is_default: boolean;
+}
+
+export interface MenuOptionGroup {
+  id: string;
+  name_ar: string;
+  name_en: string | null;
+  kind: 'single' | 'multi';
+  is_required: boolean;
+  options: MenuOption[];
+}
+
+export interface MenuItem {
+  id: string;
+  merchant_id: string;
+  section_id: string;
+  name_ar: string;
+  name_en: string | null;
+  description_ar: string | null;
+  description_en: string | null;
+  price: number;
+  image_url: string | null;
+  badge: 'new' | 'featured' | null;
+  prep_minutes: number | null;
+  calories: number | null;
+  is_available: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+  option_groups?: MenuOptionGroup[];
+}
+
+export interface MenuSectionWithItems extends MenuSection {
+  items: MenuItem[];
+}
+
+export interface PublicMenu {
+  merchant: {
+    id: string;
+    name: string;
+    logo_url: string | null;
+    currency: string;
+    phone: string | null;
+    menu_theme: 'dark' | 'light';
+    brand_color: string | null;
+  };
+  branch: { id: string; name: string; city: string | null; phone: string | null; menu_slug: string };
+  sections: { id: string; name_ar: string; name_en: string | null; icon: string | null; items: MenuItem[] }[];
+  loyalty_slug: string | null;
+}
+
+export type OrderStatus = 'new' | 'preparing' | 'ready' | 'served' | 'cancelled';
+export type OrderMode = 'dine_in' | 'pickup';
+
+export interface OrderItem {
+  id: string;
+  order_id: string;
+  item_id: string | null;
+  name_ar: string;
+  name_en: string | null;
+  unit_price: number;
+  qty: number;
+  options?: { group_name: string; option_name: string; price_delta: number }[];
+}
+
+export interface Order {
+  id: string;
+  merchant_id: string;
+  branch_id: string;
+  branch_name?: string;
+  order_number: number;
+  mode: OrderMode;
+  table_label: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  note: string | null;
+  status: OrderStatus;
+  total: number;
+  created_at: string;
+  updated_at: string;
+  items: OrderItem[];
+  currency?: string;
+  merchant_name?: string;
+}

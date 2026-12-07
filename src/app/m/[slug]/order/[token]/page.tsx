@@ -1,0 +1,172 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { BellRing, CheckCircle2, Clock, Receipt, Sparkles, Utensils } from 'lucide-react';
+import { getPublicOrder, getPublicMenu } from '@/lib/repo';
+import { getAppSettings, getMerchantTheme } from '@/lib/repo';
+import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
+import { menuThemeCss, themeById } from '@/lib/themes';
+import { formatMoney } from '@/lib/format';
+import { LiveRefresh } from '@/components/live-refresh';
+
+export const dynamic = 'force-dynamic';
+
+const STAGES = ['new', 'preparing', 'ready'] as const;
+
+export default async function OrderStatusPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; token: string }>;
+  searchParams: Promise<{ waiter?: string }>;
+}) {
+  const { slug, token } = await params;
+  const order = await getPublicOrder(slug, token);
+  if (!order) notFound();
+
+  const menu = await getPublicMenu(slug);
+  const theme = themeById(await getMerchantTheme(order.merchant_id));
+  const { menu: menuSettings } = await getAppSettings(order.merchant_id);
+  const brand = menu && isBrandColor(menu.merchant.brand_color) ? brandColorFor(menu.merchant) : theme.menu.primary;
+  const locale = (await getLocale()) === 'en' ? 'en' : 'ar';
+  const t = await getTranslations('publicMenu');
+  const tOrders = await getTranslations('orders');
+  const waiterSent = (await searchParams).waiter === '1';
+
+  const status = (['new', 'preparing', 'ready', 'served', 'cancelled'] as const).includes(order.status as never)
+    ? (order.status as (typeof STAGES)[number] | 'served' | 'cancelled')
+    : 'new';
+
+  const menuItems = new Map((menu?.sections ?? []).flatMap((section) => section.items).map((item) => [item.id, item]));
+  const prep = order.items.reduce((max, line) => {
+    const minutes = line.item_id ? menuItems.get(line.item_id)?.prep_minutes ?? 0 : 0;
+    return Math.max(max, minutes);
+  }, 0);
+  const stageIndex = status === 'served' ? STAGES.length : STAGES.indexOf(status as (typeof STAGES)[number]);
+
+  return (
+    <div style={{ backgroundColor: theme.menu.bg, minHeight: '100vh' }}>
+    <main className="mx-auto w-full max-w-md pb-10 sm:max-w-2xl" style={{ color: theme.menu.fg }}>
+      <style dangerouslySetInnerHTML={{ __html: `:root{${menuThemeCss(theme.id)}}` }} />
+      <LiveRefresh seconds={12} />
+
+      <header className="px-4 pt-6 text-center">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full" style={{ backgroundColor: `${brand}22`, color: brand }}>
+          <CheckCircle2 className="h-7 w-7" />
+        </span>
+        <h1 className="mt-3 text-lg font-extrabold">{t('orderPlaced')}</h1>
+        <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('orderPlacedHint')}</p>
+        <p className="mt-3 text-sm font-bold" style={{ color: brand }}>{t('orderNumber', { n: order.order_number })}</p>
+      </header>
+
+      <div className="mx-4 mt-5 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
+        <ol className="flex items-center gap-1 text-[11px] font-semibold">
+          {STAGES.map((stage, index) => {
+            const done = stageIndex >= index;
+            return (
+              <li key={stage} className="flex flex-1 items-center gap-1">
+                <span
+                  className="grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px]"
+                  style={done ? { backgroundColor: brand, color: onBrand(brand) } : { backgroundColor: theme.menu.accent, color: theme.menu.muted }}
+                >
+                  {index + 1}
+                </span>
+                <span style={{ color: done ? theme.menu.fg : theme.menu.muted }}>{tOrders(`status.${stage}` as never)}</span>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="mt-3 flex items-center justify-between">
+          <span className="rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ backgroundColor: `${brand}22`, color: brand }}>
+            {tOrders(`status.${status}` as never)}
+          </span>
+          <span className="flex items-center gap-1 text-[11px]" style={{ color: theme.menu.muted }}>
+            <Clock className="h-3.5 w-3.5" />
+            {new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', numberingSystem: 'latn' }).format(
+              new Date(order.created_at)
+            )}
+          </span>
+        </div>
+
+        {prep > 0 && status !== 'served' && status !== 'cancelled' ? (
+          <p className="mt-2 text-xs font-semibold" style={{ color: brand }}>
+            {t('readyIn', { n: prep })}
+          </p>
+        ) : null}
+
+        <p className="mt-3 flex items-center gap-1.5 text-xs" style={{ color: theme.menu.muted }}>
+          {order.mode === 'pickup' ? <Receipt className="h-3.5 w-3.5" /> : <Utensils className="h-3.5 w-3.5" />}
+          {order.mode === 'pickup' ? t('pickup') : t('tableNumber', { n: order.table_label ?? '' })}
+        </p>
+
+        <ul className="mt-3" style={{ borderColor: theme.menu.border }}>
+          {order.items.map((item) => (
+            <li key={item.id} className="flex items-start justify-between gap-2 border-t py-2 text-sm" style={{ borderColor: theme.menu.border }}>
+              <span className="min-w-0 flex-1">
+                {locale === 'en' && item.name_en ? item.name_en : item.name_ar}
+                <span className="ms-1 text-xs" style={{ color: theme.menu.muted }}>× {item.qty}</span>
+                {item.options && item.options.length > 0 ? (
+                  <span className="mt-0.5 block text-[11px]" style={{ color: theme.menu.muted }}>
+                    {item.options.map((option) => option.option_name).join(' · ')}
+                  </span>
+                ) : null}
+              </span>
+              <span dir="ltr" className="font-semibold">{formatMoney(item.unit_price * item.qty, order.currency ?? "SAR", locale)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm font-bold" style={{ borderColor: theme.menu.border }}>
+          <span>{t('total')}</span>
+          <span dir="ltr">{formatMoney(order.total, order.currency ?? "SAR", locale)}</span>
+        </div>
+        <p className="mt-2 text-[11px]" style={{ color: theme.menu.muted }}>{t('payAtCounter')}</p>
+
+        {menuSettings.waiterCall ? (
+          <form action="/api/waiter-call" method="post" className="mt-3">
+            <input type="hidden" name="slug" value={slug} />
+            <input type="hidden" name="table" value={order.table_label ?? ''} />
+            <input type="hidden" name="back" value={`/m/${slug}/order/${token}`} />
+            <button
+              type="submit"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold"
+              style={{ borderColor: brand, color: brand }}
+            >
+              <BellRing className="h-4 w-4" />
+              {waiterSent ? t('waiterSent') : t('callWaiter')}
+            </button>
+          </form>
+        ) : null}
+      </div>
+
+      {menu?.loyalty_slug ? (
+        <div className="mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <Sparkles className="h-4 w-4" style={{ color: brand }} />
+            {t('loyaltyTitle')}
+          </p>
+          <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('loyaltyAfterOrder')}</p>
+          <Link
+            href={menu.loyalty_slug.startsWith('/') ? menu.loyalty_slug : `/${menu.loyalty_slug}`}
+            className="mt-3 inline-flex rounded-lg px-4 py-2 text-sm font-bold"
+            style={{ backgroundColor: brand, color: onBrand(brand) }}
+          >
+            {t('loyaltyCta')}
+          </Link>
+        </div>
+      ) : null}
+
+      <div className="mt-6 px-4 text-center">
+        <Link
+          href={`/m/${encodeURIComponent(slug)}`}
+          className="inline-flex rounded-lg px-4 py-2 text-sm font-bold"
+          style={{ backgroundColor: brand, color: onBrand(brand) }}
+        >
+          {t('backToMenu')}
+        </Link>
+      </div>
+    </main>
+    </div>
+  );
+}
