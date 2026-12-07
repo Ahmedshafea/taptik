@@ -25,7 +25,7 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
 };
 
 export default async function OrdersPage() {
-  const { staff } = await requireRole(['owner', 'manager', 'cashier']);
+  const { staff, merchant } = await requireRole(['owner', 'manager', 'cashier']);
   const t = await getTranslations('orders');
   const locale = (await getLocale()) === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
 
@@ -47,7 +47,7 @@ export default async function OrdersPage() {
 
   const waiterCalls = await listOpenWaiterCalls(staff.merchant_id);
   const settings = await getAppSettings(staff.merchant_id);
-  const money = (value: number) => formatMoney(value, 'SAR', settings.cashier.currencyDisplay === 'code' ? 'en' : locale);
+  const money = (value: number) => formatMoney(value, merchant.currency, settings.cashier.currencyDisplay === 'code' ? 'en' : locale);
 
   return (
     <div className="space-y-5">
@@ -158,7 +158,7 @@ export default async function OrdersPage() {
                         ) : null}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {formatMoney(item.unit_price * item.qty, order.currency ?? 'SAR', locale)}
+                        {formatMoney(item.unit_price * item.qty, order.currency ?? merchant.currency, locale)}
                       </span>
                     </li>
                   ))}
@@ -254,7 +254,7 @@ export default async function OrdersPage() {
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
                   {t(`status.${order.status}` as never)}
                 </span>
-                <span className="text-xs font-semibold">{formatMoney(order.total, order.currency ?? 'SAR', locale)}</span>
+                <span className="text-xs font-semibold">{formatMoney(order.total, order.currency ?? merchant.currency, locale)}</span>
               </li>
             ))
           )}
