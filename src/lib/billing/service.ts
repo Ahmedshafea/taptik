@@ -1,3 +1,4 @@
+import { vercelBaseUrl } from '@/lib/app-url';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -104,7 +105,7 @@ export async function pendingPayment(merchantId: string): Promise<PaymentRow | n
 }
 
 export async function publicBase(): Promise<string> {
-  const raw = (process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? '').trim() || (await getPlatformSetting('app_url')) || 'http://localhost:3000';
+  const raw = (process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? '').trim() || (await getPlatformSetting('app_url')) || vercelBaseUrl() || 'http://localhost:3000';
   return raw.replace(/\/+$/, '');
 }
 

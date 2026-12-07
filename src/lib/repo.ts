@@ -1,3 +1,4 @@
+import { vercelBaseUrl } from '@/lib/app-url';
 import { createHash, randomBytes } from 'node:crypto';
 import { all, newId, nowIso, one, run, write } from './db';
 import type {
@@ -1236,7 +1237,7 @@ export async function joinProgram(input: {
 export async function getAppBaseUrl(): Promise<string> {
   const configured = await getPlatformSetting('app_url');
   const fromEnv = process.env.NEXT_PUBLIC_APP_URL;
-  const base = configured || fromEnv || 'http://localhost:3000';
+  const base = configured || fromEnv || vercelBaseUrl() || 'http://localhost:3000';
   return base.replace(/\/+$/, '');
 }
 

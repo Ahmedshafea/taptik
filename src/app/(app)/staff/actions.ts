@@ -1,5 +1,6 @@
 'use server';
 
+import { vercelBaseUrl } from '@/lib/app-url';
 import { revalidatePath } from 'next/cache';
 import { getLocale } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
@@ -21,7 +22,7 @@ export type InviteState = { ok?: boolean; error?: string | null; inviteUrl?: str
 
 async function resolveAppUrl() {
   const configured = await getPlatformSetting('app_url');
-  return (configured || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  return (configured || process.env.NEXT_PUBLIC_APP_URL || vercelBaseUrl() || 'http://localhost:3000').replace(/\/$/, '');
 }
 
 /**
