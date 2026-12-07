@@ -856,123 +856,117 @@
     "priceSoon": "Price coming soon"
   },
   "landing": {
-    "metaTitle": "Digital menus and order management for restaurants and cafés",
-    "metaDescription": "A digital menu with a QR code for every table, dine-in and delivery orders, and an orders screen for staff. Loyalty is an optional add-on.",
+    "metaTitle": "Sufra | Digital menu, ordering and loyalty cards for restaurants and cafés",
+    "metaDescription": "A QR menu for every table, dine-in, pickup and delivery orders, one orders screen for your team, and a loyalty card that brings guests back. No devices, no app.",
     "nav": {
-      "features": "Features",
-      "how": "How it works",
-      "pricing": "Plans",
+      "orders": "Orders",
+      "loyalty": "Loyalty",
+      "pricing": "Pricing",
       "faq": "FAQ",
       "login": "Sign in",
       "start": "Start free"
     },
     "hero": {
       "eyebrow": "For restaurants and cafés",
-      "title": "A digital menu and orders for your restaurant, no app needed",
-      "subtitle": "Guests scan the table code, open the menu with photos and prices, order from their phone and follow the order. Orders land on one screen for your staff.",
-      "points": [
-        "A photo menu you can change in seconds",
-        "Table orders and delivery with a delivery fee",
-        "An orders screen that refreshes itself and rings on a new order"
-      ],
-      "ctaPrimary": "Build your menu",
-      "ctaSecondary": "See the plans",
-      "note": "14-day trial. No card, nothing to install."
+      "title": "Menu, ordering and a loyalty card, all from your guest's phone",
+      "subtitle": "Guests scan the table code, browse your menu with photos, order, and follow their order until it arrives. You get every order on one screen, and a loyalty card brings them back.",
+      "ctaPrimary": "Start a 14-day trial",
+      "ctaSecondary": "See pricing",
+      "note": "No bank card, and nobody installs an app.",
+      "phonesAlt": "One restaurant's menu in three designs"
     },
-    "menu": {
-      "merchant": "Oasis Restaurant",
-      "title": "Menu",
-      "section": "Hot drinks",
-      "soldOut": "Sold out",
-      "note": "Prices in EGP",
-      "items": [
-        {
-          "name": "Turkish coffee",
-          "price": "45",
-          "soldOut": false
-        },
-        {
-          "name": "Latte",
-          "price": "60",
-          "soldOut": false
-        },
-        {
-          "name": "Mango juice",
-          "price": "55",
-          "soldOut": true
-        }
-      ]
+    "alt": {
+      "menuClassic": "Menu in the Classic design",
+      "menuNight": "Menu in the Night design",
+      "menuBakery": "Menu in the Bakery design",
+      "cashier": "Cashier screen adding a stamp",
+      "card": "Loyalty card on the guest's phone"
     },
-    "order": {
-      "title": "Order #12",
-      "table": "Table 5",
-      "status": "Preparing",
-      "items": [
-        {
-          "name": "Turkish coffee",
-          "qty": "2",
-          "price": "90"
-        },
-        {
-          "name": "Latte",
-          "qty": "1",
-          "price": "60"
-        }
-      ],
-      "total": "Total",
-      "amount": "150 EGP",
-      "note": "Pay at the counter"
-    },
-    "how": {
-      "title": "How it works",
-      "subtitle": "From menu to first order the same day.",
-      "step1": {
-        "title": "Add your menu",
-        "text": "Sections and items with a price and a photo. Calories and prep time are optional."
+    "journey": {
+      "title": "From the first scan to the order on the table",
+      "subtitle": "No waiting for a waiter to take the order, and no mistakes writing it down.",
+      "pick": {
+        "title": "Pick and customise",
+        "text": "Sizes and extras with their prices; the total adds up as they choose."
       },
-      "step2": {
-        "title": "Print the table code",
-        "text": "Every branch gets a short menu link and a QR code. Guests scan it, open the menu and order."
+      "cart": {
+        "title": "Review and send",
+        "text": "At the table, for pickup, or delivered with a fee you set."
       },
-      "step3": {
-        "title": "Watch the orders",
-        "text": "Orders arrive on one screen with status columns. Add loyalty only if you want it."
+      "track": {
+        "title": "Follow it from their phone",
+        "text": "New, preparing, ready. The same page can call a waiter."
       }
     },
-    "features": {
-      "title": "The menu and orders come first",
-      "subtitle": "Everything you need to take orders from a guest phone.",
-      "menu": {
-        "title": "Digital menu",
-        "text": "Sections and items with photos and prices, Arabic and English, and pause anything that ran out."
+    "board": {
+      "title": "And you get every order on one screen",
+      "text": "Orders reach the kitchen and the cashier at once, with every item, extra and note, plus the table number or delivery address.",
+      "points": [
+        "A sound for every new order",
+        "Move an order to the next stage with one tap",
+        "Waiter calls by table number, closed automatically once the order is served",
+        "Order numbers never repeat, even at rush hour, and can restart at 1 every day"
+      ]
+    },
+    "templates": {
+      "title": "10 menu designs. Pick the one that looks like you",
+      "text": "Add your logo, a cover photo and your colours, and preview any design before choosing it. Switch any time without redoing anything.",
+      "names": {
+        "classic": "Classic",
+        "visual": "Visual",
+        "bistro": "Bistro",
+        "night": "Night",
+        "coastal": "Coastal",
+        "bakery": "Bakery",
+        "fastfood": "Fast food",
+        "asian": "Asian",
+        "finedining": "Fine dining",
+        "table": "Table"
+      }
+    },
+    "loyalty": {
+      "eyebrow": "Loyalty",
+      "title": "A loyalty card that brings guests back",
+      "text": "Guests create the card while ordering, with one tick, no form, no account. The cashier adds stamps or points by phone number or by scanning the code.",
+      "points": [
+        "Points, stamps (\"buy 9, the 10th is on us\") or cashback, with rewards you choose",
+        "A digital card with a QR code on the guest's phone",
+        "Large operations need a manager's approval with their own password"
+      ],
+      "plan": "Included in the full plan, or as a 150 EGP/month add-on to any plan."
+    },
+    "protect": {
+      "title": "Keep an eye on your money while you're away",
+      "text": "Every operation is watched, and you get an alert the moment something looks off.",
+      "points": [
+        "An alert when one card collects many stamps in a single day",
+        "An alert when a cashier has many rejected attempts, or far more activity than colleagues",
+        "Every operation is logged: who, when, and from which branch"
+      ]
+    },
+    "numbers": {
+      "title": "Today's numbers in front of you",
+      "text": "No waiting for month end, no paperwork.",
+      "points": [
+        "Orders, sales, average order and best-selling items",
+        "New guests, points added and rewards redeemed",
+        "A menu, link and QR per branch; cashiers see only their branch",
+        "Everything in your currency and your time zone"
+      ]
+    },
+    "setup": {
+      "title": "Up and running the same day",
+      "step1": {
+        "title": "Sign up",
+        "text": "Name, currency and an English menu link. One minute."
       },
-      "orders": {
-        "title": "Order management",
-        "text": "Table and delivery orders, from new all the way to served."
+      "step2": {
+        "title": "Add the menu and pick a design",
+        "text": "Sections, items, photos, prices and extras."
       },
-      "tableQr": {
-        "title": "A QR code per table",
-        "text": "Guests scan it and the branch menu opens, with no table number to type."
-      },
-      "delivery": {
-        "title": "Delivery",
-        "text": "Name, phone and address, with a delivery fee you set in the dashboard."
-      },
-      "team": {
-        "title": "Branches and staff",
-        "text": "One menu and one price list, and each cashier sees only their branch orders."
-      },
-      "log": {
-        "title": "Reports and export",
-        "text": "Order history with counts and sales, exportable as CSV."
-      },
-      "loyalty": {
-        "title": "Loyalty is an add-on",
-        "text": "If you want it, add a stamps or points program and mobile wallet cards."
-      },
-      "mobile": {
-        "title": "Everything on a phone",
-        "text": "No hardware or card terminal. A browser is enough for guests and staff."
+      "step3": {
+        "title": "Print the QR codes for your tables",
+        "text": "One code per table; orders arrive with the table number."
       }
     },
     "pricing": {
@@ -992,25 +986,33 @@
     "faq": {
       "title": "Common questions",
       "q1": {
-        "q": "Do I need hardware?",
-        "a": "No. Any phone or laptop with a browser is enough, and guests order from their own phones."
+        "q": "Do I need devices or a machine?",
+        "a": "No. Guests use their own phone; you and your team use any phone, tablet or computer with a browser."
       },
       "q2": {
-        "q": "Can I edit the menu myself?",
-        "a": "Yes. Add a section or an item with a price and a photo, and pause an item in a second when it runs out."
+        "q": "Do guests need to install an app?",
+        "a": "No. They scan the code and the menu opens in the browser, in Arabic or English."
       },
       "q3": {
-        "q": "How do orders reach me?",
-        "a": "On your orders screen, which refreshes itself every quarter minute and rings on a new order."
+        "q": "Can I edit the menu myself?",
+        "a": "Yes: items, prices, photos and the design. Changes show to guests immediately, so no more reprinting menus."
       },
       "q4": {
-        "q": "Is delivery included?",
-        "a": "Yes. Guests pick delivery and write the address, and you set the delivery fee in the dashboard."
+        "q": "How do guests pay?",
+        "a": "At your place, as they always do. The system takes the order and totals it; payment stays with you."
       },
       "q5": {
-        "q": "Is loyalty mandatory?",
-        "a": "No. It is an optional paid add-on, so you can run menu and orders only."
+        "q": "I have more than one branch.",
+        "a": "Each branch gets its own menu, link, QR codes and tables, and staff see only their branch. The number of branches depends on the plan."
+      },
+      "q6": {
+        "q": "Is my guests' data safe?",
+        "a": "Each restaurant sees only its own data, sign-in is protected, and guests' phone numbers never appear on a public page."
       }
+    },
+    "closing": {
+      "title": "Try Sufra in your restaurant for 14 days",
+      "text": "Set up the menu today, take your first order tomorrow."
     },
     "footer": {
       "madeFor": "Built for restaurants and cafés in Egypt",
