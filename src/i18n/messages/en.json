@@ -1151,7 +1151,8 @@
     "orderDetails": "Order details",
     "cartEmpty": "Your cart is empty.",
     "subtotal": "Subtotal",
-    "continueOrder": "Continue"
+    "continueOrder": "Continue",
+    "categories": "Categories"
   },
   "orders": {
     "title": "Orders",

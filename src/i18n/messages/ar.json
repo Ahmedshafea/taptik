@@ -1153,7 +1153,8 @@
     "orderDetails": "بيانات الطلب",
     "cartEmpty": "السلة فاضية.",
     "subtotal": "المجموع",
-    "continueOrder": "كمّل الطلب"
+    "continueOrder": "كمّل الطلب",
+    "categories": "الأقسام"
   },
   "orders": {
     "title": "الطلبات",

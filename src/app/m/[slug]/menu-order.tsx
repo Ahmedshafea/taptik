@@ -1,7 +1,7 @@
 'use client';
 
 import { formatMoney } from '@/lib/format';
-import { startTransition, useActionState, useEffect, useMemo, useState } from 'react';
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { isValidPhone, phonePlaceholder } from '@/lib/phone';
 import { useTranslations } from 'next-intl';
 import {
@@ -14,6 +14,7 @@ import {
   Minus,
   Pizza,
   Plus,
+  Search,
   Salad,
   Sandwich,
   ShoppingBag,
@@ -94,6 +95,11 @@ export function MenuOrder({
   const [wantsCard, setWantsCard] = useState(false);
   const [table, setTable] = useState(initialTable);
   const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>(menu.sections[0]?.id ?? '');
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const sectionName = (section: PublicMenu['sections'][number]) =>
+    locale === 'en' && section.name_en ? section.name_en : section.name_ar;
   const [sheet, setSheet] = useState<MenuItem | null>(null);
   const [sheetQty, setSheetQty] = useState(1);
   const [sheetOptions, setSheetOptions] = useState<string[]>([]);
@@ -180,6 +186,27 @@ export function MenuOrder({
   const search = query.trim().toLowerCase();
   const matches = (item: MenuItem) =>
     !search || item.name_ar.toLowerCase().includes(search) || (item.name_en ?? '').toLowerCase().includes(search);
+  const visibleSections = menu.sections.filter((section) => section.items.some(matches));
+
+  // Scroll spy: the tab of the section under the pinned bar is marked and kept in view.
+  useEffect(() => {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-section]'));
+    if (nodes.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top);
+        if (visible[0]) setActiveSection(visible[0].target.getAttribute('data-section') ?? '');
+      },
+      { rootMargin: '-72px 0px -60% 0px' }
+    );
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [query, menu.sections]);
+
+  useEffect(() => {
+    const tab = tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${activeSection}"]`);
+    tab?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }, [activeSection]);
 
   const openSheet = (item: MenuItem) => {
     setSheet(item);
@@ -472,119 +499,163 @@ export function MenuOrder({
 
   return (
     <>
-      <div>
-      <div className={`min-w-0 px-4 ${ordersEnabled && count > 0 ? 'pb-24' : ''}`}>
-        {items.length > 15 ? (
-          <div className="pt-3">
+      {/* Pinned category bar: the section in view is underlined in the shop's colour. */}
+      <nav
+        aria-label={t('categories')}
+        className="sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-bg)] shadow-[0_1px_0_var(--menu-border)]"
+      >
+        <div className="flex items-center gap-2 px-5 sm:px-8">
+          <div ref={tabsRef} className="no-scrollbar flex min-w-0 flex-1 gap-6 overflow-x-auto">
+            {visibleSections.map((section) => {
+              const current = section.id === activeSection;
+              return (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  data-tab={section.id}
+                  aria-current={current ? 'true' : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setActiveSection(section.id);
+                    document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className={`relative shrink-0 whitespace-nowrap py-3.5 text-[15px] transition-colors ${current ? 'font-bold' : `font-semibold ${skin.muted}`}`}
+                >
+                  {sectionName(section)}
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-0 -bottom-px h-[3px] rounded-full transition-opacity"
+                    style={{ backgroundColor: brand, opacity: current ? 1 : 0 }}
+                  />
+                </a>
+              );
+            })}
+          </div>
+          {items.length > 8 ? (
+            <button
+              type="button"
+              aria-label={t('searchPlaceholder')}
+              onClick={() => setSearching((value) => !value)}
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border ${skin.chip}`}
+            >
+              {searching ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+            </button>
+          ) : null}
+        </div>
+        {searching ? (
+          <div className="px-5 pb-3 sm:px-8">
             <input
               type="search"
+              autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('searchPlaceholder')}
               aria-label={t('searchPlaceholder')}
-              className={`w-full rounded-xl border px-3 py-2 text-sm outline-none ${skin.chip} bg-transparent`}
+              className={`w-full rounded-xl border bg-[var(--menu-card)] px-4 py-2.5 text-sm outline-none focus:ring-2 ${skin.chip}`}
+              style={{ ['--tw-ring-color' as string]: brand }}
             />
           </div>
         ) : null}
+      </nav>
 
+      <div className={`px-5 sm:px-8 ${ordersEnabled && count > 0 ? 'pb-28' : ''}`}>
         {menu.sections.map((section) => {
-          const Icon = ICONS[section.icon ?? 'other'] ?? Utensils;
           const sectionItems = section.items.filter(matches);
           if (sectionItems.length === 0) return null;
           return (
-            <section key={section.id} id={section.id} className="scroll-mt-16 pt-4">
-              <h2 className="mb-2 flex items-center gap-2 text-lg font-extrabold">
-                <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ backgroundColor: `${brand}22`, color: brand }}>
-                  <Icon className="h-4 w-4" />
-                </span>
-                {locale === 'en' && section.name_en ? section.name_en : section.name_ar}
+            <section key={section.id} id={section.id} data-section={section.id} className="scroll-mt-16 pt-8">
+              <h2 className="flex items-baseline gap-2 text-xl font-extrabold sm:text-2xl">
+                {sectionName(section)}
+                <span className={`text-sm font-semibold ${skin.muted}`}>{sectionItems.length}</span>
               </h2>
 
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="mt-2 grid gap-x-10 md:grid-cols-2">
                 {sectionItems.map((item) => {
                   const badge = badgeLabel(item.badge);
                   const qty = Object.entries(cart)
                     .filter(([key]) => key === item.id || key.startsWith(`${item.id}|`))
                     .reduce((sum, [, line]) => sum + line.qty, 0);
+                  const quickAdd = () =>
+                    add(item.id, (item.option_groups ?? []).flatMap((group) => group.options.filter((option) => option.is_default).map((option) => option.id)));
+                  const stepper = ordersEnabled ? (
+                    qty > 0 ? (
+                      <span
+                        className="flex items-center gap-1 rounded-full p-1 shadow-md"
+                        style={{ backgroundColor: brand, color: onBrandText }}
+                      >
+                        <button
+                          type="button"
+                          aria-label={t('decrease')}
+                          onClick={() => {
+                            const key = Object.keys(cart).find((entry) => entry === item.id || entry.startsWith(`${item.id}|`));
+                            if (key) remove(key);
+                          }}
+                          className="grid h-7 w-7 place-items-center rounded-full"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="num min-w-4 text-center text-sm font-bold">{qty}</span>
+                        <button type="button" aria-label={t('increase')} onClick={quickAdd} className="grid h-7 w-7 place-items-center rounded-full">
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={t('addToOrder')}
+                        onClick={() => openSheet(item)}
+                        className="grid h-9 w-9 place-items-center rounded-full shadow-md"
+                        style={{ backgroundColor: brand, color: onBrandText }}
+                      >
+                        <Plus className="h-[18px] w-[18px]" />
+                      </button>
+                    )
+                  ) : null;
                   return (
-                    <li key={item.id} className={`flex items-center gap-2 rounded-2xl p-2.5 ${skin.card}`}>
-                      <button type="button" onClick={() => openSheet(item)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
-                        {item.image_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.image_url} alt="" className="h-[72px] w-[72px] shrink-0 rounded-xl object-cover" />
-                        ) : (
-                          <span className={`grid h-[72px] w-[72px] shrink-0 place-items-center rounded-xl ${skin.soft}`} style={{ color: brand }} aria-hidden>
-                            <Icon className="h-5 w-5" />
-                          </span>
-                        )}
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-start justify-between gap-2">
-                            <span className="truncate text-sm font-bold">{name(item)}</span>
-                            {badge ? (
-                              <span
-                                className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
-                                style={item.badge === 'featured' ? { backgroundColor: brand, color: onBrandText } : { backgroundColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.08)' }}
-                              >
-                                {badge}
-                              </span>
-                            ) : null}
-                          </span>
-                          {description(item) ? (
-                            <span className={`mt-0.5 line-clamp-1 block text-xs ${skin.muted}`}>{description(item)}</span>
-                          ) : null}
-                          <span className="mt-1 flex items-center gap-2">
-                            <span dir="ltr" className="text-sm font-extrabold" style={{ color: brand }}>
-                              {formatMoney(item.price, menu.merchant.currency, locale)}
+                    <li key={item.id} className="flex gap-4 border-b border-[var(--menu-border)] py-5">
+                      <button type="button" onClick={() => openSheet(item)} className="min-w-0 flex-1 text-start">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="text-base font-bold leading-snug">{name(item)}</span>
+                          {badge ? (
+                            <span
+                              className="rounded-md px-2 py-1 text-[11px] font-bold leading-none"
+                              style={item.badge === 'featured' ? { backgroundColor: brand, color: onBrandText } : { border: `1px solid ${brand}`, color: brand }}
+                            >
+                              {badge}
                             </span>
-                            {showPrepTime && item.prep_minutes ? (
-                              <span className={`flex items-center gap-1 text-[11px] ${skin.muted}`}>
-                                <Clock className="h-3 w-3" />
-                                {item.prep_minutes} {t('minutesShort')}
-                              </span>
-                            ) : showCalories && item.calories ? (
-                              <span className={`flex items-center gap-1 text-[11px] ${skin.muted}`}>
-                                <Flame className="h-3 w-3" />
-                                {item.calories}
-                              </span>
-                            ) : null}
+                          ) : null}
+                        </span>
+                        {description(item) ? (
+                          <span className={`mt-1 line-clamp-2 block text-[13px] leading-6 ${skin.muted}`}>{description(item)}</span>
+                        ) : null}
+                        <span className="mt-2 flex items-center gap-3">
+                          <span dir="ltr" className="num text-[15px] font-extrabold">
+                            {formatMoney(item.price, menu.merchant.currency, locale)}
                           </span>
+                          {showPrepTime && item.prep_minutes ? (
+                            <span className={`flex items-center gap-1 text-xs ${skin.muted}`}>
+                              <Clock className="h-3.5 w-3.5" />
+                              {item.prep_minutes} {t('minutesShort')}
+                            </span>
+                          ) : null}
+                          {showCalories && item.calories ? (
+                            <span className={`flex items-center gap-1 text-xs ${skin.muted}`}>
+                              <Flame className="h-3.5 w-3.5" />
+                              {item.calories}
+                            </span>
+                          ) : null}
                         </span>
                       </button>
-                      {ordersEnabled ? (
-                        qty > 0 ? (
-                          <span className={`flex shrink-0 flex-col items-center gap-0.5 rounded-full border ${skin.chip} p-0.5`}>
-                            <button
-                              type="button"
-                              aria-label={t('increase')}
-                              onClick={() => add(item.id, (item.option_groups ?? []).flatMap((group) => group.options.filter((option) => option.is_default).map((option) => option.id)))}
-                              className="grid h-6 w-6 place-items-center rounded-full"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
-                            <span className="text-[11px] font-bold">{qty}</span>
-                            <button
-                              type="button"
-                              aria-label={t('decrease')}
-                              onClick={() => {
-                                const key = Object.keys(cart).find((entry) => entry === item.id || entry.startsWith(`${item.id}|`));
-                                if (key) remove(key);
-                              }}
-                              className="grid h-6 w-6 place-items-center rounded-full"
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            aria-label={t('addToOrder')}
-                            onClick={() => openSheet(item)}
-                            className="grid h-9 w-9 shrink-0 place-items-center rounded-full"
-                            style={{ backgroundColor: brand, color: onBrandText }}
-                          >
-                            <Plus className="h-4 w-4" />
+                      {item.image_url ? (
+                        <span className="relative shrink-0 self-start">
+                          <button type="button" onClick={() => openSheet(item)} aria-label={name(item)}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={item.image_url} alt="" loading="lazy" className="h-24 w-24 rounded-2xl object-cover sm:h-28 sm:w-28" />
                           </button>
-                        )
+                          {stepper ? <span className="absolute -bottom-2 end-[-6px]">{stepper}</span> : null}
+                        </span>
+                      ) : stepper ? (
+                        <span className="shrink-0 self-center">{stepper}</span>
                       ) : null}
                     </li>
                   );
@@ -595,10 +666,8 @@ export function MenuOrder({
         })}
 
         {search && menu.sections.every((section) => section.items.filter(matches).length === 0) ? (
-          <p className={`py-6 text-center text-sm ${skin.muted}`}>{t('searchEmpty')}</p>
+          <p className={`py-10 text-center text-sm ${skin.muted}`}>{t('searchEmpty')}</p>
         ) : null}
-      </div>
-
       </div>
 
       {ordersEnabled && count > 0 ? (
