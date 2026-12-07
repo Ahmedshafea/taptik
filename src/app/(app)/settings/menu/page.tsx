@@ -3,7 +3,8 @@ import { Check } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { getAppSettings, getMerchantTheme, listBranchTables, listBranches, listMenu } from '@/lib/repo';
 import { THEMES, themeById } from '@/lib/themes';
-import { saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setThemeAction } from '../store-actions';
+import { saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setMenuTemplateAction, setThemeAction } from '../store-actions';
+import { MENU_TEMPLATES } from '@/lib/menu-templates';
 import { isLegacySlug } from '@/lib/slug';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,59 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
         </div>
         {saved ? <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{t('saved')}</span> : null}
       </div>
+
+      <section id="templates" className="rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold">{t('templates')}</h2>
+          <p className="hint-text">{t('templatesHint')}</p>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          {MENU_TEMPLATES.map((entry) => {
+            const current = entry.id === menu.template;
+            const previewSlug = branches.find((branch) => branch.menu_slug)?.menu_slug;
+            return (
+              <div
+                key={entry.id}
+                className={`flex flex-col overflow-hidden rounded-xl border bg-background transition ${current ? 'border-primary ring-2 ring-primary/30' : 'hover:border-primary/40'}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/menu-templates/${entry.id}.jpg`} alt="" loading="lazy" className="aspect-[3/4] w-full border-b object-cover object-top" />
+                <div className="flex flex-1 flex-col gap-2 p-3">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold">
+                      {locale === 'en' ? entry.nameEn : entry.nameAr}
+                      {current ? <Check className="h-4 w-4 text-primary" /> : null}
+                    </p>
+                    <p className="hint-text">{locale === 'en' ? entry.forEn : entry.forAr}</p>
+                  </div>
+                  <div className="mt-auto flex gap-2">
+                    <form action={setMenuTemplateAction} className="flex-1">
+                      <input type="hidden" name="template" value={entry.id} />
+                      <button
+                        type="submit"
+                        disabled={current}
+                        className="w-full rounded-lg bg-primary px-2 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+                      >
+                        {current ? t('templateInUse') : t('templateUse')}
+                      </button>
+                    </form>
+                    {previewSlug ? (
+                      <a
+                        href={`/m/${encodeURIComponent(previewSlug)}?preview=${entry.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-lg border px-2 py-1.5 text-xs font-semibold hover:bg-muted"
+                      >
+                        {t('templatePreview')}
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

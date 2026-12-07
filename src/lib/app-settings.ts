@@ -20,6 +20,8 @@ export interface MenuSettings {
   promoTitle: string;
   promoText: string;
   promoSectionId: string;
+  /** Public menu template (see lib/menu-templates). */
+  template: string;
 }
 
 export interface CashierSettings {
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     promoTitle: '',
     promoText: '',
     promoSectionId: '',
+    template: 'classic',
   },
   cashier: {
     sound: true,

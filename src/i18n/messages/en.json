@@ -1226,8 +1226,8 @@
   "menuSettings": {
     "title": "Menu settings",
     "subtitle": "Colours, themes and how the customer menu looks",
-    "themes": "Theme library",
-    "themesHint": "Tap a theme to apply it to the customer menu and dashboard instantly",
+    "themes": "Dashboard colours",
+    "themesHint": "Colours the dashboard; the Classic menu design uses them too",
     "details": "Menu details",
     "welcome": "Welcome message",
     "welcomePlaceholder": "Welcome to…",
@@ -1263,7 +1263,12 @@
     "promoNoSection": "No button",
     "promoText": "Offer details",
     "promoTextPlaceholder": "Any breakfast gets coffee at half price",
-    "promoHint": "Leave the title empty to hide the box."
+    "promoHint": "Leave the title empty to hide the box.",
+    "templates": "Menu design",
+    "templatesHint": "Pick the menu your guests see. Preview opens your own menu in that design without saving.",
+    "templateUse": "Use it",
+    "templateInUse": "In use",
+    "templatePreview": "Preview"
   },
   "cashierSettings": {
     "title": "Cashier settings",

@@ -8,14 +8,7 @@ import { getAppSettings, getMerchantTheme, listBranchTables } from '@/lib/repo';
 import { themeById } from '@/lib/themes';
 import { clock12, openState } from '@/lib/hours';
 
-/** The menu's surface is the same for every shop; only the brand colour changes. */
-const MENU_SURFACE = [
-  '--menu-bg:#f8fafc',
-  '--menu-card:#ffffff',
-  '--menu-fg:#0f172a',
-  '--menu-muted:#64748b',
-  '--menu-border:#e2e8f0',
-].join(';');
+import { isMenuTemplateId, menuTemplateById, menuTemplateCss } from '@/lib/menu-templates';
 import { joinPath } from '@/lib/slug';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { MenuOrder } from './menu-order';
@@ -34,10 +27,11 @@ export default async function PublicMenuPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ table?: string }>;
+  searchParams: Promise<{ table?: string; preview?: string }>;
 }) {
   const { slug } = await params;
-  const tableParam = String((await searchParams).table ?? '').trim().slice(0, 20);
+  const query = await searchParams;
+  const tableParam = String(query.table ?? '').trim().slice(0, 20);
   const menu = await getPublicMenu(slug);
   if (!menu) notFound();
 
@@ -48,13 +42,17 @@ export default async function PublicMenuPage({
   const { menu: menuSettings } = await getAppSettings(menu.merchant.id);
   const tables = await listBranchTables(menu.merchant.id, menu.branch.id);
   const hours = openState(menuSettings.opensAt, menuSettings.closesAt, menu.merchant.timezone);
-  // White-label: a neutral light page, the restaurant's colour on buttons and accents only.
+  // The owner's chosen template; ?preview=<id> shows another one without saving it.
+  const template = menuTemplateById(isMenuTemplateId(query.preview) ? query.preview : menuSettings.template);
+  // A custom brand colour wins; otherwise the template's own colour (the classic one uses the theme).
   const customBrand = isBrandColor(menu.merchant.brand_color);
-  const brand = customBrand ? await brandColorFor(menu.merchant) : theme.app.primary;
-  const brandText = customBrand ? onBrand(brand) : theme.app.primaryFg;
-  const dark = false;
+  const brand = customBrand
+    ? await brandColorFor(menu.merchant)
+    : template.colors.primary || theme.app.primary;
+  const brandText = customBrand ? onBrand(brand) : template.colors.onPrimary || theme.app.primaryFg;
+  const dark = template.dark;
   const skin = {
-    page: 'bg-[var(--menu-bg)] text-[var(--menu-fg)]',
+    page: 'bg-[var(--menu-bg)] text-[var(--menu-fg)] [font-family:var(--menu-font-body)]',
     card: 'bg-[var(--menu-card)] border border-[var(--menu-border)]',
     soft: 'bg-[var(--menu-card)]',
     muted: 'text-[var(--menu-muted)]',
@@ -64,7 +62,7 @@ export default async function PublicMenuPage({
 
   return (
     <div className={`min-h-screen w-full ${skin.page}`} >
-      <style dangerouslySetInnerHTML={{ __html: `:root{${MENU_SURFACE}}` }} />
+      <style dangerouslySetInnerHTML={{ __html: `:root{${menuTemplateCss(template)}}` }} />
       <main className="w-full pb-12">
         <MenuOrder
           menu={menu}
@@ -88,6 +86,7 @@ export default async function PublicMenuPage({
               : null,
           }}
           localeSwitcher={<LocaleSwitcher />}
+          template={template}
         />
         {menu.sections.length === 0 ? (
           <p className={`px-5 py-16 text-center text-sm ${skin.muted}`}>{t('empty')}</p>

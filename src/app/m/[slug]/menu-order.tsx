@@ -3,6 +3,7 @@
 import { formatMoney } from '@/lib/format';
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { isValidPhone, phonePlaceholder } from '@/lib/phone';
+import { DEFAULT_MENU_TEMPLATE, menuTemplateById, ordinalAr, type MenuTemplate } from '@/lib/menu-templates';
 import { useTranslations } from 'next-intl';
 import {
   CakeSlice,
@@ -71,6 +72,7 @@ export function MenuOrder({
   welcome = '',
   localeSwitcher = null,
   info = { prep: null, hours: null, promo: null },
+  template = menuTemplateById(DEFAULT_MENU_TEMPLATE),
 }: {
   menu: PublicMenu;
   brand: string;
@@ -91,6 +93,7 @@ export function MenuOrder({
     hours: { open: boolean; time: string } | null;
     promo: { title: string; text: string; sectionId: string | null } | null;
   };
+  template?: MenuTemplate;
 }) {
   const t = useTranslations('publicMenu');
   const tOrders = useTranslations('orders');
@@ -518,295 +521,547 @@ export function MenuOrder({
 
   const heroGradient = `linear-gradient(135deg, color-mix(in srgb, ${brand} 55%, #000) 0%, ${brand} 55%, color-mix(in srgb, ${brand} 25%, #111) 100%)`;
   const place = [menu.branch.name !== menu.merchant.name ? menu.branch.name : null, menu.branch.city].filter(Boolean).join('، ');
+  const display = '[font-family:var(--menu-font-display)]';
+  const radius = 'rounded-[var(--menu-radius)]';
+  const chipClass = 'inline-flex items-center gap-1.5 rounded-xl border border-[var(--menu-border)] bg-[var(--menu-card)] px-3 py-1.5 text-xs font-bold';
+  const categories = [
+    { id: 'all', label: t('allCategories'), Icon: Sparkles, count: items.filter(matches).length },
+    ...visibleSections.map((section) => ({ id: section.id, label: sectionName(section), Icon: sectionIcon(section), count: section.items.filter(matches).length })),
+  ];
+  const pickCategory = (id: string) => {
+    setCategory(id);
+    document.getElementById('menu-items')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const logo = (size: string, round = false) => (
+    <div className={`${size} shrink-0 overflow-hidden border border-[var(--menu-border)] bg-white p-1.5 shadow-md ${round ? 'rounded-full' : 'rounded-2xl'}`}>
+      {menu.merchant.logo_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={menu.merchant.logo_url} alt="" className={`h-full w-full object-contain ${round ? 'rounded-full' : 'rounded-xl'}`} />
+      ) : (
+        <span className={`grid h-full w-full place-items-center text-3xl font-black ${round ? 'rounded-full' : 'rounded-xl'}`} style={{ backgroundColor: brand, color: onBrandText }}>
+          {menu.merchant.name.trim().slice(0, 1)}
+        </span>
+      )}
+    </div>
+  );
+
+  const tableBadge = initialTable ? (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--menu-border)] bg-[var(--menu-card)] px-3 py-1 text-xs font-bold">
+      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+      {ordersEnabled ? t('tableOpen', { n: initialTable }) : t('tableNumber', { n: initialTable })}
+    </span>
+  ) : null;
+
+  const infoChips =
+    menu.rating || info.prep || place || menu.branch.address || info.hours || menu.branch.phone ? (
+      <div className={`flex flex-wrap items-center gap-2 ${template.header === 'centered' ? 'justify-center' : ''}`}>
+        {menu.rating ? (
+          <span className={chipClass}>
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <span dir="ltr">{menu.rating.average.toFixed(1)}</span>
+            <span className={skin.muted}>({t('ratingsCount', { n: menu.rating.count })})</span>
+          </span>
+        ) : null}
+        {info.prep ? (
+          <span className={chipClass}>
+            <Clock className="h-3.5 w-3.5" style={{ color: brand }} />
+            {t('prepRange', { range: info.prep })}
+          </span>
+        ) : null}
+        {place || menu.branch.address || info.hours ? (
+          <span className={`${chipClass} flex-wrap`}>
+            <MapPin className="h-3.5 w-3.5" style={{ color: brand }} />
+            {[place || null, menu.branch.address].filter(Boolean).join(' · ')}
+            {info.hours ? (
+              <span className={info.hours.open ? 'text-emerald-600' : 'text-red-500'}>
+                {place || menu.branch.address ? '· ' : ''}
+                {info.hours.open ? t('openUntil', { time: info.hours.time }) : t('closedOpensAt', { time: info.hours.time })}
+              </span>
+            ) : null}
+            {menu.other_branches.length > 0 ? (
+              <button type="button" onClick={() => setBranchesOpen(true)} className="ms-1 text-[11px] font-extrabold underline" style={{ color: brand }}>
+                {t('changeBranch')}
+              </button>
+            ) : null}
+          </span>
+        ) : null}
+        {menu.branch.phone ? (
+          <a href={`tel:${menu.branch.phone}`} dir="ltr" className={chipClass}>
+            <Phone className="h-3.5 w-3.5" style={{ color: brand }} />
+            {menu.branch.phone}
+          </a>
+        ) : null}
+      </div>
+    ) : null;
+
+  const searchBox =
+    items.length > 6 ? (
+      <div className="relative">
+        <Search className={`pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${skin.muted}`} />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('searchPlaceholder')}
+          aria-label={t('searchPlaceholder')}
+          className={`w-full rounded-xl border border-[var(--menu-border)] bg-[var(--menu-soft)] py-2.5 pe-4 ps-10 text-sm text-[var(--menu-fg)] outline-none transition placeholder:text-[var(--menu-muted)] focus:bg-[var(--menu-card)]`}
+        />
+      </div>
+    ) : null;
+
+  /* ---------------- headers ---------------- */
+  const heroCover = (
+    <section className="border-b border-[var(--menu-border)] bg-[var(--menu-card)]">
+      <div className="relative h-36 w-full overflow-hidden sm:h-48" style={{ background: heroGradient }}>
+        <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
+        <div className="absolute inset-x-0 top-3.5 mx-auto flex w-full max-w-6xl items-center justify-between px-4 sm:px-8">
+          {tableBadge ?? <span />}
+          <span className="rounded-full bg-white/95 text-slate-800 shadow-sm [&_button]:border-0 [&_button]:bg-transparent [&_button]:text-slate-800">{localeSwitcher}</span>
+        </div>
+      </div>
+      <div className="mx-auto w-full max-w-6xl px-4 pb-5 sm:px-8">
+        <div className="relative z-10 -mt-10 flex flex-col gap-3.5 sm:-mt-12">
+          <div className="flex items-end gap-3.5">
+            {logo('h-20 w-20 sm:h-24 sm:w-24')}
+            <h1 className={`min-w-0 flex-1 pb-1 text-xl font-black leading-snug sm:text-3xl ${display}`}>{menu.merchant.name}</h1>
+          </div>
+          {welcome ? <p className={`text-sm font-semibold leading-7 ${skin.muted}`}>{welcome}</p> : null}
+          {infoChips ? <div className="border-t border-[var(--menu-border)] pt-3">{infoChips}</div> : null}
+          {searchBox}
+        </div>
+      </div>
+    </section>
+  );
+
+  const heroCentered = (
+    <section className={`border-b border-[var(--menu-border)] ${template.framed ? '' : 'bg-[var(--menu-card)]'}`}>
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:px-8">
+        {tableBadge ?? <span />}
+        <span className="[&_button]:border-[var(--menu-border)] [&_button]:text-[var(--menu-fg)]">{localeSwitcher}</span>
+      </div>
+      <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 px-4 pb-8 pt-4 text-center sm:px-8">
+        {logo('h-20 w-20', true)}
+        <div>
+          <h1 className={`${display} text-4xl font-bold leading-tight sm:text-5xl`} style={{ color: template.numbered || template.card === 'list' ? brand : undefined }}>
+            {menu.merchant.name}
+          </h1>
+          {welcome ? <p className={`mx-auto mt-3 max-w-xl text-sm leading-7 ${skin.muted}`}>{welcome}</p> : null}
+        </div>
+        {template.card === 'list' ? <span aria-hidden className="h-px w-24" style={{ backgroundColor: 'var(--menu-accent)' }} /> : null}
+        {infoChips}
+        {searchBox ? <div className="w-full max-w-xl">{searchBox}</div> : null}
+      </div>
+    </section>
+  );
+
+  const heroSplit = (
+    <section className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-8 sm:pt-8">
+      <div className="mb-4 flex items-center justify-between">
+        {tableBadge ?? <span />}
+        <span className="[&_button]:border-[var(--menu-border)] [&_button]:text-[var(--menu-fg)]">{localeSwitcher}</span>
+      </div>
+      <div className={`grid overflow-hidden border border-[var(--menu-border)] bg-[var(--menu-card)] md:grid-cols-12 ${radius}`}>
+        <div className="flex flex-col justify-center gap-4 p-6 md:col-span-7 md:p-10">
+          <div className="flex items-center gap-3">
+            {logo('h-14 w-14')}
+            {welcome ? <span className="text-xs font-bold" style={{ color: brand }}>{welcome}</span> : null}
+          </div>
+          <h1 className={`${display} text-3xl font-bold leading-tight sm:text-4xl`}>{menu.merchant.name}</h1>
+          {infoChips}
+          {searchBox}
+        </div>
+        <div className="relative hidden min-h-56 md:col-span-5 md:block" style={{ background: heroGradient }}>
+          <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
+          <span className="absolute inset-0 grid place-items-center text-[120px] font-black text-white/25">{menu.merchant.name.trim().slice(0, 1)}</span>
+        </div>
+      </div>
+    </section>
+  );
+
+  const heroCompact = (
+    <section className="border-b border-[var(--menu-border)] bg-[var(--menu-card)]">
+      {info.promo && template.nav === 'tiles' ? (
+        <p className="px-4 py-2 text-center text-xs font-bold" style={{ backgroundColor: brand, color: onBrandText }}>
+          {info.promo.title}
+          {info.promo.text ? ` · ${info.promo.text}` : ''}
+        </p>
+      ) : null}
+      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          {logo('h-11 w-11')}
+          <div className="min-w-0">
+            <h1 className={`${display} truncate text-lg font-extrabold leading-tight`}>{menu.merchant.name}</h1>
+            {welcome ? <p className={`truncate text-[11px] ${skin.muted}`}>{welcome}</p> : null}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {tableBadge}
+          <span className="[&_button]:border-[var(--menu-border)] [&_button]:text-[var(--menu-fg)]">{localeSwitcher}</span>
+        </div>
+      </div>
+      {infoChips || searchBox ? (
+        <div className="mx-auto w-full max-w-6xl space-y-3 px-4 pb-4 sm:px-8">
+          {infoChips}
+          {searchBox}
+        </div>
+      ) : null}
+    </section>
+  );
+
+  const hero = { cover: heroCover, centered: heroCentered, split: heroSplit, compact: heroCompact }[template.header];
+
+  /* ---------------- category navigation ---------------- */
+  const navPills = (
+    <nav aria-label={t('categories')} className={`sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-card)] shadow-sm ${template.nav === 'sidebar' ? 'lg:hidden' : ''}`}>
+      <div className="no-scrollbar mx-auto flex w-full max-w-6xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-8">
+        {categories.map(({ id, label, Icon }) => {
+          const current = id === category;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={current}
+              onClick={() => pickCategory(id)}
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-extrabold transition ${current ? 'shadow-sm' : 'bg-[var(--menu-soft)] text-[var(--menu-fg)] hover:opacity-80'}`}
+              style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+
+  const navUnderline = (
+    <nav aria-label={t('categories')} className="sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-bg)]">
+      <div className="no-scrollbar mx-auto flex w-full max-w-4xl justify-start gap-7 overflow-x-auto px-4 sm:justify-center sm:px-8">
+        {categories.map(({ id, label }) => {
+          const current = id === category;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={current}
+              onClick={() => pickCategory(id)}
+              className={`relative shrink-0 whitespace-nowrap py-3.5 text-sm transition ${current ? 'font-bold' : `font-medium ${skin.muted}`}`}
+            >
+              {label}
+              <span aria-hidden className="absolute inset-x-0 -bottom-px h-0.5" style={{ backgroundColor: brand, opacity: current ? 1 : 0 }} />
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+
+  const navTiles = (
+    <nav aria-label={t('categories')} className="sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-bg)]">
+      <div className="no-scrollbar mx-auto flex w-full max-w-6xl gap-3 overflow-x-auto px-4 py-3 sm:px-8">
+        {categories.map(({ id, label, Icon }) => {
+          const current = id === category;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={current}
+              onClick={() => pickCategory(id)}
+              className={`flex min-w-[8.5rem] shrink-0 items-center gap-3 border p-3 text-start transition ${radius} ${current ? 'border-transparent shadow-md' : 'border-[var(--menu-border)] bg-[var(--menu-card)]'}`}
+              style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
+            >
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${current ? 'bg-white/15' : 'bg-[var(--menu-soft)]'}`}>
+                <Icon className="h-5 w-5" />
+              </span>
+              <span className={`${display} text-sm font-extrabold leading-tight`}>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+
+  const sidebar = (
+    <aside className={`sticky top-4 hidden self-start border border-[var(--menu-border)] bg-[var(--menu-card)] p-4 lg:block ${radius}`}>
+      <p className={`mb-3 text-xs font-bold ${skin.muted}`}>{t('categories')}</p>
+      <div className="space-y-1">
+        {categories.map(({ id, label, count: n }) => {
+          const current = id === category;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={current}
+              onClick={() => pickCategory(id)}
+              className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition ${current ? 'font-bold' : 'hover:bg-[var(--menu-soft)]'}`}
+              style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
+            >
+              <span>{label}</span>
+              <span className="num text-xs opacity-70">{n}</span>
+            </button>
+          );
+        })}
+      </div>
+    </aside>
+  );
+
+  const nav = template.nav === 'underline' ? navUnderline : template.nav === 'tiles' ? navTiles : navPills;
+
+  /* ---------------- items ---------------- */
+  const itemExtras = (item: MenuItem, center = false) => {
+    const badge = badgeLabel(item.badge);
+    if (!badge && !(showCalories && item.calories) && !(showPrepTime && item.prep_minutes)) return null;
+    return (
+      <div className={`mb-1 flex flex-wrap items-center gap-1.5 ${center ? 'justify-center' : ''}`}>
+        {badge ? (
+          <span className="rounded-md px-2 py-0.5 text-[10px] font-extrabold" style={{ backgroundColor: brandSoft, color: brand }}>
+            {badge}
+          </span>
+        ) : null}
+        {showCalories && item.calories ? <span className={`text-[11px] font-semibold ${skin.muted}`}>{t('calories', { n: item.calories })}</span> : null}
+        {showPrepTime && item.prep_minutes ? (
+          <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${skin.muted}`}>
+            <Clock className="h-3 w-3" />
+            {item.prep_minutes} {t('minutesShort')}
+          </span>
+        ) : null}
+      </div>
+    );
+  };
+
+  const addControl = (item: MenuItem, solid = false) => {
+    if (!ordersEnabled) return null;
+    const qty = Object.entries(cart)
+      .filter(([key]) => key === item.id || key.startsWith(`${item.id}|`))
+      .reduce((sum, [, line]) => sum + line.qty, 0);
+    const hasRequired = (item.option_groups ?? []).some((group) => group.is_required);
+    const quickAdd = () =>
+      add(item.id, (item.option_groups ?? []).flatMap((group) => group.options.filter((option) => option.is_default).map((option) => option.id)));
+    const colors = solid ? { backgroundColor: brand, color: onBrandText } : { backgroundColor: brandSoft, color: brand };
+    if (qty > 0) {
+      return (
+        <span className="flex items-center gap-1 rounded-xl p-0.5" style={colors} onClick={(event) => event.stopPropagation()}>
+          <button
+            type="button"
+            aria-label={t('decrease')}
+            onClick={() => {
+              const key = Object.keys(cart).find((entry) => entry === item.id || entry.startsWith(`${item.id}|`));
+              if (key) remove(key);
+            }}
+            className="grid h-7 w-7 place-items-center rounded-lg"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="num min-w-5 text-center text-sm font-black">{qty}</span>
+          <button type="button" aria-label={t('increase')} onClick={() => (hasRequired ? openSheet(item) : quickAdd())} className="grid h-7 w-7 place-items-center rounded-lg">
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        </span>
+      );
+    }
+    return (
+      <button
+        type="button"
+        aria-label={t('addToOrder')}
+        onClick={(event) => {
+          event.stopPropagation();
+          openSheet(item);
+        }}
+        className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold transition"
+        style={colors}
+      >
+        <Plus className="h-3.5 w-3.5" />
+        {t('add')}
+      </button>
+    );
+  };
+
+  const picture = (item: MenuItem, className: string) => (
+    <div className={`grid shrink-0 place-items-center overflow-hidden bg-[var(--menu-soft)] ${className}`}>
+      {item.image_url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        (() => {
+          const Icon2 = iconForItem(item);
+          return <Icon2 className="h-9 w-9" style={{ color: brand }} aria-hidden />;
+        })()
+      )}
+    </div>
+  );
+
+  const cardRow = (item: MenuItem) => (
+    <article
+      key={item.id}
+      className={`group flex cursor-pointer items-stretch gap-3.5 border border-[var(--menu-border)] bg-[var(--menu-card)] p-3.5 shadow-sm transition hover:shadow-md ${radius}`}
+      onClick={() => openSheet(item)}
+    >
+      <div className="flex min-w-0 flex-1 flex-col justify-between">
+        <div>
+          {itemExtras(item)}
+          <h3 className={`${display} text-sm font-black leading-snug`}>{name(item)}</h3>
+          {description(item) ? <p className={`mt-1 line-clamp-2 text-xs leading-relaxed ${skin.muted}`}>{description(item)}</p> : null}
+        </div>
+        <div className="mt-3 flex items-center justify-between border-t border-[var(--menu-border)] pt-2.5">
+          <span dir="ltr" className="num text-sm font-black" style={{ color: brand }}>{money(item.price)}</span>
+          {addControl(item)}
+        </div>
+      </div>
+      {picture(item, `h-24 w-24 self-center border border-[var(--menu-border)] sm:h-28 sm:w-28 ${radius}`)}
+    </article>
+  );
+
+  const cardTile = (item: MenuItem) => (
+    <article
+      key={item.id}
+      className={`group flex cursor-pointer flex-col overflow-hidden border border-[var(--menu-border)] bg-[var(--menu-card)] shadow-sm transition hover:shadow-md ${radius}`}
+      onClick={() => openSheet(item)}
+    >
+      {picture(item, 'aspect-[4/3] w-full')}
+      <div className="flex flex-1 flex-col p-4">
+        {itemExtras(item)}
+        <div className="flex items-start justify-between gap-3">
+          <h3 className={`${display} text-base font-extrabold leading-snug`}>{name(item)}</h3>
+          <span dir="ltr" className="num shrink-0 text-base font-black" style={{ color: brand }}>{money(item.price)}</span>
+        </div>
+        {description(item) ? <p className={`mt-1.5 line-clamp-2 text-xs leading-relaxed ${skin.muted}`}>{description(item)}</p> : null}
+        <div className="mt-auto flex justify-end pt-3">{addControl(item, template.id === 'fastfood')}</div>
+      </div>
+    </article>
+  );
+
+  const cardList = (item: MenuItem) => (
+    <article key={item.id} className="group cursor-pointer border-b border-[var(--menu-border)] py-4 last:border-b-0" onClick={() => openSheet(item)}>
+      <div className="flex items-baseline gap-3">
+        <h3 className={`${display} text-lg font-bold leading-snug`}>{name(item)}</h3>
+        <span aria-hidden className="mb-1 flex-1 border-b border-dotted border-[var(--menu-muted)] opacity-50" />
+        <span dir="ltr" className="num shrink-0 text-base font-bold" style={{ color: 'var(--menu-accent)' }}>{money(item.price)}</span>
+      </div>
+      <div className="mt-1 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          {description(item) ? <p className={`text-sm leading-7 ${skin.muted}`}>{description(item)}</p> : null}
+          {itemExtras(item)}
+        </div>
+        <div className="shrink-0 pt-1">{addControl(item)}</div>
+      </div>
+    </article>
+  );
+
+  const renderCard = { row: cardRow, tile: cardTile, list: cardList }[template.card];
+  const gridClass =
+    template.card === 'list'
+      ? `grid gap-x-12 md:grid-cols-2`
+      : template.card === 'tile'
+        ? 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3'
+        : template.nav === 'sidebar'
+          ? 'grid gap-4 md:grid-cols-2'
+          : 'grid gap-4 md:grid-cols-2 xl:grid-cols-3';
+
+  const groups =
+    template.grouped && category === 'all' && !search
+      ? visibleSections.map((section) => ({ section, list: section.items.filter(matches) }))
+      : null;
+
+  const promoBox =
+    info.promo && template.nav !== 'tiles' ? (
+      <div className={`flex items-center justify-between gap-3 border p-4 ${radius}`} style={{ backgroundColor: brandSoft, borderColor: brandLine }}>
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl shadow-sm" style={{ backgroundColor: brand, color: onBrandText }}>
+            <Gift className="h-5 w-5" />
+          </span>
+          <div>
+            <p className={`${display} text-sm font-black`}>{info.promo.title}</p>
+            {info.promo.text ? <p className={`mt-0.5 text-xs leading-5 ${skin.muted}`}>{info.promo.text}</p> : null}
+          </div>
+        </div>
+        {info.promo.sectionId && menu.sections.some((section) => section.id === info.promo!.sectionId) ? (
+          <button
+            type="button"
+            onClick={() => setCategory(info.promo!.sectionId!)}
+            className="shrink-0 rounded-xl bg-[var(--menu-card)] px-3 py-1.5 text-xs font-extrabold shadow-sm transition hover:shadow"
+            style={{ color: brand }}
+          >
+            {t('browseSection', { name: sectionName(menu.sections.find((section) => section.id === info.promo!.sectionId)!) })}
+          </button>
+        ) : null}
+      </div>
+    ) : null;
+
+  const itemsBlock = (
+    <div className="space-y-6">
+      {promoBox}
+      {groups ? (
+        groups.map(({ section, list }, index) => (
+          <section key={section.id} className="space-y-3">
+            <div className={template.numbered ? 'text-center' : 'flex items-end justify-between gap-3 border-b-2 border-[var(--menu-border)] pb-2'}>
+              {template.numbered ? (
+                <>
+                  <h2 className={`${display} text-3xl font-bold`} style={{ color: brand }}>
+                    {ordinalAr(index)} · {sectionName(section)}
+                  </h2>
+                  <span aria-hidden className="mx-auto mt-2 block h-px w-16" style={{ backgroundColor: 'var(--menu-accent)' }} />
+                </>
+              ) : (
+                <>
+                  <h2 className={`${display} text-xl font-black sm:text-2xl`}>{sectionName(section)}</h2>
+                  <span className={`text-xs font-bold ${skin.muted}`}>{t('itemsCount', { n: list.length })}</span>
+                </>
+              )}
+            </div>
+            <div className={gridClass}>{list.map((item) => renderCard(item))}</div>
+          </section>
+        ))
+      ) : (
+        <>
+          <div className="flex items-center justify-between">
+            <h2 className={`${display} text-base font-black sm:text-lg`}>{activeTitle}</h2>
+            <span className="rounded-lg bg-[var(--menu-soft)] px-2.5 py-1 text-xs font-bold">{t('itemsCount', { n: shownItems.length })}</span>
+          </div>
+          {shownItems.length > 0 ? <div className={gridClass}>{shownItems.map((item) => renderCard(item))}</div> : null}
+        </>
+      )}
+      {shownItems.length === 0 ? (
+        <div className={`border border-[var(--menu-border)] bg-[var(--menu-card)] py-12 text-center ${radius}`}>
+          <Search className={`mx-auto h-8 w-8 ${skin.muted}`} />
+          <p className="mt-2 text-sm font-extrabold">{t('searchEmpty')}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setCategory('all');
+            }}
+            className="mt-4 rounded-xl px-4 py-2 text-xs font-bold"
+            style={{ backgroundColor: brand, color: onBrandText }}
+          >
+            {t('showAll')}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
 
   return (
-    <>
-      {/* Cover in the restaurant's own colour, with its identity card riding over the edge. */}
-      <section className="border-b border-[var(--menu-border)] bg-[var(--menu-card)]">
-        <div className="relative h-36 w-full overflow-hidden sm:h-48" style={{ background: heroGradient }}>
-          <div
-            aria-hidden
-            className="absolute inset-0 opacity-20"
-            style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }}
-          />
-          <div className="absolute inset-x-0 top-3.5 mx-auto flex w-full max-w-6xl items-center justify-between px-4 sm:px-8">
-            {initialTable ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1 text-xs font-bold text-white backdrop-blur-md">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                {ordersEnabled ? t('tableOpen', { n: initialTable }) : t('tableNumber', { n: initialTable })}
-              </span>
-            ) : (
-              <span />
-            )}
-            <span className="rounded-full bg-white/95 text-slate-800 shadow-sm [&_button]:border-0 [&_button]:bg-transparent [&_button]:text-slate-800">{localeSwitcher}</span>
+    <div className={template.framed ? 'p-3 sm:p-6' : ''}>
+      <div className={template.framed ? 'border bg-[var(--menu-card)] sm:p-2' : ''} style={template.framed ? { borderColor: brand } : undefined}>
+      <div className={template.framed ? 'border border-[var(--menu-border)]' : ''}>
+      {hero}
+      {nav}
+
+      <div
+        id="menu-items"
+        className={`mx-auto w-full scroll-mt-16 px-4 pt-6 sm:px-8 ${template.card === 'list' ? 'max-w-5xl' : 'max-w-6xl'} ${ordersEnabled && count > 0 ? 'pb-28' : 'pb-4'}`}
+      >
+        {template.nav === 'sidebar' ? (
+          <div className="grid items-start gap-6 lg:grid-cols-[16rem_1fr]">
+            {sidebar}
+            {itemsBlock}
           </div>
-        </div>
-
-        <div className="mx-auto w-full max-w-6xl px-4 pb-5 sm:px-8">
-          <div className="relative z-10 -mt-10 flex flex-col gap-3.5 sm:-mt-12">
-            <div className="flex items-end gap-3.5">
-              <div className="h-20 w-20 shrink-0 rounded-2xl border border-[var(--menu-border)] bg-white p-1.5 shadow-lg sm:h-24 sm:w-24">
-                {menu.merchant.logo_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={menu.merchant.logo_url} alt="" className="h-full w-full rounded-xl object-contain" />
-                ) : (
-                  <span className="grid h-full w-full place-items-center rounded-xl text-3xl font-black sm:text-4xl" style={{ backgroundColor: brand, color: onBrandText }}>
-                    {menu.merchant.name.trim().slice(0, 1)}
-                  </span>
-                )}
-              </div>
-              <h1 className="min-w-0 flex-1 pb-1 text-xl font-black leading-snug sm:text-3xl">{menu.merchant.name}</h1>
-            </div>
-
-            {welcome ? <p className={`text-sm font-semibold leading-7 ${skin.muted}`}>{welcome}</p> : null}
-
-            {menu.rating || info.prep || place || menu.branch.address || info.hours || menu.branch.phone ? (
-              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--menu-border)] pt-3">
-                {menu.rating ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-1.5 text-xs font-extrabold text-amber-950">
-                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                    <span dir="ltr">{menu.rating.average.toFixed(1)}</span>
-                    <span className="font-semibold text-amber-700">({t('ratingsCount', { n: menu.rating.count })})</span>
-                  </span>
-                ) : null}
-                {info.prep ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">
-                    <Clock className="h-3.5 w-3.5" />
-                    {t('prepRange', { range: info.prep })}
-                  </span>
-                ) : null}
-                {place || menu.branch.address || info.hours ? (
-                  <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800">
-                    <MapPin className="h-3.5 w-3.5" style={{ color: brand }} />
-                    {[place || null, menu.branch.address].filter(Boolean).join(' · ')}
-                    {info.hours ? (
-                      <span className={info.hours.open ? 'text-emerald-700' : 'text-red-600'}>
-                        {(place || menu.branch.address) ? '· ' : ''}
-                        {info.hours.open ? t('openUntil', { time: info.hours.time }) : t('closedOpensAt', { time: info.hours.time })}
-                      </span>
-                    ) : null}
-                    {menu.other_branches.length > 0 ? (
-                      <button type="button" onClick={() => setBranchesOpen(true)} className="ms-1 text-[11px] font-extrabold underline" style={{ color: brand }}>
-                        {t('changeBranch')}
-                      </button>
-                    ) : null}
-                  </span>
-                ) : null}
-                {menu.branch.phone ? (
-                  <a
-                    href={`tel:${menu.branch.phone}`}
-                    dir="ltr"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
-                  >
-                    <Phone className="h-3.5 w-3.5" style={{ color: brand }} />
-                    {menu.branch.phone}
-                  </a>
-                ) : null}
-              </div>
-            ) : null}
-
-            {items.length > 6 ? (
-              <div className="relative">
-                <Search className={`pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${skin.muted}`} />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t('searchPlaceholder')}
-                  aria-label={t('searchPlaceholder')}
-                  className={`w-full rounded-xl border py-2.5 pe-4 ps-10 text-sm outline-none transition focus:bg-[var(--menu-card)] ${skin.chip} ${skin.soft}`}
-                  style={{ ['--tw-ring-color' as string]: brand }}
-                />
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      {/* Category pills, pinned; the one in view is filled with the shop's colour. */}
-      <nav aria-label={t('categories')} className="sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-card)] shadow-sm">
-        <div className="no-scrollbar mx-auto flex w-full max-w-6xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-8">
-          {[{ id: 'all', label: t('allCategories'), Icon: Sparkles }, ...visibleSections.map((section) => ({ id: section.id, label: sectionName(section), Icon: sectionIcon(section) }))].map(
-            ({ id, label, Icon }) => {
-              const current = id === category;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={current}
-                  onClick={() => {
-                    setCategory(id);
-                    document.getElementById('menu-items')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-extrabold transition ${current ? 'shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'}`}
-                  style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </button>
-              );
-            }
-          )}
-        </div>
-      </nav>
-
-      <div id="menu-items" className={`mx-auto w-full max-w-6xl scroll-mt-16 px-4 pt-6 sm:px-8 ${ordersEnabled && count > 0 ? 'pb-28' : ''}`}>
-        <div className="space-y-5">
-          {info.promo ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border p-4" style={{ backgroundColor: brandSoft, borderColor: brandLine }}>
-              <div className="flex items-center gap-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl shadow-sm" style={{ backgroundColor: brand, color: onBrandText }}>
-                  <Gift className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="text-sm font-black">{info.promo.title}</p>
-                  {info.promo.text ? <p className={`mt-0.5 text-xs leading-5 ${skin.muted}`}>{info.promo.text}</p> : null}
-                </div>
-              </div>
-              {info.promo.sectionId && menu.sections.some((section) => section.id === info.promo!.sectionId) ? (
-                <button
-                  type="button"
-                  onClick={() => setCategory(info.promo!.sectionId!)}
-                  className="shrink-0 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold shadow-sm transition hover:shadow"
-                  style={{ color: brand }}
-                >
-                  {t('browseSection', { name: sectionName(menu.sections.find((section) => section.id === info.promo!.sectionId)!) })}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-black sm:text-lg">{activeTitle}</h2>
-            <span className="rounded-lg bg-slate-200/70 px-2.5 py-1 text-xs font-bold text-slate-600">{t('itemsCount', { n: shownItems.length })}</span>
-          </div>
-          {shownItems.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {shownItems.map((item) => {
-                const badge = badgeLabel(item.badge);
-                const qty = Object.entries(cart)
-                  .filter(([key]) => key === item.id || key.startsWith(`${item.id}|`))
-                  .reduce((sum, [, line]) => sum + line.qty, 0);
-                const quickAdd = () =>
-                  add(item.id, (item.option_groups ?? []).flatMap((group) => group.options.filter((option) => option.is_default).map((option) => option.id)));
-                const hasRequired = (item.option_groups ?? []).some((group) => group.is_required);
-                return (
-                  <article
-                    key={item.id}
-                    className={`group flex cursor-pointer items-stretch gap-3.5 rounded-2xl border bg-[var(--menu-card)] p-3.5 shadow-sm transition hover:shadow-md ${skin.chip}`}
-                    style={{ ['--hover-brand' as string]: brand }}
-                    onClick={() => openSheet(item)}
-                  >
-                    <div className="flex min-w-0 flex-1 flex-col justify-between">
-                      <div>
-                        {badge || (showCalories && item.calories) || (showPrepTime && item.prep_minutes) ? (
-                          <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                            {badge ? (
-                              <span className="rounded-md px-2 py-0.5 text-[10px] font-extrabold" style={{ backgroundColor: brandSoft, color: brand }}>
-                                {badge}
-                              </span>
-                            ) : null}
-                            {showCalories && item.calories ? (
-                              <span className={`text-[11px] font-semibold ${skin.muted}`}>{t('calories', { n: item.calories })}</span>
-                            ) : null}
-                            {showPrepTime && item.prep_minutes ? (
-                              <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${skin.muted}`}>
-                                <Clock className="h-3 w-3" />
-                                {item.prep_minutes} {t('minutesShort')}
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
-                        <h3 className="text-sm font-black leading-snug transition group-hover:text-[var(--hover-brand)]">{name(item)}</h3>
-                        {description(item) ? (
-                          <p className={`mt-1 line-clamp-2 text-xs leading-relaxed ${skin.muted}`}>{description(item)}</p>
-                        ) : null}
-                      </div>
-                      <div className="mt-3 flex items-center justify-between border-t border-[var(--menu-border)] pt-2.5">
-                        <span dir="ltr" className="num text-sm font-black" style={{ color: brand }}>
-                          {money(item.price)}
-                        </span>
-                        {ordersEnabled ? (
-                          qty > 0 ? (
-                            <span
-                              className="flex items-center gap-1 rounded-xl p-0.5"
-                              style={{ backgroundColor: brandSoft, color: brand }}
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              <button
-                                type="button"
-                                aria-label={t('decrease')}
-                                onClick={() => {
-                                  const key = Object.keys(cart).find((entry) => entry === item.id || entry.startsWith(`${item.id}|`));
-                                  if (key) remove(key);
-                                }}
-                                className="grid h-7 w-7 place-items-center rounded-lg"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-                              <span className="num min-w-5 text-center text-sm font-black">{qty}</span>
-                              <button
-                                type="button"
-                                aria-label={t('increase')}
-                                onClick={() => (hasRequired ? openSheet(item) : quickAdd())}
-                                className="grid h-7 w-7 place-items-center rounded-lg"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                              </button>
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              aria-label={t('addToOrder')}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                openSheet(item);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold transition"
-                              style={{ backgroundColor: brandSoft, color: brand }}
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                              {t('add')}
-                            </button>
-                          )
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className={`grid h-24 w-24 shrink-0 place-items-center self-center overflow-hidden rounded-2xl border border-[var(--menu-border)] sm:h-28 sm:w-28 ${skin.soft}`}>
-                      {item.image_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-                      ) : (
-                        (() => {
-                          const Icon2 = iconForItem(item);
-                          return <Icon2 className="h-9 w-9" style={{ color: brand }} aria-hidden />;
-                        })()
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : null}
-          {shownItems.length === 0 ? (
-            <div className={`rounded-2xl border bg-[var(--menu-card)] py-12 text-center ${skin.chip}`}>
-              <Search className={`mx-auto h-8 w-8 ${skin.muted}`} />
-              <p className="mt-2 text-sm font-extrabold">{t('searchEmpty')}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setCategory('all');
-                }}
-                className="mt-4 rounded-xl px-4 py-2 text-xs font-bold"
-                style={{ backgroundColor: brand, color: onBrandText }}
-              >
-                {t('showAll')}
-              </button>
-            </div>
-          ) : null}
-        </div>
-
+        ) : (
+          itemsBlock
+        )}
+      </div>
+      </div>
       </div>
 
       {ordersEnabled && count > 0 ? (
@@ -1024,6 +1279,6 @@ export function MenuOrder({
           </div>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

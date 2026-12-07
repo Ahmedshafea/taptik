@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
 import { getAppSettings, isMenuSlugFree, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantTheme } from '@/lib/repo';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
+import { isMenuTemplateId } from '@/lib/menu-templates';
 import { isThemeId } from '@/lib/themes';
 import { flag } from '@/lib/app-settings';
 
@@ -53,6 +54,7 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       promoTitle: String(formData.get('promoTitle') ?? '').trim().slice(0, 60),
       promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
       promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
+      template: current.menu.template,
     },
   });
   revalidatePath('/', 'layout');
@@ -108,4 +110,16 @@ export async function saveMenuSlugAction(formData: FormData): Promise<void> {
   }
   revalidatePath('/', 'layout');
   redirect('/settings/menu?saved=1#menu-link');
+}
+
+/** One click on a template card makes it the shop's public menu design. */
+export async function setMenuTemplateAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const id = String(formData.get('template') ?? '');
+  if (isMenuTemplateId(id)) {
+    const current = await getAppSettings(merchant.id);
+    await saveAppSettings(merchant.id, { ...current, menu: { ...current.menu, template: id } });
+  }
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1#templates');
 }
