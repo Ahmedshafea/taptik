@@ -35,7 +35,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     joinUrl,
     background: program.background_color,
     textColor: program.text_color,
-    logo: logoForPdf(program.logo_url ?? context.merchant.logo_url),
+    logo: await logoForPdf(program.logo_url ?? context.merchant.logo_url),
   });
 
   const name = `loyalty-${format}-${(program.slug ?? 'program').replace(/[^a-zA-Z0-9-]/g, '')}.pdf`;

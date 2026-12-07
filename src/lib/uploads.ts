@@ -1,13 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { one, run } from './db';
 
 /**
- * Logos are stored as files under data/uploads and served back through
- * /api/media/<file>. No cloud storage, no key: the folder travels with the
- * project like the database does.
+ * Uploaded images (logos, menu item photos) are kept in the database table
+ * `media_files` and served back through /api/media/<name>. Serverless hosts
+ * such as Vercel have no lasting disk, and the images are small (1.5 MB cap),
+ * so one table keeps every deployment self-contained with no extra keys.
  */
 
-export const UPLOAD_DIR = path.join(process.cwd(), 'data', 'uploads');
 export const MAX_LOGO_BYTES = 1_500_000;
 
 const EXTENSIONS: Record<string, 'png' | 'jpg'> = {
@@ -21,7 +20,7 @@ export function sniffImageType(bytes: Buffer): 'png' | 'jpg' | null {
   return null;
 }
 
-/** Saves an uploaded logo and returns the public URL to store in the database. */
+/** Saves an uploaded image and returns the public URL to store in the database. */
 export async function saveLogo(file: File, prefix: string): Promise<string> {
   const declared = EXTENSIONS[file.type];
   if (!declared) throw new Error('logo_type');
@@ -31,26 +30,27 @@ export async function saveLogo(file: File, prefix: string): Promise<string> {
   const real = sniffImageType(bytes);
   if (!real) throw new Error('logo_type');
 
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}.${real}`;
-  fs.writeFileSync(path.join(UPLOAD_DIR, name), bytes);
+  const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${real}`;
+  await run('insert into media_files (name, content_type, bytes) values (?, ?, ?)', [name, uploadContentType(name), bytes]);
   return `/api/media/${name}`;
 }
 
-/** Resolves a stored /api/media URL to a file on disk, refusing anything else. */
-export function mediaFile(url: string | null | undefined): string | null {
+function nameFromUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const match = /^\/api\/media\/([a-zA-Z0-9._-]+)$/.exec(url.trim());
-  if (!match) return null;
-  const file = path.join(UPLOAD_DIR, match[1]);
-  if (!file.startsWith(UPLOAD_DIR + path.sep)) return null;
-  return fs.existsSync(file) ? file : null;
+  return match && !match[1]!.includes('..') ? match[1]! : null;
 }
 
-export function safeUploadName(name: string): string | null {
+/** The stored bytes for a /api/media URL, or null. */
+export async function readMedia(url: string | null | undefined): Promise<Buffer | null> {
+  const name = nameFromUrl(url);
+  return name ? readMediaByName(name) : null;
+}
+
+export async function readMediaByName(name: string): Promise<Buffer | null> {
   if (!/^[a-zA-Z0-9._-]+$/.test(name) || name.includes('..')) return null;
-  const file = path.join(UPLOAD_DIR, name);
-  return fs.existsSync(file) ? file : null;
+  const row = await one<{ bytes: Buffer }>('select bytes from media_files where name = ?', [name]);
+  return row ? Buffer.from(row.bytes) : null;
 }
 
 export function uploadContentType(name: string): string {
@@ -60,10 +60,9 @@ export function uploadContentType(name: string): string {
 }
 
 /** Reads a logo for embedding in a PDF. */
-export function logoForPdf(url: string | null | undefined): { bytes: Buffer; type: 'png' | 'jpg' } | null {
-  const file = mediaFile(url);
-  if (!file) return null;
-  const bytes = fs.readFileSync(file);
+export async function logoForPdf(url: string | null | undefined): Promise<{ bytes: Buffer; type: 'png' | 'jpg' } | null> {
+  const bytes = await readMedia(url);
+  if (!bytes) return null;
   const type = sniffImageType(bytes);
   return type ? { bytes, type } : null;
 }

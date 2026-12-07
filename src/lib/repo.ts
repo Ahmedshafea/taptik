@@ -509,7 +509,7 @@ export async function listCustomers(
   const rows = await all<Record<string, unknown>>(
     `select * from customers
      where merchant_id = ?
-       and (? = '' or full_name like ? or phone like ?)
+       and (? = '' or full_name ilike ? or phone ilike ?)
      order by created_at desc
      limit 200`,
     [merchantId, term.trim(), like, like]
@@ -1852,7 +1852,7 @@ async function attachItems(rows: Record<string, unknown>[]): Promise<Order[]> {
   const ids = rows.map((row) => String(row.id));
   const items = (
     await all<Record<string, unknown>>(
-      `select * from order_items where order_id in (${ids.map(() => '?').join(',')}) order by rowid asc`,
+      `select * from order_items where order_id in (${ids.map(() => '?').join(',')}) order by seq asc`,
       ids
     )
   ).map(mapOrderItem);
@@ -1952,7 +1952,7 @@ export async function getPublicOrder(rawSlug: string, trackingToken: string): Pr
   );
   if (!row) return null;
   const items = (
-    await all<Record<string, unknown>>('select * from order_items where order_id = ? order by rowid asc', [String(row.id)])
+    await all<Record<string, unknown>>('select * from order_items where order_id = ? order by seq asc', [String(row.id)])
   ).map(mapOrderItem);
   const [withOptions] = await attachOrderOptions(String(row.merchant_id), [mapOrder(row, items)]);
   return {
@@ -2406,7 +2406,7 @@ export async function planPriceMap(currency: string): Promise<Map<string, number
 }
 
 export async function setPlanPrice(planId: string, currency: string, price: number): Promise<void> {
-  await run('insert or replace into plan_prices (plan_id, currency, price) values (?, ?, ?)', [
+  await run('insert into plan_prices (plan_id, currency, price) values (?, ?, ?) on conflict (plan_id, currency) do update set price = excluded.price', [
     planId,
     currency.toUpperCase(),
     price,
@@ -2511,7 +2511,7 @@ export async function savePlansAdmin(plans: PlanAdminInput[], currencies: string
         });
       } else {
         statements.push({
-          sql: 'insert or replace into plan_prices (plan_id, currency, price) values (?, ?, ?)',
+          sql: 'insert into plan_prices (plan_id, currency, price) values (?, ?, ?) on conflict (plan_id, currency) do update set price = excluded.price',
           params: [plan.id, entry.code, entry.value],
         });
       }

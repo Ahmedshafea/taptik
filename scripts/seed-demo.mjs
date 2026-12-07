@@ -8,11 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
-import initSqlJs from 'sql.js';
+import { connect } from './lib-db.mjs';
 
 const root = process.cwd();
-const dbFile = path.join(root, 'data', 'app.db');
-const wasmFile = path.join(root, 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
 
 function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');
@@ -25,6 +23,23 @@ const code = () => randomBytes(24).toString('hex');
 const cardNumber = () => `LY-${randomBytes(3).toString('hex').toUpperCase()}`;
 const now = () => new Date().toISOString();
 
+
+/** A tiny stand-in for the old sql.js calls: run(sql, params) and exec(sql) → [{ columns, values }]. */
+async function openDb() {
+  const client = await connect();
+  const toPg = (sql) => { let n = 0; return sql.replace(/\?/g, () => `$${++n}`); };
+  const norm = (params) => (params ?? []).map((v) => (typeof v === 'boolean' ? (v ? 1 : 0) : v));
+  return {
+    run: (sql, params) => client.query(toPg(sql), norm(params)),
+    exec: async (sql, params) => {
+      const result = await client.query({ text: toPg(sql), values: norm(params), rowMode: 'array' });
+      if (!result.fields || result.rows.length === 0) return [];
+      return [{ columns: result.fields.map((f) => f.name), values: result.rows }];
+    },
+    close: () => client.end(),
+  };
+}
+
 async function main() {
   // Demo accounts with a published password are for development only.
   const isProduction = process.env.NODE_ENV === 'production';
@@ -35,19 +50,12 @@ async function main() {
     process.exit(1);
   }
 
-  if (!fs.existsSync(dbFile)) {
-    console.error('No database yet. Run: npm run db:migrate');
-    process.exit(1);
-  }
+  const db = await openDb();
 
-  const SQL = await initSqlJs({ wasmBinary: fs.readFileSync(wasmFile) });
-  const db = new SQL.Database(fs.readFileSync(dbFile));
-  db.run('PRAGMA foreign_keys = ON');
-
-  const existing = db.exec("select id from merchants where slug = 'al-waha-demo'");
+  const existing = (await db.exec("select id from merchants where slug = 'al-waha-demo'"));
   if (existing.length > 0 && existing[0].values.length > 0) {
     console.log('Demo data already exists. Nothing to do.');
-    db.close();
+    await db.close();
     return;
   }
 
@@ -59,25 +67,25 @@ async function main() {
   const pointsProgram = id();
   const time = now();
 
-  db.run(
+  await db.run(
     `insert into merchants (id, name, slug, country, currency, email, onboarding_completed, created_at, updated_at)
      values (?, 'مقهى الواحة', 'al-waha-demo', 'SA', ?, 'owner@demo.local', 1, ?, ?)`,
     [merchantId, merchantCurrency, time, time]
   );
 
-  db.run(
+  await db.run(
     `insert into branches (id, merchant_id, name, code, menu_slug, city, address, phone, is_active, created_at, updated_at)
      values (?, ?, 'فرع الملز', 'RUH-01', 'al-waha-malaz', 'الرياض', 'شارع الملز العام', '0112223333', 1, ?, ?)`,
     [branchA, merchantId, time, time]
   );
-  db.run(
+  await db.run(
     `insert into branches (id, merchant_id, name, code, menu_slug, city, address, phone, is_active, created_at, updated_at)
      values (?, ?, 'فرع الروضة', 'RUH-02', 'al-waha-rawda', 'الرياض', 'طريق الأمير سلطان', '0112224444', 1, ?, ?)`,
     [branchB, merchantId, time, time]
   );
 
   // Program 1: stamps ------------------------------------------------------
-  db.run(
+  await db.run(
     `insert into programs (id, merchant_id, name, slug, description, type, currency_per_point, points_per_currency, stamps_required,
                            reward_title, reward_cost_points, logo_url, background_color, text_color, terms,
                            min_minutes_between_stamps, max_invoice_amount, invoice_required, welcome_points,
@@ -89,7 +97,7 @@ async function main() {
   );
 
   // Program 2: points ------------------------------------------------------
-  db.run(
+  await db.run(
     `insert into programs (id, merchant_id, name, slug, description, type, currency_per_point, points_per_currency, stamps_required,
                            reward_title, reward_cost_points, logo_url, background_color, text_color, terms,
                            min_minutes_between_stamps, max_invoice_amount, invoice_required, welcome_points,
@@ -102,7 +110,7 @@ async function main() {
 
   // an Arabic-named program, so the Arabic join link and QR are exercised by the demo data too
   const coffeeProgram = id();
-  db.run(
+  await db.run(
     `insert into programs (id, merchant_id, name, slug, description, type, currency_per_point, points_per_currency, stamps_required,
                            reward_title, reward_cost_points, logo_url, background_color, text_color, terms,
                            min_minutes_between_stamps, max_invoice_amount, invoice_required, welcome_points,
@@ -118,7 +126,7 @@ async function main() {
     ['مشروب مجاني', 100, 1],
     ['قطعة حلوى', 150, 2],
   ]) {
-    db.run(
+    await db.run(
       `insert into program_rewards (id, merchant_id, program_id, title, cost_points, sort_order, is_active, created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
       [id(), merchantId, pointsProgram, title, cost, order, time, time]
@@ -128,14 +136,14 @@ async function main() {
   // Plans change between releases, so take the first one the database has
   // instead of hardcoding a code that may no longer exist.
   // The plans table is (id, name, price, currency, ...) — the plan key IS the id.
-  const planRows = db.exec('select id, name, price, currency from plans where is_active = 1 order by sort_order asc, id asc');
+  const planRows = (await db.exec('select id, name, price, currency from plans where is_active = 1 order by sort_order asc, id asc'));
   const firstPlan = planRows[0]?.values?.[0] ?? [];
   const planId = firstPlan[0] ?? null;
   const planCode = firstPlan[0] ?? 'orders';
   // the demo shop is priced in its own currency, like any real merchant
   const shopCurrency = merchantCurrency;
   const priceRow = planId
-    ? db.exec(`select price from plan_prices where plan_id = '${planId}' and currency = '${shopCurrency}'`)
+    ? (await db.exec(`select price from plan_prices where plan_id = '${planId}' and currency = '${shopCurrency}'`))
     : [];
   const planPrice = Number(priceRow[0]?.values?.[0]?.[0] ?? 0) || 0;
   const planCurrency = shopCurrency;
@@ -143,7 +151,7 @@ async function main() {
     console.error('No active plan found in the plans table. Run: npm run db:migrate');
     process.exit(1);
   }
-  db.run(
+  await db.run(
     `insert into subscriptions (id, merchant_id, plan_id, plan, status, price_per_month, currency, trial_ends_at,
                                 current_period_start, current_period_end, provider, created_at, updated_at)
      values (?, ?, ?, ?, 'trialing', ?, ?, ?, ?, ?, 'trial', ?, ?)`,
@@ -152,7 +160,7 @@ async function main() {
 
   // tables for the first branch so the table picker and the table QR codes work
   for (const [index, label] of ['1', '2', '3', '4', '5', '6', '7', '8'].entries()) {
-    db.run(
+    await db.run(
       'insert into branch_tables (id, merchant_id, branch_id, label, sort_order, is_active, created_at) values (?, ?, ?, ?, ?, 1, ?)',
       [id(), merchantId, branchA, label, index + 1, time]
     );
@@ -169,14 +177,14 @@ async function main() {
 
   for (const person of people) {
     const userId = id();
-    db.run('insert into users (id, email, password_hash, full_name, created_at) values (?, ?, ?, ?, ?)', [
+    await db.run('insert into users (id, email, password_hash, full_name, created_at) values (?, ?, ?, ?, ?)', [
       userId,
       person.email,
       password,
       person.name,
       time,
     ]);
-    db.run(
+    await db.run(
       `insert into staff (id, merchant_id, user_id, email, full_name, role, branch_id, status,
                           is_platform_admin, invite_token, accepted_at, created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
@@ -196,13 +204,13 @@ async function main() {
   for (const [name, phone, stamps, points] of customers) {
     const customerId = id();
     const cardId = id();
-    db.run(
+    await db.run(
       `insert into customers (id, merchant_id, full_name, phone, total_visits, total_spent, marketing_opt_in,
                               auth_provider, created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, 1, 'local', ?, ?)`,
       [customerId, merchantId, name, phone, Math.max(1, Math.round(points / 40)), points, time, time]
     );
-    db.run(
+    await db.run(
       `insert into cards (id, merchant_id, customer_id, program_id, card_number, card_code, welcome_granted,
                           points, stamps, balance, status, issued_at, last_visit_at, created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, 1, 0, ?, ?, 'active', ?, ?, ?, ?)`,
@@ -212,30 +220,30 @@ async function main() {
     if (stamps > 0) {
       // dated in the past, so the "30 minutes between stamps" rule does not
       // block the first stamp a cashier tries in the demo
-      db.run(
+      await db.run(
         `insert into transactions (id, merchant_id, card_id, branch_id, type, amount, points, stamps, note,
                                    created_at, points_after, stamps_after)
          values (?, ?, ?, ?, 'earn', 0, 0, ?, 'زيارة', ?, 0, ?)`,
         [id(), merchantId, cardId, branchA, stamps, past, stamps]
       );
-      db.run('update cards set last_visit_at = ? where id = ?', [past, cardId]);
+      await db.run('update cards set last_visit_at = ? where id = ?', [past, cardId]);
     }
   }
 
   // one customer also has a points card, to show both program types
-  const pointsCustomer = db.exec("select id from customers where phone = '0551000001'")[0].values[0][0];
-  db.run(
+  const pointsCustomer = (await db.exec("select id from customers where phone = '0551000001'"))[0].values[0][0];
+  await db.run(
     `insert into cards (id, merchant_id, customer_id, program_id, card_number, card_code, welcome_granted,
                         points, stamps, balance, status, issued_at, created_at, updated_at)
      values (?, ?, ?, ?, ?, ?, 1, 120, 0, 120, 'active', ?, ?, ?)`,
     [id(), merchantId, pointsCustomer, pointsProgram, cardNumber(), code(), time, time, time]
   );
   {
-    const pointsCard = db.exec("select id from cards where customer_id = ? and program_id = ?", [
+    const pointsCard = (await db.exec("select id from cards where customer_id = ? and program_id = ?", [
       pointsCustomer,
       pointsProgram,
-    ])[0].values[0][0];
-    db.run(
+    ]))[0].values[0][0];
+    await db.run(
       `insert into transactions (id, merchant_id, card_id, branch_id, type, amount, points, stamps, note,
                                  invoice_number, created_at, points_after, stamps_after)
        values (?, ?, ?, ?, 'earn', 120, 120, 0, 'زيارة', 'INV-DEMO-1', ?, 120, 0)`,
@@ -295,7 +303,7 @@ async function main() {
   for (const section of menuSections) {
     sectionOrder += 1;
     const sectionId = id();
-    db.run(
+    await db.run(
       `insert into menu_sections (id, merchant_id, name_ar, name_en, icon, sort_order, is_active, created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
       [sectionId, merchantId, section.name_ar, section.name_en, section.icon, sectionOrder, time, time]
@@ -306,7 +314,7 @@ async function main() {
       itemOrder += 1;
       // one item is marked sold out on purpose, so the menu shows the hiding rule
       const available = nameAr === 'كرواسون جبنة' ? 0 : 1;
-      db.run(
+      await db.run(
         `insert into menu_items (id, merchant_id, section_id, name_ar, name_en, description_ar, description_en, price,
                                  image_url, badge, prep_minutes, calories, is_available, sort_order, created_at, updated_at)
          values (?, ?, ?, ?, ?, ?, null, ?, null, ?, ?, ?, ?, ?, ?, ?)`,
@@ -316,22 +324,20 @@ async function main() {
   }
 
   // paid options on the latte so the item sheet is not empty on a fresh install
-  const latte = db.exec("select id from menu_items where merchant_id = '" + merchantId + "' and name_ar = 'لاتيه' limit 1");
+  const latte = (await db.exec("select id from menu_items where merchant_id = '" + merchantId + "' and name_ar = 'لاتيه' limit 1"));
   const latteId = latte[0]?.values?.[0]?.[0];
   if (latteId) {
     const sizeGroup = id();
     const extrasGroup = id();
-    db.run('insert into menu_item_option_groups (id, merchant_id, item_id, name_ar, name_en, kind, is_required, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [sizeGroup, merchantId, latteId, 'الحجم', 'Size', 'single', 1, 1]);
-    db.run('insert into menu_item_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_default, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [id(), merchantId, sizeGroup, 'صغير', 'Small', 0, 1, 1]);
-    db.run('insert into menu_item_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_default, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [id(), merchantId, sizeGroup, 'كبير', 'Large', 3, 0, 2]);
-    db.run('insert into menu_item_option_groups (id, merchant_id, item_id, name_ar, name_en, kind, is_required, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [extrasGroup, merchantId, latteId, 'إضافات', 'Extras', 'multi', 0, 2]);
-    db.run('insert into menu_item_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_default, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [id(), merchantId, extrasGroup, 'حليب لوز', 'Almond milk', 2, 0, 1]);
-    db.run('insert into menu_item_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_default, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [id(), merchantId, extrasGroup, 'شوت إسبريسو', 'Extra shot', 4, 0, 2]);
+    await db.run('insert into menu_item_option_groups (id, merchant_id, item_id, name_ar, name_en, kind, is_required, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [sizeGroup, merchantId, latteId, 'الحجم', 'Size', 'single', 1, 1]);
+    await db.run('insert into menu_item_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_default, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [id(), merchantId, sizeGroup, 'صغير', 'Small', 0, 1, 1]);
+    await db.run('insert into menu_item_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_default, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [id(), merchantId, sizeGroup, 'كبير', 'Large', 3, 0, 2]);
+    await db.run('insert into menu_item_option_groups (id, merchant_id, item_id, name_ar, name_en, kind, is_required, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [extrasGroup, merchantId, latteId, 'إضافات', 'Extras', 'multi', 0, 2]);
+    await db.run('insert into menu_item_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_default, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [id(), merchantId, extrasGroup, 'حليب لوز', 'Almond milk', 2, 0, 1]);
+    await db.run('insert into menu_item_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_default, sort_order) values (?, ?, ?, ?, ?, ?, ?, ?)', [id(), merchantId, extrasGroup, 'شوت إسبريسو', 'Extra shot', 4, 0, 2]);
   }
 
-  fs.writeFileSync(`${dbFile}.tmp`, Buffer.from(db.export()));
-  fs.renameSync(`${dbFile}.tmp`, dbFile);
-  db.close();
+  await db.close();
 
   console.log('Demo data ready.');
   console.log('  owner@demo.local    / Demo@2026  (owner)');

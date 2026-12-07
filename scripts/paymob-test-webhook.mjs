@@ -5,7 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import initSqlJs from 'sql.js';
+import { connect } from './lib-db.mjs';
 
 const [ref, cents, currency = 'EGP'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const bad = process.argv.includes('--bad');
@@ -16,12 +16,12 @@ if (!ref) {
 const root = process.cwd();
 let secret = process.env.PAYMOB_TEST_HMAC_SECRET;
 if (!secret) {
-  const SQL = await initSqlJs({ wasmBinary: fs.readFileSync(path.join(root, 'node_modules/sql.js/dist/sql-wasm.wasm')) });
-  const db = new SQL.Database(fs.readFileSync(path.join(root, 'data/app.db')));
-  const r = db.exec("select value from platform_settings where key = 'paymob_test_hmac_secret'");
-  secret = r[0]?.values[0][0];
-  const p = db.exec('select amount_cents, currency from payments where special_reference = ' + JSON.stringify(ref).replace(/"/g, "'"));
-  if (!cents && p[0]) process.argv.push(String(p[0].values[0][0]));
+  const client = await connect();
+  const r = await client.query("select value from platform_settings where key = 'paymob_test_hmac_secret'");
+  secret = r.rows[0]?.value;
+  const p = await client.query('select amount_cents, currency from payments where special_reference = $1', [ref]);
+  await client.end();
+  if (!cents && p.rows[0]) process.argv.push(String(p.rows[0].amount_cents));
 }
 if (!secret) {
   console.error('No test secret yet: open the Billing page once so the app creates it.');

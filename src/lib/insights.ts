@@ -183,7 +183,7 @@ export async function listCustomerRows(
             (select coalesce(sum(c.stamps),0) from cards c where c.customer_id = cu.id and c.merchant_id = cu.merchant_id) as stamps,
             (select coalesce(sum(c.points),0) from cards c where c.customer_id = cu.id and c.merchant_id = cu.merchant_id) as points
      from customers cu
-     where cu.merchant_id = ? and (? = '' or cu.full_name like ? or cu.phone like ?)`,
+     where cu.merchant_id = ? and (? = '' or cu.full_name ilike ? or cu.phone ilike ?)`,
     [merchantId, opts.term.trim(), like, like]
   );
 

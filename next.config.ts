@@ -7,8 +7,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Hide the dev-mode floating badge so screenshots show only the product UI.
   devIndicators: false,
-  // sql.js is loaded from node_modules at runtime (WebAssembly, no native build).
-  serverExternalPackages: ['sql.js'],
+  serverExternalPackages: ['pg'],
+  // The poster PDFs read the Arabic font files at runtime; make sure Vercel ships them.
+  outputFileTracingIncludes: {
+    '/api/programs/[id]/poster': ['./assets/fonts/**'],
+  },
   // `forbidden()` gives a real 403 for platform-admin-only screens.
   experimental: { authInterrupts: true },
 };

@@ -27,7 +27,7 @@ export default async function OrderStatusPage({
   const menu = await getPublicMenu(slug);
   const theme = themeById(await getMerchantTheme(order.merchant_id));
   const { menu: menuSettings } = await getAppSettings(order.merchant_id);
-  const brand = menu && isBrandColor(menu.merchant.brand_color) ? brandColorFor(menu.merchant) : theme.menu.primary;
+  const brand = menu && isBrandColor(menu.merchant.brand_color) ? await brandColorFor(menu.merchant) : theme.menu.primary;
   const locale = (await getLocale()) === 'en' ? 'en' : 'ar';
   const t = await getTranslations('publicMenu');
   const tOrders = await getTranslations('orders');

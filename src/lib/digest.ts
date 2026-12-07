@@ -1,3 +1,4 @@
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, newId, nowIso, one, run } from './db';
@@ -172,6 +173,8 @@ export async function buildDigest(merchantId: string, dayKey?: string, now = new
 }
 
 export function outboxDir(): string {
+  // Serverless hosts only allow writing to the temp folder; the database row is the real record there.
+  if (process.env.VERCEL === '1') return path.join(os.tmpdir(), 'outbox');
   return path.join(process.cwd(), 'data', 'outbox');
 }
 

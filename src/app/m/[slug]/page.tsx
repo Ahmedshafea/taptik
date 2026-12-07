@@ -37,7 +37,7 @@ export default async function PublicMenuPage({
   const theme = themeById(await getMerchantTheme(menu.merchant.id));
   const { menu: menuSettings } = await getAppSettings(menu.merchant.id);
   const tables = await listBranchTables(menu.merchant.id, menu.branch.id);
-  const brand = isBrandColor(menu.merchant.brand_color) ? brandColorFor(menu.merchant) : theme.menu.primary;
+  const brand = isBrandColor(menu.merchant.brand_color) ? await brandColorFor(menu.merchant) : theme.menu.primary;
   const dark = theme.menuDark;
   const skin = {
     page: 'bg-[var(--menu-bg)] text-[var(--menu-fg)]',

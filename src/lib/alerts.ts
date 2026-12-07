@@ -24,9 +24,10 @@ interface AlertInput {
 
 async function insertAlert(merchantId: string, alert: AlertInput): Promise<void> {
   await run(
-    `insert or ignore into alerts (id, merchant_id, type, title, body, severity, audience, is_read,
+    `insert into alerts (id, merchant_id, type, title, body, severity, audience, is_read,
                                    dedupe_key, related_card_id, related_customer_id, created_at)
-     values (?, ?, ?, ?, ?, ?, 'all', 0, ?, ?, ?, ?)`,
+     values (?, ?, ?, ?, ?, ?, 'all', 0, ?, ?, ?, ?)
+     on conflict do nothing`,
     [
       newId(),
       merchantId,
@@ -53,7 +54,7 @@ export async function refreshAlerts(merchantId: string): Promise<void> {
      join cards c on c.id = t.card_id and c.merchant_id = t.merchant_id
      join customers cu on cu.id = c.customer_id and cu.merchant_id = t.merchant_id
      where t.merchant_id = ? and t.type = 'earn' and t.stamps > 0 and t.created_at >= ?
-     group by t.card_id
+     group by t.card_id, cu.full_name, c.card_number
      having count(*) > 3`,
     [merchantId, startIso]
   );
@@ -75,7 +76,7 @@ export async function refreshAlerts(merchantId: string): Promise<void> {
      from cashier_attempts a
      join staff s on s.id = a.staff_id and s.merchant_id = a.merchant_id
      where a.merchant_id = ? and a.created_at >= ? and a.staff_id is not null
-     group by a.staff_id
+     group by a.staff_id, s.full_name, s.email
      having count(*) >= ${MIN_REJECTIONS}`,
     [merchantId, startIso]
   );
@@ -96,7 +97,7 @@ export async function refreshAlerts(merchantId: string): Promise<void> {
      from transactions t
      join staff s on s.id = t.staff_id and s.merchant_id = t.merchant_id
      where t.merchant_id = ? and t.created_at >= ? and t.staff_id is not null and t.type = 'earn'
-     group by t.staff_id`,
+     group by t.staff_id, s.full_name, s.email`,
     [merchantId, startIso]
   );
 
