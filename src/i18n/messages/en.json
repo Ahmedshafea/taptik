@@ -1128,7 +1128,21 @@
     "chooseTable": "Choose your table",
     "close": "Close",
     "minutesShort": "min",
-    "chooseTableError": "Choose your table from the list"
+    "chooseTableError": "Choose your table from the list",
+    "delivery": "Delivery",
+    "nameRequired": "Name",
+    "phoneRequired": "Mobile number",
+    "addressLabel": "Delivery address",
+    "addressPlaceholder": "Area, street, building, floor and flat",
+    "cardWithOrder": "Make me a loyalty card with this name and number",
+    "cardWithOrderHint": "No sign-up and no app: the card is made with the order.",
+    "deliveryFee": "Delivery fee",
+    "payOnDelivery": "Pay on delivery; no online payment.",
+    "cardReady": "Your loyalty card is ready",
+    "cardReadyHint": "Save the link or add it to your home screen, and show it at the counter.",
+    "openCard": "Open card",
+    "cardExists": "This number already has a loyalty card",
+    "cardExistsHint": "Tell the cashier your number to add this order to your card."
   },
   "orders": {
     "title": "Orders",
@@ -1167,7 +1181,13 @@
     "columnEmpty": "None",
     "hoursAgo": "h",
     "finishedEmpty": "No finished orders today",
-    "print": "Print receipt"
+    "print": "Print receipt",
+    "delivery": "Delivery",
+    "deliveryFee": "Delivery fee",
+    "nameRequired": "Enter your name.",
+    "phoneRequired": "Enter a valid mobile number.",
+    "addressRequired": "Enter the full delivery address.",
+    "deliveryOff": "Delivery is not available right now."
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -1188,7 +1208,10 @@
     "saved": "Saved",
     "tables": "Branch tables",
     "tablesHint": "Table numbers or names separated by commas; customers pick from this list",
-    "tablesPlaceholder": "1, 2, 3, 4"
+    "tablesPlaceholder": "1, 2, 3, 4",
+    "deliveryEnabled": "Accept delivery orders",
+    "deliveryFee": "Delivery fee",
+    "deliveryFeeHint": "A fixed amount added to delivery orders. Enter 0 for free delivery."
   },
   "cashierSettings": {
     "title": "Cashier settings",
@@ -1214,7 +1237,9 @@
     "pickup": "Pickup",
     "total": "Total",
     "note": "Note",
-    "thanks": "Thank you"
+    "thanks": "Thank you",
+    "delivery": "Delivery",
+    "deliveryFee": "Delivery fee"
   },
   "itemOptions": {
     "title": "Options for {name}",

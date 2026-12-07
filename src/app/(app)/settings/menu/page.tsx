@@ -114,6 +114,11 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
             <input name="welcome" defaultValue={menu.welcome} maxLength={200} className="input" placeholder={t('welcomePlaceholder')} />
           </label>
           <label className="field">
+            <span className="text-sm font-medium">{t('deliveryFee')}</span>
+            <input name="deliveryFee" type="number" min={0} step="0.5" defaultValue={menu.deliveryFee} className="input" dir="ltr" />
+            <span className="hint-text">{t('deliveryFeeHint')}</span>
+          </label>
+          <label className="field">
             <span className="text-sm font-medium">{t('currency')}</span>
             <select name="currencyDisplay" defaultValue={menu.currencyDisplay} className="input">
               <option value="symbol">{t('currencySymbol')}</option>
@@ -126,6 +131,7 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
               ['showPrepTime', menu.showPrepTime],
               ['ordersEnabled', menu.ordersEnabled],
               ['waiterCall', menu.waiterCall],
+              ['deliveryEnabled', menu.deliveryEnabled],
             ] as const).map(([key, value]) => (
               <label key={key} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
                 <span>{t(key)}</span>

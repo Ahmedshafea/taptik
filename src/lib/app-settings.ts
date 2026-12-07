@@ -7,6 +7,9 @@ export interface MenuSettings {
   showPrepTime: boolean;
   ordersEnabled: boolean;
   waiterCall: boolean;
+  /** Delivery orders from the public menu, with one fixed fee added to the total. */
+  deliveryEnabled: boolean;
+  deliveryFee: number;
 }
 
 export interface CashierSettings {
@@ -30,6 +33,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     showPrepTime: true,
     ordersEnabled: true,
     waiterCall: true,
+    deliveryEnabled: false,
+    deliveryFee: 0,
   },
   cashier: {
     sound: true,

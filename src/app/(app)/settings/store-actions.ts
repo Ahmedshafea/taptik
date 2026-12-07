@@ -29,6 +29,8 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       showPrepTime: flag(formData, 'showPrepTime'),
       ordersEnabled: flag(formData, 'ordersEnabled'),
       waiterCall: flag(formData, 'waiterCall'),
+      deliveryEnabled: flag(formData, 'deliveryEnabled'),
+      deliveryFee: Math.max(0, Math.min(100000, Number(String(formData.get('deliveryFee') ?? '0').replace(',', '.')) || 0)),
     },
   });
   revalidatePath('/', 'layout');

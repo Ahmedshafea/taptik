@@ -126,6 +126,8 @@ export default async function PublicMenuPage({
             showCalories={menuSettings.showCalories}
             showPrepTime={menuSettings.showPrepTime}
             ordersEnabled={menuSettings.ordersEnabled}
+            deliveryEnabled={menuSettings.deliveryEnabled}
+            deliveryFee={menuSettings.deliveryFee}
             tables={tables}
             initialTable={tableParam}
           />

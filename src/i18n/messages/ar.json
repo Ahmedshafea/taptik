@@ -1130,7 +1130,21 @@
     "chooseTable": "اختر رقم الترابيزة",
     "close": "إغلاق",
     "minutesShort": "د",
-    "chooseTableError": "اختر رقم الترابيزة من القائمة"
+    "chooseTableError": "اختر رقم الترابيزة من القائمة",
+    "delivery": "دليفري",
+    "nameRequired": "الاسم",
+    "phoneRequired": "رقم الموبايل",
+    "addressLabel": "عنوان التوصيل",
+    "addressPlaceholder": "المنطقة، الشارع، رقم العمارة، الدور والشقة",
+    "cardWithOrder": "اعملي كارت ولاء بنفس الاسم والرقم",
+    "cardWithOrderHint": "من غير تسجيل ولا تطبيق: الكارت بيتعمل مع الطلب.",
+    "deliveryFee": "رسوم التوصيل",
+    "payOnDelivery": "الدفع عند الاستلام، مفيش دفع إلكتروني.",
+    "cardReady": "كارت الولاء بتاعك جاهز",
+    "cardReadyHint": "احفظ اللينك أو ضيفه على الشاشة الرئيسية، وورّيه للكاشير مع كل طلب.",
+    "openCard": "افتح الكارت",
+    "cardExists": "عندك كارت ولاء بالرقم ده بالفعل",
+    "cardExistsHint": "قول رقمك للكاشير وهو يضيف لك الطلب ده على كارتك."
   },
   "orders": {
     "title": "الطلبات",
@@ -1169,7 +1183,13 @@
     "columnEmpty": "لا يوجد",
     "hoursAgo": "ساعة",
     "finishedEmpty": "لا توجد طلبات منتهية اليوم",
-    "print": "طباعة الفاتورة"
+    "print": "طباعة الفاتورة",
+    "delivery": "دليفري",
+    "deliveryFee": "رسوم التوصيل",
+    "nameRequired": "اكتب الاسم.",
+    "phoneRequired": "اكتب رقم موبايل صحيح.",
+    "addressRequired": "اكتب عنوان التوصيل بالتفصيل.",
+    "deliveryOff": "الدليفري مش متاح دلوقتي."
   },
   "menuSettings": {
     "title": "إعدادات المنيو",
@@ -1190,7 +1210,10 @@
     "saved": "تم الحفظ",
     "tables": "ترابيزات الفرع",
     "tablesHint": "اكتب أرقام أو أسماء الترابيزات مفصولة بفاصلة؛ بتظهر للعميل كقائمة اختيار",
-    "tablesPlaceholder": "1، 2، 3، 4"
+    "tablesPlaceholder": "1، 2، 3، 4",
+    "deliveryEnabled": "استقبال طلبات الدليفري",
+    "deliveryFee": "رسوم التوصيل",
+    "deliveryFeeHint": "مبلغ ثابت بيتضاف على طلبات الدليفري. اكتب 0 لو التوصيل مجاني."
   },
   "cashierSettings": {
     "title": "إعدادات الكاشير",
@@ -1216,7 +1239,9 @@
     "pickup": "استلام من الكاشير",
     "total": "الإجمالي",
     "note": "ملاحظة",
-    "thanks": "شكرًا لزيارتكم"
+    "thanks": "شكرًا لزيارتكم",
+    "delivery": "دليفري",
+    "deliveryFee": "رسوم التوصيل"
   },
   "itemOptions": {
     "title": "خيارات {name}",

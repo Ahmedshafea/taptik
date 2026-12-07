@@ -56,6 +56,8 @@ export function MenuOrder({
   showCalories = true,
   showPrepTime = true,
   ordersEnabled = true,
+  deliveryEnabled = false,
+  deliveryFee = 0,
   tables = [],
   initialTable = '',
 }: {
@@ -67,6 +69,8 @@ export function MenuOrder({
   showCalories?: boolean;
   showPrepTime?: boolean;
   ordersEnabled?: boolean;
+  deliveryEnabled?: boolean;
+  deliveryFee?: number;
   tables?: { id: string; label: string }[];
   initialTable?: string;
 }) {
@@ -77,7 +81,10 @@ export function MenuOrder({
   const storageKey = `menu-cart-v2:${menu.branch.menu_slug}`;
   const [cart, setCart] = useState<Record<string, CartLine>>({});
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<'dine_in' | 'pickup'>('dine_in');
+  const [mode, setMode] = useState<'dine_in' | 'pickup' | 'delivery'>('dine_in');
+  const modes = deliveryEnabled ? (['dine_in', 'pickup', 'delivery'] as const) : (['dine_in', 'pickup'] as const);
+  const loyaltyOffered = Boolean(menu.loyalty_slug);
+  const [wantsCard, setWantsCard] = useState(false);
   const [table, setTable] = useState(initialTable);
   const [query, setQuery] = useState('');
   const [sheet, setSheet] = useState<MenuItem | null>(null);
@@ -123,7 +130,11 @@ export function MenuOrder({
     const extras = line.optionIds.reduce((sum, id) => sum + (optionById.get(id)?.option.price_delta ?? 0), 0);
     return (item.price + extras) * line.qty;
   };
-  const total = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
+  const subtotal = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
+  const fee = mode === 'delivery' ? deliveryFee : 0;
+  const total = subtotal + fee;
+  // delivery and a loyalty card both need to know who and where
+  const contactRequired = mode === 'delivery' || wantsCard;
 
   const add = (itemId: string, optionIds: string[] = [], qty = 1) =>
     setCart((current) => {
@@ -262,7 +273,7 @@ export function MenuOrder({
               />
 
               <div className="flex gap-2">
-                {(['dine_in', 'pickup'] as const).map((value) => (
+                {modes.map((value) => (
                   <button
                     key={value}
                     type="button"
@@ -270,7 +281,7 @@ export function MenuOrder({
                     className={`flex-1 rounded-lg border px-3 py-2 text-sm font-semibold ${mode === value ? 'border-transparent' : skin.chip}`}
                     style={mode === value ? { backgroundColor: brand, color: onBrandText } : undefined}
                   >
-                    {value === 'dine_in' ? t('dineIn') : t('pickup')}
+                    {value === 'dine_in' ? t('dineIn') : value === 'pickup' ? t('pickup') : t('delivery')}
                   </button>
                 ))}
               </div>
@@ -323,14 +334,46 @@ export function MenuOrder({
 
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block text-xs">
-                  <span className={skin.muted}>{t('yourName')}</span>
-                  <input name="customer_name" className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                  <span className={skin.muted}>{contactRequired ? t('nameRequired') : t('yourName')}</span>
+                  <input name="customer_name" required={contactRequired} minLength={contactRequired ? 2 : undefined} autoComplete="name" className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
                 </label>
                 <label className="block text-xs">
-                  <span className={skin.muted}>{t('yourPhone')}</span>
-                  <input name="customer_phone" dir="ltr" inputMode="tel" className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                  <span className={skin.muted}>{contactRequired ? t('phoneRequired') : t('yourPhone')}</span>
+                  <input name="customer_phone" dir="ltr" inputMode="tel" autoComplete="tel" required={contactRequired} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
                 </label>
               </div>
+
+              {mode === 'delivery' ? (
+                <label className="block text-xs">
+                  <span className={skin.muted}>{t('addressLabel')}</span>
+                  <textarea
+                    name="delivery_address"
+                    rows={2}
+                    required
+                    minLength={5}
+                    autoComplete="street-address"
+                    placeholder={t('addressPlaceholder')}
+                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`}
+                  />
+                </label>
+              ) : null}
+
+              {loyaltyOffered ? (
+                <label className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${skin.chip}`}>
+                  <input
+                    type="checkbox"
+                    name="loyalty"
+                    checked={wantsCard}
+                    onChange={(event) => setWantsCard(event.target.checked)}
+                    className="mt-0.5 h-4 w-4"
+                    style={{ accentColor: brand }}
+                  />
+                  <span>
+                    <span className="block font-semibold">{t('cardWithOrder')}</span>
+                    <span className={skin.muted}>{t('cardWithOrderHint')}</span>
+                  </span>
+                </label>
+              ) : null}
 
               <label className="block text-xs">
                 <span className={skin.muted}>{t('noteLabel')}</span>
@@ -339,6 +382,12 @@ export function MenuOrder({
 
               {state.error ? <p className="text-xs text-destructive">{tOrders(state.error.replace('orders.', '') as never)}</p> : null}
 
+              {fee > 0 ? (
+                <div className={`flex items-center justify-between text-xs ${skin.muted}`}>
+                  <span>{t('deliveryFee')}</span>
+                  <span dir="ltr">{formatMoney(fee, menu.merchant.currency, locale)}</span>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-bold">
                   {t('total')}: <span dir="ltr">{formatMoney(total, menu.merchant.currency, locale)}</span>
@@ -352,7 +401,7 @@ export function MenuOrder({
                   {pending ? t('sending') : t('sendOrder')}
                 </button>
               </div>
-              <p className={`text-[11px] ${skin.muted}`}>{t('payAtCounter')}</p>
+              <p className={`text-[11px] ${skin.muted}`}>{mode === 'delivery' ? t('payOnDelivery') : t('payAtCounter')}</p>
             </form>
     </>
   );

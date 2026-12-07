@@ -37,8 +37,19 @@ export default async function ReceiptPage({
         <span>{formatDateTime(order.created_at, locale, merchant.timezone)}</span>
       </p>
       <p className="text-[11px]">
-        {order.mode === 'pickup' ? t('pickup') : t('table', { n: order.table_label ?? '—' })}
+        {order.mode === 'pickup'
+          ? t('pickup')
+          : order.mode === 'delivery'
+            ? t('delivery')
+            : t('table', { n: order.table_label ?? '—' })}
       </p>
+      {order.mode === 'delivery' ? (
+        <div className="mt-1 text-[11px]">
+          {order.customer_name ? <p className="font-bold">{order.customer_name}</p> : null}
+          {order.customer_phone ? <p dir="ltr" className="text-end">{order.customer_phone}</p> : null}
+          {order.delivery_address ? <p>{order.delivery_address}</p> : null}
+        </div>
+      ) : null}
 
       <table className="mt-2 w-full text-[11px]">
         <tbody>
@@ -57,6 +68,12 @@ export default async function ReceiptPage({
         </tbody>
       </table>
 
+      {order.delivery_fee > 0 ? (
+        <p className="mt-2 flex items-center justify-between border-t border-black/30 pt-1 text-[11px]">
+          <span>{t('deliveryFee')}</span>
+          <span>{formatMoney(order.delivery_fee, order.currency ?? 'SAR', locale)}</span>
+        </p>
+      ) : null}
       <p className="mt-2 flex items-center justify-between border-t border-black/30 pt-2 text-xs font-bold">
         <span>{t('total')}</span>
         <span>{formatMoney(order.total, order.currency ?? 'SAR', locale)}</span>

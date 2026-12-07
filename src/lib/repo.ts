@@ -1180,7 +1180,7 @@ export async function findCustomerByCardCode(merchantId: string, code: string): 
   return row ? mapCustomer(row) : null;
 }
 
-function normalizePhone(input: string): string {
+export function normalizePhone(input: string): string {
   const western = input
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
@@ -1254,6 +1254,16 @@ export async function joinProgram(input: {
 
   const card = await createCard(merchantId, customer.id, found.program.id);
   return { cardCode: card.card_code ?? '', created: true, programName: found.program.name };
+}
+
+/** Records the loyalty card made from an order, so its tracking page can link to it. */
+export async function setOrderLoyaltyCard(merchantId: string, orderId: string, cardCode: string): Promise<void> {
+  await run('update orders set loyalty_card_code = ?, updated_at = ? where id = ? and merchant_id = ?', [
+    cardCode,
+    ts(),
+    orderId,
+    merchantId,
+  ]);
 }
 
 export async function getAppBaseUrl(): Promise<string> {
@@ -1568,7 +1578,7 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
   const branch = await one<Record<string, unknown>>(
     `select b.id, b.name, b.city, b.phone, b.menu_slug, b.merchant_id,
             m.name as merchant_name, m.logo_url, m.currency, m.phone as merchant_phone,
-            m.menu_theme, m.brand_color
+            m.menu_theme, m.brand_color, m.country
        from branches b
        join merchants m on m.id = b.merchant_id
       where b.menu_slug = ? and b.is_active = 1`,
@@ -1637,6 +1647,7 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
       name: String(branch.merchant_name),
       logo_url: (branch.logo_url as string) ?? null,
       currency: String(branch.currency),
+      country: String(branch.country ?? ''),
       phone: (branch.merchant_phone as string) ?? null,
       menu_theme: branch.menu_theme === 'light' ? 'light' : 'dark',
       brand_color: (branch.brand_color as string) ?? null,
@@ -1714,11 +1725,14 @@ function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Order {
     branch_id: String(row.branch_id),
     branch_name: (row.branch_name as string) ?? undefined,
     order_number: Number(row.order_number ?? 0),
-    mode: row.mode === 'pickup' ? 'pickup' : 'dine_in',
+    mode: row.mode === 'pickup' || row.mode === 'delivery' ? row.mode : 'dine_in',
     table_label: (row.table_label as string) ?? null,
     customer_name: (row.customer_name as string) ?? null,
     customer_phone: (row.customer_phone as string) ?? null,
     note: (row.note as string) ?? null,
+    delivery_address: (row.delivery_address as string) ?? null,
+    delivery_fee: Number(row.delivery_fee ?? 0),
+    loyalty_card_code: (row.loyalty_card_code as string) ?? null,
     status: String(row.status ?? 'new') as OrderStatus,
     total: Number(row.total ?? 0),
     created_at: String(row.created_at),
@@ -1735,6 +1749,7 @@ export interface NewOrderInput {
   customer_name: string | null;
   customer_phone: string | null;
   note: string | null;
+  delivery_address?: string | null;
   items: { item_id: string; qty: number; option_ids?: string[] }[];
 }
 
@@ -1809,8 +1824,11 @@ export async function createOrder(
     line.unit_price = line.unit_price + chosen.reduce((sum, row) => sum + Number(row.price_delta ?? 0), 0);
   }
 
-  const total = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0);
   const settings = await getAppSettings(merchantId);
+  // The delivery fee comes from the shop's settings, never from the request.
+  if (input.mode === 'delivery' && !settings.menu.deliveryEnabled) throw new RepoError('orders.deliveryOff');
+  const deliveryFee = input.mode === 'delivery' ? Math.max(0, Number(settings.menu.deliveryFee) || 0) : 0;
+  const total = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0) + deliveryFee;
   // "restart daily" counts only the orders placed since local midnight
   const last =
     settings.cashier.numbering === 'daily'
@@ -1831,8 +1849,8 @@ export async function createOrder(
 
   await run(
     `insert into orders (id, merchant_id, branch_id, order_number, mode, table_label, customer_name, customer_phone,
-                         note, status, total, tracking_token, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                         note, status, total, tracking_token, delivery_address, delivery_fee, created_at, updated_at)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       orderId,
       merchantId,
@@ -1846,6 +1864,8 @@ export async function createOrder(
       initialStatus,
       total,
       trackingToken,
+      input.mode === 'delivery' ? input.delivery_address ?? null : null,
+      deliveryFee,
       time,
       time,
     ]

@@ -239,6 +239,7 @@ export interface PublicMenu {
     name: string;
     logo_url: string | null;
     currency: string;
+    country: string;
     phone: string | null;
     menu_theme: 'dark' | 'light';
     brand_color: string | null;
@@ -249,7 +250,7 @@ export interface PublicMenu {
 }
 
 export type OrderStatus = 'new' | 'preparing' | 'ready' | 'served' | 'cancelled';
-export type OrderMode = 'dine_in' | 'pickup';
+export type OrderMode = 'dine_in' | 'pickup' | 'delivery';
 
 export interface OrderItem {
   id: string;
@@ -273,6 +274,9 @@ export interface Order {
   customer_name: string | null;
   customer_phone: string | null;
   note: string | null;
+  delivery_address: string | null;
+  delivery_fee: number;
+  loyalty_card_code: string | null;
   status: OrderStatus;
   total: number;
   created_at: string;
