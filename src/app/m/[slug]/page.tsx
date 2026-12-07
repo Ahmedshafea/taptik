@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { MapPin, Phone, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { getPublicMenu } from '@/lib/repo';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { getAppSettings, getMerchantTheme, listBranchTables } from '@/lib/repo';
@@ -48,80 +48,32 @@ export default async function PublicMenuPage({
     divider: 'border-[var(--menu-border)]',
   };
 
-  const initials = menu.merchant.name.trim().slice(0, 1);
-
   return (
     <div className={`min-h-screen w-full ${skin.page}`} style={{ ['--menu-bg' as string]: theme.menu.bg }}>
       <style dangerouslySetInnerHTML={{ __html: `:root{${menuThemeCss(theme.id)}}` }} />
-      {/* The header sits on the theme's card colour with a strip of the restaurant's own colour on top. */}
-      <header className="relative border-b border-[var(--menu-border)] bg-[var(--menu-card)]">
-        <div aria-hidden className="h-1.5 w-full" style={{ backgroundColor: brand }} />
-        <div className="mx-auto flex w-full max-w-5xl items-start justify-between gap-4 px-5 pb-5 pt-6 sm:px-8 sm:pt-10">
-          <div className="flex min-w-0 items-center gap-4">
-            {menu.merchant.logo_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={menu.merchant.logo_url}
-                alt=""
-                className="h-16 w-16 shrink-0 rounded-2xl bg-white object-contain p-1.5 shadow-sm sm:h-20 sm:w-20"
-              />
-            ) : (
-              <span
-                className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-2xl font-extrabold sm:h-20 sm:w-20 sm:text-3xl"
-                style={{ backgroundColor: brand, color: onBrand(brand) }}
-                aria-hidden
-              >
-                {initials}
-              </span>
-            )}
-            <div className="min-w-0">
-              <h1 className="text-[26px] font-extrabold leading-tight sm:text-[34px]">{menu.merchant.name}</h1>
-              <p className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] ${skin.muted}`}>
-                {menu.branch.name !== menu.merchant.name || menu.branch.city ? (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {menu.branch.name !== menu.merchant.name ? menu.branch.name : null}
-                    {menu.branch.city ? `${menu.branch.name !== menu.merchant.name ? '، ' : ''}${menu.branch.city}` : ''}
-                  </span>
-                ) : null}
-                {menu.branch.phone ? (
-                  <a href={`tel:${menu.branch.phone}`} className="inline-flex items-center gap-1 hover:underline" dir="ltr">
-                    <Phone className="h-3.5 w-3.5" />
-                    {menu.branch.phone}
-                  </a>
-                ) : null}
-              </p>
-            </div>
-          </div>
-          <LocaleSwitcher />
-        </div>
-        {menuSettings.welcome ? (
-          <p className={`mx-auto w-full max-w-5xl px-5 pb-4 text-sm leading-7 sm:px-8 ${skin.muted}`}>{menuSettings.welcome}</p>
-        ) : null}
-      </header>
-
-      <main className="mx-auto w-full max-w-5xl pb-12">
+      <main className="w-full pb-12">
+        <MenuOrder
+          menu={menu}
+          brand={brand}
+          dark={dark}
+          onBrandText={onBrand(brand)}
+          locale={locale}
+          showCalories={menuSettings.showCalories}
+          showPrepTime={menuSettings.showPrepTime}
+          ordersEnabled={menuSettings.ordersEnabled}
+          deliveryEnabled={menuSettings.deliveryEnabled}
+          deliveryFee={menuSettings.deliveryFee}
+          tables={tables}
+          initialTable={tableParam}
+          welcome={menuSettings.welcome}
+          localeSwitcher={<LocaleSwitcher />}
+        />
         {menu.sections.length === 0 ? (
           <p className={`px-5 py-16 text-center text-sm ${skin.muted}`}>{t('empty')}</p>
-        ) : (
-          <MenuOrder
-            menu={menu}
-            brand={brand}
-            dark={dark}
-            onBrandText={onBrand(brand)}
-            locale={locale}
-            showCalories={menuSettings.showCalories}
-            showPrepTime={menuSettings.showPrepTime}
-            ordersEnabled={menuSettings.ordersEnabled}
-            deliveryEnabled={menuSettings.deliveryEnabled}
-            deliveryFee={menuSettings.deliveryFee}
-            tables={tables}
-            initialTable={tableParam}
-          />
-        )}
+        ) : null}
 
         {menu.loyalty_slug ? (
-          <section className={`mx-5 mt-10 flex flex-col gap-4 rounded-3xl border p-5 sm:mx-8 sm:flex-row sm:items-center sm:justify-between ${skin.divider}`}
+          <section className={`mx-4 mt-10 flex max-w-6xl lg:mx-auto flex-col gap-4 rounded-3xl border p-5 sm:mx-8 sm:flex-row sm:items-center sm:justify-between ${skin.divider}`}
             style={{ backgroundColor: `${brand}14` }}
           >
             <div>

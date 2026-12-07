@@ -1117,7 +1117,7 @@
     "orderNumber": "Order #{n}",
     "tableNumber": "Table {n}",
     "backToMenu": "Back to the menu",
-    "searchPlaceholder": "Search the menu…",
+    "searchPlaceholder": "Search drinks, dishes or desserts…",
     "searchEmpty": "No item with that name.",
     "readyIn": "Ready in about {n} minutes",
     "callWaiter": "Call the waiter",
@@ -1152,7 +1152,18 @@
     "cartEmpty": "Your cart is empty.",
     "subtotal": "Subtotal",
     "continueOrder": "Continue",
-    "categories": "Categories"
+    "categories": "Categories",
+    "tableOpen": "Table {n} · taking orders",
+    "itemsCount": "{n, plural, =0 {No items} one {1 item} other {# items}}",
+    "add": "Add",
+    "addToCart": "Add to cart",
+    "optionalTag": "Optional",
+    "noExtra": "No extra",
+    "viewCart": "View cart",
+    "viewCartHint": "Review and place your order",
+    "addToStart": "Add items to start your order",
+    "cartEmptyHint": "Pick from the menu and your order shows up here",
+    "showAll": "Show all items"
   },
   "orders": {
     "title": "Orders",

@@ -1119,7 +1119,7 @@
     "orderNumber": "طلب #{n}",
     "tableNumber": "ترابيزة {n}",
     "backToMenu": "العودة إلى المنيو",
-    "searchPlaceholder": "ابحث عن صنف…",
+    "searchPlaceholder": "دوّر على مشروب أو أكلة أو حلو…",
     "searchEmpty": "لا يوجد صنف بهذا الاسم.",
     "readyIn": "جاهز خلال {n} {n, plural, one {دقيقة} two {دقيقتين} few {دقائق} other {دقيقة}} تقريبًا",
     "callWaiter": "نادِ الويتر",
@@ -1154,7 +1154,18 @@
     "cartEmpty": "السلة فاضية.",
     "subtotal": "المجموع",
     "continueOrder": "كمّل الطلب",
-    "categories": "الأقسام"
+    "categories": "الأقسام",
+    "tableOpen": "ترابيزة {n} · بنستقبل الطلبات",
+    "itemsCount": "{n, plural, =0 {مفيش أصناف} one {صنف واحد} two {صنفين} few {# أصناف} other {# صنف}}",
+    "add": "إضافة",
+    "addToCart": "أضف للسلة",
+    "optionalTag": "اختياري",
+    "noExtra": "بدون زيادة",
+    "viewCart": "عرض السلة",
+    "viewCartHint": "راجع طلبك وكمّله",
+    "addToStart": "أضف أصناف عشان تبدأ الطلب",
+    "cartEmptyHint": "اختار من المنيو وهتلاقي طلبك هنا",
+    "showAll": "اعرض كل الأصناف"
   },
   "orders": {
     "title": "الطلبات",
