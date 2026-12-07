@@ -18,6 +18,8 @@ import {
   Sandwich,
   ShoppingBag,
   Trash2,
+  ChevronLeft,
+  ChevronRight,
   Utensils,
   UtensilsCrossed,
   X,
@@ -84,6 +86,8 @@ export function MenuOrder({
   const storageKey = `menu-cart-v2:${menu.branch.menu_slug}`;
   const [cart, setCart] = useState<Record<string, CartLine>>({});
   const [open, setOpen] = useState(false);
+  // the cart opens on the order review; the details form is the second step
+  const [step, setStep] = useState<'cart' | 'checkout'>('cart');
   const [mode, setMode] = useState<'dine_in' | 'pickup' | 'delivery'>('dine_in');
   const modes = deliveryEnabled ? (['dine_in', 'pickup', 'delivery'] as const) : (['dine_in', 'pickup'] as const);
   const loyaltyOffered = Boolean(menu.loyalty_slug);
@@ -155,9 +159,14 @@ export function MenuOrder({
       return next;
     });
 
-  const skin = dark
-    ? { card: 'bg-[#181818] border border-white/10', soft: 'bg-white/5', muted: 'text-neutral-400', chip: 'border-white/15 text-neutral-300' }
-    : { card: 'bg-white border border-black/10', soft: 'bg-black/5', muted: 'text-neutral-500', chip: 'border-black/15 text-neutral-600' };
+  // Every surface takes the shop's theme colours (set on the page as CSS variables),
+  // so cards, the cart and the sheets always match the page around them.
+  const skin = {
+    card: 'bg-[var(--menu-card)] border border-[var(--menu-border)] text-[var(--menu-fg)]',
+    soft: dark ? 'bg-white/5' : 'bg-black/[0.04]',
+    muted: 'text-[var(--menu-muted)]',
+    chip: 'border-[var(--menu-border)] text-[var(--menu-fg)]',
+  };
 
   const name = (item: MenuItem) => (locale === 'en' && item.name_en ? item.name_en : item.name_ar);
   const description = (item: MenuItem) =>
@@ -215,13 +224,26 @@ export function MenuOrder({
   const cartBody = (
     <>
 
-            <div className={`flex items-center justify-between border-b px-4 py-3 ${skin.chip}`}>
-              <p className="text-sm font-bold">{t('yourOrder')}</p>
-              <button type="button" aria-label={t('close')} onClick={() => setOpen(false)} className="grid h-8 w-8 place-items-center rounded-md border lg:hidden">
+            <div className={`sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-[var(--menu-card)] px-4 py-3 ${skin.chip}`}>
+              <div className="flex items-center gap-2">
+                {step === 'checkout' ? (
+                  <button
+                    type="button"
+                    aria-label={t('backToCart')}
+                    onClick={() => setStep('cart')}
+                    className={`grid h-8 w-8 place-items-center rounded-full border ${skin.chip}`}
+                  >
+                    {locale === 'en' ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                  </button>
+                ) : null}
+                <p className="text-base font-bold">{step === 'cart' ? t('yourOrder') : t('orderDetails')}</p>
+              </div>
+              <button type="button" aria-label={t('close')} onClick={() => setOpen(false)} className={`grid h-8 w-8 place-items-center rounded-full border ${skin.chip}`}>
                 <X className="h-4 w-4" />
               </button>
             </div>
 
+            <div className={step === 'cart' ? '' : 'hidden'}>
             <div className="space-y-2 px-4 py-3">
               {lines.map(([key, line]) => {
                 const [itemId] = key.split('|');
@@ -264,6 +286,23 @@ export function MenuOrder({
                 );
               })}
             </div>
+              {count === 0 ? <p className={`px-4 pb-4 text-center text-sm ${skin.muted}`}>{t('cartEmpty')}</p> : null}
+              <div className={`sticky bottom-0 space-y-2 border-t bg-[var(--menu-card)] px-4 py-3 ${skin.chip}`}>
+                <div className="flex items-center justify-between text-sm font-bold">
+                  <span>{t('subtotal')}</span>
+                  <span dir="ltr">{formatMoney(subtotal, menu.merchant.currency, locale)}</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={count === 0}
+                  onClick={() => setStep('checkout')}
+                  className="w-full rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-50"
+                  style={{ backgroundColor: brand, color: onBrandText }}
+                >
+                  {t('continueOrder')}
+                </button>
+              </div>
+            </div>
 
             <form
               // Sent by hand instead of action={...}: a form action clears every field after
@@ -279,7 +318,7 @@ export function MenuOrder({
                 setLocalError(null);
                 startTransition(() => formAction(data));
               }}
-              className="space-y-3 px-4 pb-4"
+              className={step === 'checkout' ? 'space-y-3 px-4 py-4' : 'hidden'}
             >
               <input type="hidden" name="slug" value={menu.branch.menu_slug} />
               <input
@@ -433,8 +472,8 @@ export function MenuOrder({
 
   return (
     <>
-      <div className="lg:flex lg:items-start lg:gap-6">
-      <div className="min-w-0 flex-1 px-4">
+      <div>
+      <div className={`min-w-0 px-4 ${ordersEnabled && count > 0 ? 'pb-24' : ''}`}>
         {items.length > 15 ? (
           <div className="pt-3">
             <input
@@ -461,7 +500,7 @@ export function MenuOrder({
                 {locale === 'en' && section.name_en ? section.name_en : section.name_ar}
               </h2>
 
-              <ul className="grid gap-2 sm:grid-cols-2">
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {sectionItems.map((item) => {
                   const badge = badgeLabel(item.badge);
                   const qty = Object.entries(cart)
@@ -560,20 +599,16 @@ export function MenuOrder({
         ) : null}
       </div>
 
-      {ordersEnabled ? (
-        <aside className="hidden lg:sticky lg:top-4 lg:block lg:w-80 lg:shrink-0 lg:pe-4" data-testid="cart-sidebar">
-          <div className={`overflow-hidden rounded-2xl ${skin.card}`}>
-            {cartBody}
-          </div>
-        </aside>
-      ) : null}
       </div>
 
       {ordersEnabled && count > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-4 lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-4">
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setStep('cart');
+              setOpen(true);
+            }}
             className="mx-auto flex w-full max-w-2xl items-center justify-between rounded-2xl px-4 py-3 shadow-lg"
             style={{ backgroundColor: brand, color: onBrandText }}
           >
@@ -676,8 +711,14 @@ export function MenuOrder({
         </div>
       ) : null}
 
-      {ordersEnabled && open ? (
-        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4 lg:hidden">
+      {ordersEnabled ? (
+        // Kept mounted while closed, so what the guest typed survives closing the cart.
+        <div
+          className={`fixed inset-0 z-30 items-end justify-center bg-black/60 sm:items-center sm:p-4 ${open ? 'flex' : 'hidden'}`}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setOpen(false);
+          }}
+        >
           <div className={`max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl sm:rounded-2xl ${skin.card}`}>
             {cartBody}
           </div>

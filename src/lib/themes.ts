@@ -30,7 +30,7 @@ export const THEMES: Theme[] = [
     nameAr: 'زيتوني دافئ',
     nameEn: 'Warm olive',
     app: { bg: '#f7f5ee', card: '#ffffff', fg: '#26301a', muted: '#5f6656', border: '#e2e0d3', primary: '#44601c', primaryFg: '#ffffff', accent: '#eef0e0' },
-    menu: { bg: '#1d2417', card: '#262f1e', fg: '#f4f3e8', muted: '#b9bfa8', border: '#3a4630', primary: '#b7cf6a', primaryFg: '#1d2417', accent: '#262f1e' },
+    menu: { bg: '#161c12', card: '#222b1b', fg: '#f3f4ea', muted: '#aab397', border: '#334028', primary: '#c3d97a', primaryFg: '#161c12', accent: '#222b1b' },
     menuDark: true,
   },
   {
@@ -38,7 +38,7 @@ export const THEMES: Theme[] = [
     nameAr: 'أزرق داكن وذهبي',
     nameEn: 'Navy and gold',
     app: { bg: '#f5f7fb', card: '#ffffff', fg: '#14213d', muted: '#556072', border: '#dde3ee', primary: '#1b2a4a', primaryFg: '#f6d98b', accent: '#eef2fa' },
-    menu: { bg: '#0f1b33', card: '#16243f', fg: '#eef2fa', muted: '#a9b6cc', border: '#26375a', primary: '#d9b45a', primaryFg: '#0f1b33', accent: '#16243f' },
+    menu: { bg: '#0c1526', card: '#162238', fg: '#f2f4f8', muted: '#9ba9c0', border: '#24344f', primary: '#e2b553', primaryFg: '#1a1405', accent: '#162238' },
     menuDark: true,
   },
   {
@@ -54,7 +54,7 @@ export const THEMES: Theme[] = [
     nameAr: 'نبيتي',
     nameEn: 'Burgundy',
     app: { bg: '#fbf6f6', card: '#ffffff', fg: '#3b1220', muted: '#655357', border: '#ecdcdd', primary: '#7a1f36', primaryFg: '#ffffff', accent: '#f7e9ea' },
-    menu: { bg: '#2a0f18', card: '#35141f', fg: '#fbeef0', muted: '#d3b0b8', border: '#4a202d', primary: '#e8a3ae', primaryFg: '#2a0f18', accent: '#35141f' },
+    menu: { bg: '#220b13', card: '#33121e', fg: '#fbeff1', muted: '#cfa9b2', border: '#4c1f2d', primary: '#f0b4bd', primaryFg: '#220b13', accent: '#33121e' },
     menuDark: true,
   },
   {
@@ -70,7 +70,7 @@ export const THEMES: Theme[] = [
     nameAr: 'أسود وذهبي',
     nameEn: 'Black and gold',
     app: { bg: '#f6f6f5', card: '#ffffff', fg: '#171614', muted: '#5c5a55', border: '#e3e1dc', primary: '#1c1a17', primaryFg: '#e6c573', accent: '#efece4' },
-    menu: { bg: '#0b0b0a', card: '#141412', fg: '#f5f2e9', muted: '#b5afa0', border: '#2a2823', primary: '#e0bd6b', primaryFg: '#0b0b0a', accent: '#141412' },
+    menu: { bg: '#0d0d0c', card: '#1b1a17', fg: '#f6f3ea', muted: '#b3ad9e', border: '#2e2b25', primary: '#e5c06e', primaryFg: '#14110a', accent: '#1b1a17' },
     menuDark: true,
   },
   {
@@ -78,7 +78,7 @@ export const THEMES: Theme[] = [
     nameAr: 'فيروزي',
     nameEn: 'Deep teal',
     app: { bg: '#f3f9f9', card: '#ffffff', fg: '#0f2f33', muted: '#4f6c6f', border: '#d6e6e6', primary: '#0f5f66', primaryFg: '#ffffff', accent: '#e4f2f2' },
-    menu: { bg: '#08292c', card: '#0d3538', fg: '#eaf6f6', muted: '#a8c6c6', border: '#17484c', primary: '#6fd0cc', primaryFg: '#08292c', accent: '#0d3538' },
+    menu: { bg: '#062427', card: '#0d3437', fg: '#ebf7f7', muted: '#9fc3c3', border: '#1a4a4e', primary: '#7ad8d3', primaryFg: '#062427', accent: '#0d3437' },
     menuDark: true,
   },
   {
@@ -87,6 +87,22 @@ export const THEMES: Theme[] = [
     nameEn: 'Soft rose',
     app: { bg: '#fdf6f7', card: '#ffffff', fg: '#3a1e26', muted: '#6f5a60', border: '#eedde1', primary: '#a33a58', primaryFg: '#ffffff', accent: '#fbeaef' },
     menu: { bg: '#fff7f8', card: '#ffffff', fg: '#3a1e26', muted: '#6f5a60', border: '#eedde1', primary: '#a33a58', primaryFg: '#ffffff', accent: '#fbeaef' },
+    menuDark: false,
+  },
+  {
+    id: 'espresso',
+    nameAr: 'قهوة وكريمة',
+    nameEn: 'Espresso and cream',
+    app: { bg: '#faf6f1', card: '#ffffff', fg: '#2b1d14', muted: '#76604f', border: '#ebdfd2', primary: '#6f4426', primaryFg: '#ffffff', accent: '#f3ebe1' },
+    menu: { bg: '#f8f2ea', card: '#ffffff', fg: '#2b1d14', muted: '#7a6555', border: '#eadccd', primary: '#7a4a28', primaryFg: '#ffffff', accent: '#f3ebe1' },
+    menuDark: false,
+  },
+  {
+    id: 'terracotta',
+    nameAr: 'طوبي دافي',
+    nameEn: 'Terracotta',
+    app: { bg: '#fdf7f3', card: '#ffffff', fg: '#2e1a12', muted: '#7b5f54', border: '#f0dfd5', primary: '#b84a24', primaryFg: '#ffffff', accent: '#fbece4' },
+    menu: { bg: '#fdf6f1', card: '#ffffff', fg: '#2e1a12', muted: '#7d6157', border: '#f0dfd5', primary: '#c2512a', primaryFg: '#ffffff', accent: '#fbece4' },
     menuDark: false,
   },
 ];

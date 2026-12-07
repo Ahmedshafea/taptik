@@ -41,7 +41,7 @@ export class RepoError extends Error {
 }
 
 import { branchBlockReason, DAY_MS, TRIAL_DAYS } from './billing/entitlements';
-import { decodeSlug, joinPath, makeSlug } from './slug';
+import { decodeSlug, isLegacySlug, joinPath, makeSlug } from './slug';
 import { isValidPhone } from './phone';
 import { timeZoneForCountry } from './timezone';
 import { parseSettings, type AppSettings } from './app-settings';
@@ -199,6 +199,8 @@ export async function createMerchantForUser(input: {
   country: string;
   currency: string;
   fullName: string | null;
+  /** English menu link chosen at signup; also used for the loyalty join link. */
+  slug?: string | null;
 }): Promise<string> {
   const existing = await getStaffByUserId(input.userId);
   if (existing) throw new RepoError('already_has_merchant');
@@ -287,7 +289,7 @@ export async function createMerchantForUser(input: {
         programId,
         merchantId,
         'برنامج الولاء',
-        makeSlug('برنامج الولاء'),
+        input.slug || makeSlug('loyalty'),
         'نقطة واحدة لكل وحدة من العملة',
         'مكافأة',
         time,
@@ -469,7 +471,7 @@ export async function createBranch(
  * needs one. Owners with a single place never see the word "branch" at signup:
  * the first one is made for them, named after the place. Safe to call twice.
  */
-export async function ensureDefaultBranch(merchantId: string): Promise<void> {
+export async function ensureDefaultBranch(merchantId: string, slug?: string | null): Promise<void> {
   const existing = await one<{ id: string }>('select id from branches where merchant_id = ? limit 1', [merchantId]);
   if (existing) return;
   const merchant = await one<{ name: string; phone: string | null }>(
@@ -481,8 +483,34 @@ export async function ensureDefaultBranch(merchantId: string): Promise<void> {
   await run(
     `insert into branches (id, merchant_id, name, code, menu_slug, city, address, phone, is_active, created_at, updated_at)
      values (?, ?, ?, null, ?, null, null, ?, 1, ?, ?)`,
-    [newId(), merchantId, merchant.name, makeSlug(merchant.name), merchant.phone, time, time]
+    [newId(), merchantId, merchant.name, slug || makeSlug('menu'), merchant.phone, time, time]
   );
+}
+
+/** A menu link is free when no branch menu and no loyalty program uses it. */
+export async function isMenuSlugFree(slug: string, exceptBranchId?: string, exceptMerchantId?: string): Promise<boolean> {
+  const branch = await one<{ id: string }>('select id from branches where menu_slug = ? and id <> ?', [slug, exceptBranchId ?? '']);
+  if (branch) return false;
+  const program = await one<{ id: string }>('select id from programs where slug = ? and merchant_id <> ?', [
+    slug,
+    exceptMerchantId ?? '',
+  ]);
+  return !program;
+}
+
+/**
+ * Changes a branch's menu link. Old Arabic program links of the same shop are
+ * moved to the new English one too, so the join link reads well as well.
+ */
+export async function setBranchMenuSlug(merchantId: string, branchId: string, slug: string): Promise<void> {
+  await run('update branches set menu_slug = ?, updated_at = ? where id = ? and merchant_id = ?', [slug, ts(), branchId, merchantId]);
+  const programs = await all<{ id: string; slug: string | null }>('select id, slug from programs where merchant_id = ?', [merchantId]);
+  for (const program of programs) {
+    if (!isLegacySlug(program.slug)) continue;
+    const wanted = programs.length === 1 ? slug : `${slug}-${program.id.slice(0, 4)}`;
+    const taken = await one<{ id: string }>('select id from programs where slug = ? and id <> ?', [wanted, program.id]);
+    if (!taken) await run('update programs set slug = ?, updated_at = ? where id = ?', [wanted, ts(), program.id]);
+  }
 }
 
 export async function setBranchActive(merchantId: string, branchId: string, active: boolean): Promise<void> {

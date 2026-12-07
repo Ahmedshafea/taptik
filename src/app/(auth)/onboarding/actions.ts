@@ -3,7 +3,8 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, RepoError } from '@/lib/repo';
+import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, isMenuSlugFree, RepoError } from '@/lib/repo';
+import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 
 export type OnboardingState = { error?: string | null };
 
@@ -19,6 +20,9 @@ export async function createMerchantAction(
   const fullName = String(formData.get('full_name') ?? '').trim() || user.full_name;
 
   if (!name) return { error: 'errors.name_required' };
+  const slug = cleanMenuSlug(String(formData.get('slug') ?? ''));
+  if (!isMenuSlug(slug)) return { error: 'errors.slug_invalid' };
+  if (!(await isMenuSlugFree(slug))) return { error: 'errors.slug_taken' };
 
   let merchantId: string;
   try {
@@ -29,6 +33,7 @@ export async function createMerchantAction(
       country,
       currency,
       fullName: fullName ?? null,
+      slug,
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: `errors.${error.code}` };
@@ -37,7 +42,7 @@ export async function createMerchantAction(
 
   // One step only: the first branch is created from the restaurant's name.
   // More branches (paid plans) are added later from the Branches page.
-  await ensureDefaultBranch(merchantId);
+  await ensureDefaultBranch(merchantId, slug);
   await completeOnboarding(merchantId);
 
   revalidatePath('/', 'layout');

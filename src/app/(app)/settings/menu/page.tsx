@@ -3,15 +3,18 @@ import { Check } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { getAppSettings, getMerchantTheme, listBranchTables, listBranches } from '@/lib/repo';
 import { THEMES, themeById } from '@/lib/themes';
-import { saveMenuSettingsAction, saveTablesAction, setThemeAction } from '../store-actions';
+import { saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setThemeAction } from '../store-actions';
+import { isLegacySlug } from '@/lib/slug';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MenuSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function MenuSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; slugError?: string }> }) {
   const { merchant } = await requireRole(['owner']);
   const t = await getTranslations('menuSettings');
   const locale = await getLocale();
-  const saved = (await searchParams).saved === '1';
+  const query = await searchParams;
+  const saved = query.saved === '1';
+  const slugError = query.slugError === 'taken' ? 'taken' : query.slugError === 'invalid' ? 'invalid' : null;
   const themeId = await getMerchantTheme(merchant.id);
   const active = themeById(themeId);
   const { menu } = await getAppSettings(merchant.id);
@@ -80,6 +83,39 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
               </form>
             );
           })}
+        </div>
+      </section>
+
+      <section id="menu-link" className="rounded-xl border bg-card p-4">
+        <h2 className="text-base font-semibold">{t('menuLink')}</h2>
+        <p className="hint-text mt-1">{t('menuLinkHint')}</p>
+        {slugError ? <p className="error-text mt-2">{t(slugError === 'taken' ? 'slugTaken' : 'slugInvalid')}</p> : null}
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {branches.map((branch) => (
+            <form key={branch.id} action={saveMenuSlugAction} className="rounded-lg border p-3">
+              <input type="hidden" name="branchId" value={branch.id} />
+              <p className="text-sm font-medium">{branch.name}</p>
+              {isLegacySlug(branch.menu_slug) ? <p className="mt-1 text-xs text-amber-700">{t('menuLinkArabic')}</p> : null}
+              <div className="mt-2 flex items-stretch overflow-hidden rounded-md border" dir="ltr">
+                <span className="flex items-center bg-muted px-2 text-xs text-muted-foreground">/m/</span>
+                <input
+                  name="slug"
+                  required
+                  minLength={3}
+                  maxLength={40}
+                  pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
+                  defaultValue={isLegacySlug(branch.menu_slug) ? '' : branch.menu_slug ?? ''}
+                  placeholder="saber-cafe"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-9 min-w-0 flex-1 bg-background px-2 text-sm outline-none"
+                />
+              </div>
+              <div className="mt-2 flex justify-end">
+                <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{t('save')}</button>
+              </div>
+            </form>
+          ))}
         </div>
       </section>
 

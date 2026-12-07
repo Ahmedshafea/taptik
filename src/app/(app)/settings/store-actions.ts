@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { getAppSettings, saveAppSettings, saveBranchTables, setMerchantTheme } from '@/lib/repo';
+import { getAppSettings, isMenuSlugFree, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantTheme } from '@/lib/repo';
+import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 import { isThemeId } from '@/lib/themes';
 import { flag } from '@/lib/app-settings';
 
@@ -70,4 +71,20 @@ export async function saveTablesAction(formData: FormData): Promise<void> {
   if (branchId) await saveBranchTables(merchant.id, branchId, labels);
   revalidatePath('/', 'layout');
   redirect('/settings/menu?saved=1');
+}
+
+/** Owner picks an English menu link for a branch, e.g. /m/saber-cafe. */
+export async function saveMenuSlugAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const branchId = String(formData.get('branchId') ?? '');
+  const slug = cleanMenuSlug(String(formData.get('slug') ?? ''));
+  const branch = (await listBranches(merchant.id)).find((entry) => entry.id === branchId);
+  if (!branch) redirect('/settings/menu');
+  if (!isMenuSlug(slug)) redirect('/settings/menu?slugError=invalid#menu-link');
+  if (slug !== branch.menu_slug) {
+    if (!(await isMenuSlugFree(slug, branchId, merchant.id))) redirect('/settings/menu?slugError=taken#menu-link');
+    await setBranchMenuSlug(merchant.id, branchId, slug);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1#menu-link');
 }
