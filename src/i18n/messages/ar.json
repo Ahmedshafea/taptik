@@ -1165,7 +1165,8 @@
     "viewCartHint": "راجع طلبك وكمّله",
     "addToStart": "أضف أصناف عشان تبدأ الطلب",
     "cartEmptyHint": "اختار من المنيو وهتلاقي طلبك هنا",
-    "showAll": "اعرض كل الأصناف"
+    "showAll": "اعرض كل الأصناف",
+    "allCategories": "الكل"
   },
   "orders": {
     "title": "الطلبات",

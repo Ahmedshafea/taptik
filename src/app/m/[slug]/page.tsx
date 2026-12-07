@@ -5,7 +5,16 @@ import { Sparkles } from 'lucide-react';
 import { getPublicMenu } from '@/lib/repo';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { getAppSettings, getMerchantTheme, listBranchTables } from '@/lib/repo';
-import { menuThemeCss, themeById } from '@/lib/themes';
+import { themeById } from '@/lib/themes';
+
+/** The menu's surface is the same for every shop; only the brand colour changes. */
+const MENU_SURFACE = [
+  '--menu-bg:#f8fafc',
+  '--menu-card:#ffffff',
+  '--menu-fg:#0f172a',
+  '--menu-muted:#64748b',
+  '--menu-border:#e2e8f0',
+].join(';');
 import { joinPath } from '@/lib/slug';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { MenuOrder } from './menu-order';
@@ -37,8 +46,11 @@ export default async function PublicMenuPage({
   const theme = themeById(await getMerchantTheme(menu.merchant.id));
   const { menu: menuSettings } = await getAppSettings(menu.merchant.id);
   const tables = await listBranchTables(menu.merchant.id, menu.branch.id);
-  const brand = isBrandColor(menu.merchant.brand_color) ? await brandColorFor(menu.merchant) : theme.menu.primary;
-  const dark = theme.menuDark;
+  // White-label: a neutral light page, the restaurant's colour on buttons and accents only.
+  const customBrand = isBrandColor(menu.merchant.brand_color);
+  const brand = customBrand ? await brandColorFor(menu.merchant) : theme.app.primary;
+  const brandText = customBrand ? onBrand(brand) : theme.app.primaryFg;
+  const dark = false;
   const skin = {
     page: 'bg-[var(--menu-bg)] text-[var(--menu-fg)]',
     card: 'bg-[var(--menu-card)] border border-[var(--menu-border)]',
@@ -49,14 +61,14 @@ export default async function PublicMenuPage({
   };
 
   return (
-    <div className={`min-h-screen w-full ${skin.page}`} style={{ ['--menu-bg' as string]: theme.menu.bg }}>
-      <style dangerouslySetInnerHTML={{ __html: `:root{${menuThemeCss(theme.id)}}` }} />
+    <div className={`min-h-screen w-full ${skin.page}`} >
+      <style dangerouslySetInnerHTML={{ __html: `:root{${MENU_SURFACE}}` }} />
       <main className="w-full pb-12">
         <MenuOrder
           menu={menu}
           brand={brand}
           dark={dark}
-          onBrandText={onBrand(brand)}
+          onBrandText={brandText}
           locale={locale}
           showCalories={menuSettings.showCalories}
           showPrepTime={menuSettings.showPrepTime}
@@ -73,7 +85,8 @@ export default async function PublicMenuPage({
         ) : null}
 
         {menu.loyalty_slug ? (
-          <section className={`mx-4 mt-10 flex max-w-6xl lg:mx-auto flex-col gap-4 rounded-3xl border p-5 sm:mx-8 sm:flex-row sm:items-center sm:justify-between ${skin.divider}`}
+          <div className="mx-auto mt-10 w-full max-w-6xl px-4 sm:px-8">
+          <section className={`flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between ${skin.divider}`}
             style={{ backgroundColor: `${brand}14` }}
           >
             <div>
@@ -86,11 +99,12 @@ export default async function PublicMenuPage({
             <Link
               href={joinPath(menu.loyalty_slug)}
               className="inline-flex shrink-0 justify-center rounded-xl px-5 py-2.5 text-sm font-bold"
-              style={{ backgroundColor: brand, color: onBrand(brand) }}
+              style={{ backgroundColor: brand, color: brandText }}
             >
               {t('loyaltyCta')}
             </Link>
           </section>
+          </div>
         ) : null}
       </main>
     </div>

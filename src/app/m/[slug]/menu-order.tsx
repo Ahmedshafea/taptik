@@ -17,6 +17,7 @@ import {
   Pizza,
   Plus,
   Search,
+  Sparkles,
   Salad,
   Sandwich,
   ShoppingBag,
@@ -102,8 +103,8 @@ export function MenuOrder({
   const [table, setTable] = useState(initialTable);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>(menu.sections[0]?.id ?? '');
-  const tabsRef = useRef<HTMLDivElement>(null);
+  // 'all' lists every item; a category pill shows only that category
+  const [category, setCategory] = useState<string>('all');
   const sectionName = (section: PublicMenu['sections'][number]) =>
     locale === 'en' && section.name_en ? section.name_en : section.name_ar;
   const [sheet, setSheet] = useState<MenuItem | null>(null);
@@ -193,26 +194,10 @@ export function MenuOrder({
   const matches = (item: MenuItem) =>
     !search || item.name_ar.toLowerCase().includes(search) || (item.name_en ?? '').toLowerCase().includes(search);
   const visibleSections = menu.sections.filter((section) => section.items.some(matches));
+  const activeSectionObj = category === 'all' ? null : menu.sections.find((section) => section.id === category) ?? null;
+  const shownItems = (activeSectionObj ? activeSectionObj.items : items).filter(matches);
+  const activeTitle = activeSectionObj ? sectionName(activeSectionObj) : t('allCategories');
 
-  // Scroll spy: the tab of the section under the pinned bar is marked and kept in view.
-  useEffect(() => {
-    const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-section]'));
-    if (nodes.length === 0) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((entry) => entry.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top);
-        if (visible[0]) setActiveSection(visible[0].target.getAttribute('data-section') ?? '');
-      },
-      { rootMargin: '-72px 0px -60% 0px' }
-    );
-    nodes.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, [query, menu.sections]);
-
-  useEffect(() => {
-    const tab = tabsRef.current?.querySelector<HTMLElement>(`[data-tab="${activeSection}"]`);
-    tab?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-  }, [activeSection]);
 
   const openSheet = (item: MenuItem) => {
     setSheet(item);
@@ -607,163 +592,155 @@ export function MenuOrder({
 
       {/* Category pills, pinned; the one in view is filled with the shop's colour. */}
       <nav aria-label={t('categories')} className="sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-card)] shadow-sm">
-        <div ref={tabsRef} className="no-scrollbar mx-auto flex w-full max-w-6xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-8">
-          {visibleSections.map((section) => {
-            const current = section.id === activeSection;
-            const Icon = sectionIcon(section);
-            return (
-              <a
-                key={section.id}
-                href={`#${section.id}`}
-                data-tab={section.id}
-                aria-current={current ? 'true' : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  setActiveSection(section.id);
-                  document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-extrabold transition ${current ? 'shadow-sm' : skin.soft}`}
-                style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
-              >
-                <Icon className="h-4 w-4" />
-                {sectionName(section)}
-              </a>
-            );
-          })}
+        <div className="no-scrollbar mx-auto flex w-full max-w-6xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-8">
+          {[{ id: 'all', label: t('allCategories'), Icon: Sparkles }, ...visibleSections.map((section) => ({ id: section.id, label: sectionName(section), Icon: sectionIcon(section) }))].map(
+            ({ id, label, Icon }) => {
+              const current = id === category;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={current}
+                  onClick={() => {
+                    setCategory(id);
+                    document.getElementById('menu-items')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-extrabold transition ${current ? 'shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200/70'}`}
+                  style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              );
+            }
+          )}
         </div>
       </nav>
 
-      <div className={`mx-auto w-full max-w-6xl px-4 pt-6 sm:px-8 ${ordersEnabled && count > 0 ? 'pb-28' : ''}`}>
-        <div className="space-y-8">
-          {menu.sections.map((section) => {
-            const sectionItems = section.items.filter(matches);
-            if (sectionItems.length === 0) return null;
-            return (
-              <section key={section.id} id={section.id} data-section={section.id} className="scroll-mt-20">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-lg font-black sm:text-xl">{sectionName(section)}</h2>
-                  <span className={`rounded-lg px-2.5 py-1 text-xs font-bold ${skin.soft} ${skin.muted}`}>
-                    {t('itemsCount', { n: sectionItems.length })}
-                  </span>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  {sectionItems.map((item) => {
-                    const badge = badgeLabel(item.badge);
-                    const qty = Object.entries(cart)
-                      .filter(([key]) => key === item.id || key.startsWith(`${item.id}|`))
-                      .reduce((sum, [, line]) => sum + line.qty, 0);
-                    const quickAdd = () =>
-                      add(item.id, (item.option_groups ?? []).flatMap((group) => group.options.filter((option) => option.is_default).map((option) => option.id)));
-                    const hasRequired = (item.option_groups ?? []).some((group) => group.is_required);
-                    return (
-                      <article
-                        key={item.id}
-                        className={`group flex cursor-pointer items-stretch gap-3.5 rounded-2xl border bg-[var(--menu-card)] p-3.5 shadow-sm transition hover:shadow-md ${skin.chip}`}
-                        style={{ ['--hover-border' as string]: brandLine }}
-                        onClick={() => openSheet(item)}
-                      >
-                        <div className="flex min-w-0 flex-1 flex-col justify-between">
-                          <div>
-                            {badge || (showCalories && item.calories) || (showPrepTime && item.prep_minutes) ? (
-                              <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                                {badge ? (
-                                  <span className="rounded-md px-2 py-0.5 text-[11px] font-extrabold" style={{ backgroundColor: brandSoft, color: brand }}>
-                                    {badge}
-                                  </span>
-                                ) : null}
-                                {showCalories && item.calories ? (
-                                  <span className={`text-[11px] font-semibold ${skin.muted}`}>{t('calories', { n: item.calories })}</span>
-                                ) : null}
-                                {showPrepTime && item.prep_minutes ? (
-                                  <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${skin.muted}`}>
-                                    <Clock className="h-3 w-3" />
-                                    {item.prep_minutes} {t('minutesShort')}
-                                  </span>
-                                ) : null}
-                              </div>
+      <div id="menu-items" className={`mx-auto w-full max-w-6xl scroll-mt-16 px-4 pt-6 sm:px-8 ${ordersEnabled && count > 0 ? 'pb-28' : ''}`}>
+        <div className="space-y-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-black sm:text-lg">{activeTitle}</h2>
+            <span className="rounded-lg bg-slate-200/70 px-2.5 py-1 text-xs font-bold text-slate-600">{t('itemsCount', { n: shownItems.length })}</span>
+          </div>
+          {shownItems.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {shownItems.map((item) => {
+                const badge = badgeLabel(item.badge);
+                const qty = Object.entries(cart)
+                  .filter(([key]) => key === item.id || key.startsWith(`${item.id}|`))
+                  .reduce((sum, [, line]) => sum + line.qty, 0);
+                const quickAdd = () =>
+                  add(item.id, (item.option_groups ?? []).flatMap((group) => group.options.filter((option) => option.is_default).map((option) => option.id)));
+                const hasRequired = (item.option_groups ?? []).some((group) => group.is_required);
+                return (
+                  <article
+                    key={item.id}
+                    className={`group flex cursor-pointer items-stretch gap-3.5 rounded-2xl border bg-[var(--menu-card)] p-3.5 shadow-sm transition hover:shadow-md ${skin.chip}`}
+                    style={{ ['--hover-brand' as string]: brand }}
+                    onClick={() => openSheet(item)}
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col justify-between">
+                      <div>
+                        {badge || (showCalories && item.calories) || (showPrepTime && item.prep_minutes) ? (
+                          <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                            {badge ? (
+                              <span className="rounded-md px-2 py-0.5 text-[10px] font-extrabold" style={{ backgroundColor: brandSoft, color: brand }}>
+                                {badge}
+                              </span>
                             ) : null}
-                            <h3 className="text-[15px] font-black leading-snug">{name(item)}</h3>
-                            {description(item) ? (
-                              <p className={`mt-1 line-clamp-2 text-[13px] leading-6 ${skin.muted}`}>{description(item)}</p>
+                            {showCalories && item.calories ? (
+                              <span className={`text-[11px] font-semibold ${skin.muted}`}>{t('calories', { n: item.calories })}</span>
+                            ) : null}
+                            {showPrepTime && item.prep_minutes ? (
+                              <span className={`inline-flex items-center gap-1 text-[11px] font-semibold ${skin.muted}`}>
+                                <Clock className="h-3 w-3" />
+                                {item.prep_minutes} {t('minutesShort')}
+                              </span>
                             ) : null}
                           </div>
-                          <div className="mt-3 flex items-center justify-between border-t border-[var(--menu-border)] pt-2.5">
-                            <span dir="ltr" className="num text-[15px] font-black" style={{ color: brand }}>
-                              {money(item.price)}
+                        ) : null}
+                        <h3 className="text-sm font-black leading-snug transition group-hover:text-[var(--hover-brand)]">{name(item)}</h3>
+                        {description(item) ? (
+                          <p className={`mt-1 line-clamp-2 text-xs leading-relaxed ${skin.muted}`}>{description(item)}</p>
+                        ) : null}
+                      </div>
+                      <div className="mt-3 flex items-center justify-between border-t border-[var(--menu-border)] pt-2.5">
+                        <span dir="ltr" className="num text-sm font-black" style={{ color: brand }}>
+                          {money(item.price)}
+                        </span>
+                        {ordersEnabled ? (
+                          qty > 0 ? (
+                            <span
+                              className="flex items-center gap-1 rounded-xl p-0.5"
+                              style={{ backgroundColor: brandSoft, color: brand }}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                aria-label={t('decrease')}
+                                onClick={() => {
+                                  const key = Object.keys(cart).find((entry) => entry === item.id || entry.startsWith(`${item.id}|`));
+                                  if (key) remove(key);
+                                }}
+                                className="grid h-7 w-7 place-items-center rounded-lg"
+                              >
+                                <Minus className="h-3.5 w-3.5" />
+                              </button>
+                              <span className="num min-w-5 text-center text-sm font-black">{qty}</span>
+                              <button
+                                type="button"
+                                aria-label={t('increase')}
+                                onClick={() => (hasRequired ? openSheet(item) : quickAdd())}
+                                className="grid h-7 w-7 place-items-center rounded-lg"
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                              </button>
                             </span>
-                            {ordersEnabled ? (
-                              qty > 0 ? (
-                                <span
-                                  className="flex items-center gap-1 rounded-xl p-0.5"
-                                  style={{ backgroundColor: brandSoft, color: brand }}
-                                  onClick={(event) => event.stopPropagation()}
-                                >
-                                  <button
-                                    type="button"
-                                    aria-label={t('decrease')}
-                                    onClick={() => {
-                                      const key = Object.keys(cart).find((entry) => entry === item.id || entry.startsWith(`${item.id}|`));
-                                      if (key) remove(key);
-                                    }}
-                                    className="grid h-7 w-7 place-items-center rounded-lg"
-                                  >
-                                    <Minus className="h-3.5 w-3.5" />
-                                  </button>
-                                  <span className="num min-w-5 text-center text-sm font-black">{qty}</span>
-                                  <button
-                                    type="button"
-                                    aria-label={t('increase')}
-                                    onClick={() => (hasRequired ? openSheet(item) : quickAdd())}
-                                    className="grid h-7 w-7 place-items-center rounded-lg"
-                                  >
-                                    <Plus className="h-3.5 w-3.5" />
-                                  </button>
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  aria-label={t('addToOrder')}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    openSheet(item);
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold transition"
-                                  style={{ backgroundColor: brandSoft, color: brand }}
-                                >
-                                  <Plus className="h-3.5 w-3.5" />
-                                  {t('add')}
-                                </button>
-                              )
-                            ) : null}
-                          </div>
-                        </div>
-                        <div className={`grid h-24 w-24 shrink-0 place-items-center self-center overflow-hidden rounded-2xl border border-[var(--menu-border)] sm:h-28 sm:w-28 ${skin.soft}`}>
-                          {item.image_url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
                           ) : (
-                            (() => {
-                              const Icon2 = iconForItem(item);
-                              return <Icon2 className="h-9 w-9" style={{ color: brand }} aria-hidden />;
-                            })()
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-
-          {search && visibleSections.length === 0 ? (
+                            <button
+                              type="button"
+                              aria-label={t('addToOrder')}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openSheet(item);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-extrabold transition"
+                              style={{ backgroundColor: brandSoft, color: brand }}
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              {t('add')}
+                            </button>
+                          )
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className={`grid h-24 w-24 shrink-0 place-items-center self-center overflow-hidden rounded-2xl border border-[var(--menu-border)] sm:h-28 sm:w-28 ${skin.soft}`}>
+                      {item.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      ) : (
+                        (() => {
+                          const Icon2 = iconForItem(item);
+                          return <Icon2 className="h-9 w-9" style={{ color: brand }} aria-hidden />;
+                        })()
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : null}
+          {shownItems.length === 0 ? (
             <div className={`rounded-2xl border bg-[var(--menu-card)] py-12 text-center ${skin.chip}`}>
               <Search className={`mx-auto h-8 w-8 ${skin.muted}`} />
               <p className="mt-2 text-sm font-extrabold">{t('searchEmpty')}</p>
               <button
                 type="button"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  setCategory('all');
+                }}
                 className="mt-4 rounded-xl px-4 py-2 text-xs font-bold"
                 style={{ backgroundColor: brand, color: onBrandText }}
               >
