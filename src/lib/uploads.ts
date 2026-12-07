@@ -56,6 +56,9 @@ export async function readMediaByName(name: string): Promise<Buffer | null> {
 export function uploadContentType(name: string): string {
   if (name.endsWith('.png')) return 'image/png';
   if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+  if (name.endsWith('.webp')) return 'image/webp';
+  // drawings that ship with the demo menu; uploads are still PNG/JPEG only
+  if (name.endsWith('.svg')) return 'image/svg+xml';
   return 'application/octet-stream';
 }
 

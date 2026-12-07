@@ -15,6 +15,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
       // names are unique per upload, so a long cache is safe
       'cache-control': 'public, max-age=31536000, immutable',
       'x-content-type-options': 'nosniff',
+      // an SVG opened directly can never run script or load anything
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     },
   });
 }
