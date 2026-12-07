@@ -22,6 +22,8 @@ export interface MenuSettings {
   promoSectionId: string;
   /** Public menu template (see lib/menu-templates). */
   template: string;
+  /** Optional header picture for templates with a cover or split header. */
+  coverUrl: string;
 }
 
 export interface CashierSettings {
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     promoText: '',
     promoSectionId: '',
     template: 'classic',
+    coverUrl: '',
   },
   cashier: {
     sound: true,

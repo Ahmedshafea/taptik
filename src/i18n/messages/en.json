@@ -1268,7 +1268,14 @@
     "templatesHint": "Pick the menu your guests see. Preview opens your own menu in that design without saving.",
     "templateUse": "Use it",
     "templateInUse": "In use",
-    "templatePreview": "Preview"
+    "templatePreview": "Preview",
+    "cover": "Cover picture",
+    "coverHint": "Optional. Shown in the header of templates with a cover. A wide PNG or JPG up to 2.5 MB.",
+    "coverEmpty": "No picture; your colour shows instead",
+    "coverUpload": "Upload",
+    "coverRemove": "Remove picture",
+    "coverType": "Use a PNG or JPG picture.",
+    "coverSize": "The picture is larger than 2.5 MB."
   },
   "cashierSettings": {
     "title": "Cashier settings",

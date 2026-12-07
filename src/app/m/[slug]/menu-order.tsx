@@ -73,6 +73,7 @@ export function MenuOrder({
   localeSwitcher = null,
   info = { prep: null, hours: null, promo: null },
   template = menuTemplateById(DEFAULT_MENU_TEMPLATE),
+  cover = null,
 }: {
   menu: PublicMenu;
   brand: string;
@@ -94,6 +95,8 @@ export function MenuOrder({
     promo: { title: string; text: string; sectionId: string | null } | null;
   };
   template?: MenuTemplate;
+  /** Optional header picture chosen by the owner. */
+  cover?: string | null;
 }) {
   const t = useTranslations('publicMenu');
   const tOrders = useTranslations('orders');
@@ -613,8 +616,16 @@ export function MenuOrder({
   /* ---------------- headers ---------------- */
   const heroCover = (
     <section className="border-b border-[var(--menu-border)] bg-[var(--menu-card)]">
-      <div className="relative h-36 w-full overflow-hidden sm:h-48" style={{ background: heroGradient }}>
-        <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
+      <div className={`relative w-full overflow-hidden ${cover ? 'h-44 sm:h-64' : 'h-36 sm:h-48'}`} style={{ background: heroGradient }}>
+        {cover ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/30" />
+          </>
+        ) : (
+          <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
+        )}
         <div className="absolute inset-x-0 top-3.5 mx-auto flex w-full max-w-6xl items-center justify-between px-4 sm:px-8">
           {tableBadge ?? <span />}
           <span className="rounded-full bg-white/95 text-slate-800 shadow-sm [&_button]:border-0 [&_button]:bg-transparent [&_button]:text-slate-800">{localeSwitcher}</span>
@@ -636,12 +647,16 @@ export function MenuOrder({
 
   const heroCentered = (
     <section className={`border-b border-[var(--menu-border)] ${template.framed ? '' : 'bg-[var(--menu-card)]'}`}>
+      {cover ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={cover} alt="" className="h-40 w-full object-cover sm:h-56" />
+      ) : null}
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:px-8">
         {tableBadge ?? <span />}
         <span className="[&_button]:border-[var(--menu-border)] [&_button]:text-[var(--menu-fg)]">{localeSwitcher}</span>
       </div>
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 px-4 pb-8 pt-4 text-center sm:px-8">
-        {logo('h-20 w-20', true)}
+        <div className={cover ? '-mt-14' : ''}>{logo('h-20 w-20', true)}</div>
         <div>
           <h1 className={`${display} text-4xl font-bold leading-tight sm:text-5xl`} style={{ color: template.numbered || template.card === 'list' ? brand : undefined }}>
             {menu.merchant.name}
@@ -671,9 +686,16 @@ export function MenuOrder({
           {infoChips}
           {searchBox}
         </div>
-        <div className="relative hidden min-h-56 md:col-span-5 md:block" style={{ background: heroGradient }}>
-          <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
-          <span className="absolute inset-0 grid place-items-center text-[120px] font-black text-white/25">{menu.merchant.name.trim().slice(0, 1)}</span>
+        <div className={`relative order-first min-h-44 md:order-none md:col-span-5 md:min-h-56 ${cover ? 'block' : 'hidden md:block'}`} style={{ background: heroGradient }}>
+          {cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
+            <>
+              <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
+              <span className="absolute inset-0 grid place-items-center text-[120px] font-black text-white/25">{menu.merchant.name.trim().slice(0, 1)}</span>
+            </>
+          )}
         </div>
       </div>
     </section>
@@ -686,6 +708,10 @@ export function MenuOrder({
           {info.promo.title}
           {info.promo.text ? ` · ${info.promo.text}` : ''}
         </p>
+      ) : null}
+      {cover ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={cover} alt="" className="h-32 w-full object-cover sm:h-44" />
       ) : null}
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">

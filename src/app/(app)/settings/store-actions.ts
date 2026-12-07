@@ -6,6 +6,7 @@ import { requireRole } from '@/lib/auth';
 import { getAppSettings, isMenuSlugFree, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantTheme } from '@/lib/repo';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 import { isMenuTemplateId } from '@/lib/menu-templates';
+import { MAX_COVER_BYTES, saveLogo } from '@/lib/uploads';
 import { isThemeId } from '@/lib/themes';
 import { flag } from '@/lib/app-settings';
 
@@ -55,6 +56,7 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
       promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
       template: current.menu.template,
+      coverUrl: current.menu.coverUrl,
     },
   });
   revalidatePath('/', 'layout');
@@ -122,4 +124,26 @@ export async function setMenuTemplateAction(formData: FormData): Promise<void> {
   }
   revalidatePath('/', 'layout');
   redirect('/settings/menu?saved=1#templates');
+}
+
+/** Header picture for the menu: upload a new one, or remove it. */
+export async function saveCoverAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const current = await getAppSettings(merchant.id);
+  const file = formData.get('cover');
+  let coverUrl = current.menu.coverUrl;
+  if (String(formData.get('remove') ?? '') === '1') {
+    coverUrl = '';
+  } else if (file instanceof File && file.size > 0) {
+    try {
+      coverUrl = await saveLogo(file, 'cover', MAX_COVER_BYTES);
+    } catch (error) {
+      const code = (error as Error).message;
+      if (code === 'logo_type' || code === 'logo_too_large') redirect(`/settings/menu?coverError=${code === 'logo_type' ? 'type' : 'size'}#cover`);
+      throw error;
+    }
+  }
+  await saveAppSettings(merchant.id, { ...current, menu: { ...current.menu, coverUrl } });
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1#cover');
 }

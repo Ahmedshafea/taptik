@@ -13,7 +13,8 @@ const nextConfig: NextConfig = {
     '/api/programs/[id]/poster': ['./assets/fonts/**'],
   },
   // `forbidden()` gives a real 403 for platform-admin-only screens.
-  experimental: { authInterrupts: true },
+  // Photo uploads go through server actions; Next's default body limit is 1 MB.
+  experimental: { authInterrupts: true, serverActions: { bodySizeLimit: '3mb' } },
 };
 
 export default withNextIntl(nextConfig);

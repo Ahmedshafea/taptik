@@ -8,6 +8,8 @@ import { one, run } from './db';
  */
 
 export const MAX_LOGO_BYTES = 1_500_000;
+/** Header pictures are wide photos, so they get a little more room. */
+export const MAX_COVER_BYTES = 2_500_000;
 
 const EXTENSIONS: Record<string, 'png' | 'jpg'> = {
   'image/png': 'png',
@@ -21,10 +23,10 @@ export function sniffImageType(bytes: Buffer): 'png' | 'jpg' | null {
 }
 
 /** Saves an uploaded image and returns the public URL to store in the database. */
-export async function saveLogo(file: File, prefix: string): Promise<string> {
+export async function saveLogo(file: File, prefix: string, maxBytes = MAX_LOGO_BYTES): Promise<string> {
   const declared = EXTENSIONS[file.type];
   if (!declared) throw new Error('logo_type');
-  if (file.size > MAX_LOGO_BYTES) throw new Error('logo_too_large');
+  if (file.size > maxBytes) throw new Error('logo_too_large');
 
   const bytes = Buffer.from(await file.arrayBuffer());
   const real = sniffImageType(bytes);

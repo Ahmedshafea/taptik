@@ -3,18 +3,19 @@ import { Check } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { getAppSettings, getMerchantTheme, listBranchTables, listBranches, listMenu } from '@/lib/repo';
 import { THEMES, themeById } from '@/lib/themes';
-import { saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setMenuTemplateAction, setThemeAction } from '../store-actions';
+import { saveCoverAction, saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setMenuTemplateAction, setThemeAction } from '../store-actions';
 import { MENU_TEMPLATES } from '@/lib/menu-templates';
 import { isLegacySlug } from '@/lib/slug';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MenuSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; slugError?: string }> }) {
+export default async function MenuSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; slugError?: string; coverError?: string }> }) {
   const { merchant } = await requireRole(['owner']);
   const t = await getTranslations('menuSettings');
   const locale = await getLocale();
   const query = await searchParams;
   const saved = query.saved === '1';
+  const coverError = query.coverError === 'type' ? 'coverType' : query.coverError === 'size' ? 'coverSize' : null;
   const slugError = query.slugError === 'taken' ? 'taken' : query.slugError === 'invalid' ? 'invalid' : null;
   const themeId = await getMerchantTheme(merchant.id);
   const active = themeById(themeId);
@@ -85,6 +86,36 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
               </div>
             );
           })}
+        </div>
+      </section>
+
+      <section id="cover" className="rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold">{t('cover')}</h2>
+          <p className="hint-text">{t('coverHint')}</p>
+        </div>
+        {coverError ? <p className="error-text mt-2">{t(coverError)}</p> : null}
+        <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,22rem)_1fr] md:items-center">
+          <div className="grid aspect-[16/6] place-items-center overflow-hidden rounded-lg border bg-muted text-xs text-muted-foreground">
+            {menu.coverUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={menu.coverUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              t('coverEmpty')
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <form action={saveCoverAction} className="flex flex-wrap items-center gap-2">
+              <input name="cover" type="file" accept="image/png,image/jpeg" required className="max-w-full text-xs file:me-2 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-xs" />
+              <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{t('coverUpload')}</button>
+            </form>
+            {menu.coverUrl ? (
+              <form action={saveCoverAction}>
+                <input type="hidden" name="remove" value="1" />
+                <button type="submit" className="rounded-lg border px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10">{t('coverRemove')}</button>
+              </form>
+            ) : null}
+          </div>
         </div>
       </section>
 
