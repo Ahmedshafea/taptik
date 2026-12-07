@@ -46,6 +46,7 @@ import { isValidPhone } from './phone';
 import { timeZoneForCountry } from './timezone';
 import { parseSettings, type AppSettings } from './app-settings';
 import { zonedDayStart } from './day';
+import { releaseMedia } from './uploads';
 import { maskPhone } from './security';
 
 const ts = () => nowIso();
@@ -1092,12 +1093,14 @@ export async function updateProgram(merchantId: string, programId: string, input
 }
 
 export async function setProgramLogo(merchantId: string, programId: string, logoUrl: string | null): Promise<void> {
+  const old = await one<{ logo_url: string | null }>('select logo_url from programs where id = ? and merchant_id = ?', [programId, merchantId]);
   await run('update programs set logo_url = ?, updated_at = ? where id = ? and merchant_id = ?', [
     logoUrl,
     ts(),
     programId,
     merchantId,
   ]);
+  if (old?.logo_url && old.logo_url !== logoUrl) await releaseMedia(old.logo_url);
 }
 
 export async function deleteProgram(merchantId: string, programId: string): Promise<void> {
@@ -1107,10 +1110,12 @@ export async function deleteProgram(merchantId: string, programId: string): Prom
   );
   if (Number(cards?.total ?? 0) > 0) throw new RepoError('program_has_cards');
 
+  const old = await one<{ logo_url: string | null }>('select logo_url from programs where id = ? and merchant_id = ?', [programId, merchantId]);
   await write([
     { sql: 'delete from program_rewards where program_id = ? and merchant_id = ?', params: [programId, merchantId] },
     { sql: 'delete from programs where id = ? and merchant_id = ?', params: [programId, merchantId] },
   ]);
+  await releaseMedia(old?.logo_url);
 }
 
 export async function listProgramRewards(merchantId: string, programId: string): Promise<ProgramReward[]> {
@@ -1610,16 +1615,20 @@ export async function setMenuItemImage(
   itemId: string,
   imageUrl: string | null
 ): Promise<void> {
+  const old = await one<{ image_url: string | null }>('select image_url from menu_items where id = ? and merchant_id = ?', [itemId, merchantId]);
   await run('update menu_items set image_url = ?, updated_at = ? where id = ? and merchant_id = ?', [
     imageUrl,
     ts(),
     itemId,
     merchantId,
   ]);
+  if (old?.image_url && old.image_url !== imageUrl) await releaseMedia(old.image_url);
 }
 
 export async function deleteMenuItem(merchantId: string, itemId: string): Promise<void> {
+  const old = await one<{ image_url: string | null }>('select image_url from menu_items where id = ? and merchant_id = ?', [itemId, merchantId]);
   await run('delete from menu_items where id = ? and merchant_id = ?', [itemId, merchantId]);
+  await releaseMedia(old?.image_url);
 }
 
 export async function menuUrlFor(menuSlug: string | null): Promise<string> {
@@ -2246,6 +2255,7 @@ export interface AlertRow {
   type: string;
   title: string;
   body: string | null;
+  params: string | null;
   severity: 'info' | 'warning' | 'critical';
   is_read: boolean;
   created_at: string;
@@ -2255,7 +2265,7 @@ export interface AlertRow {
 
 export async function listAlerts(merchantId: string, limit = 20): Promise<AlertRow[]> {
   const rows = await all<Record<string, unknown>>(
-    `select id, type, title, body, severity, is_read, created_at, related_card_id, related_customer_id
+    `select id, type, title, body, params, severity, is_read, created_at, related_card_id, related_customer_id
      from alerts where merchant_id = ? order by created_at desc limit ?`,
     [merchantId, limit]
   );
@@ -2264,6 +2274,7 @@ export async function listAlerts(merchantId: string, limit = 20): Promise<AlertR
     type: String(row.type),
     title: String(row.title),
     body: (row.body as string) ?? null,
+    params: (row.params as string) ?? null,
     severity: (row.severity as AlertRow['severity']) ?? 'info',
     is_read: Number(row.is_read) === 1,
     created_at: String(row.created_at),

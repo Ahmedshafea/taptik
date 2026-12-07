@@ -37,6 +37,26 @@ export async function saveLogo(file: File, prefix: string, maxBytes = MAX_LOGO_B
   return `/api/media/${name}`;
 }
 
+/**
+ * Deletes an uploaded image once nothing points at it any more (called after
+ * a picture is replaced or removed). It is kept if any logo, menu photo, cover
+ * or platform setting still mentions it, so shared pictures are never lost.
+ * Failures are ignored: an orphan picture costs a little space, nothing else.
+ */
+export async function releaseMedia(url: string | null | undefined): Promise<void> {
+  const name = nameFromUrl(url?.split('?')[0]);
+  if (!name) return;
+  const pattern = `%${name}%`;
+  await run(
+    `delete from media_files where name = ?
+       and not exists (select 1 from merchants where logo_url like ? or app_settings like ?)
+       and not exists (select 1 from programs where logo_url like ?)
+       and not exists (select 1 from menu_items where image_url like ?)
+       and not exists (select 1 from platform_settings where value like ?)`,
+    [name, pattern, pattern, pattern, pattern, pattern]
+  ).catch(() => undefined);
+}
+
 function nameFromUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const match = /^\/api\/media\/([a-zA-Z0-9._-]+)$/.exec(url.trim());

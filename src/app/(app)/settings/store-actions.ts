@@ -6,7 +6,7 @@ import { requireRole } from '@/lib/auth';
 import { getAppSettings, isMenuSlugFree, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantTheme } from '@/lib/repo';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 import { isMenuTemplateId } from '@/lib/menu-templates';
-import { MAX_COVER_BYTES, saveLogo } from '@/lib/uploads';
+import { MAX_COVER_BYTES, releaseMedia, saveLogo } from '@/lib/uploads';
 import { isThemeId } from '@/lib/themes';
 import { flag } from '@/lib/app-settings';
 
@@ -144,6 +144,7 @@ export async function saveCoverAction(formData: FormData): Promise<void> {
     }
   }
   await saveAppSettings(merchant.id, { ...current, menu: { ...current.menu, coverUrl } });
+  if (current.menu.coverUrl && current.menu.coverUrl !== coverUrl) await releaseMedia(current.menu.coverUrl);
   revalidatePath('/', 'layout');
   redirect('/settings/menu?saved=1#cover');
 }

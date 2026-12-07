@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { currentUser, requirePlatformAdmin } from '@/lib/auth';
 import { PRODUCT_KEYS, PRODUCT_LABELS } from '@/lib/product';
-import { saveLogo } from '@/lib/uploads';
+import { releaseMedia, saveLogo } from '@/lib/uploads';
+import { getPlatformSetting } from '@/lib/repo';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import {
   createPlatformLink,
@@ -69,6 +70,7 @@ export async function saveProductIdentityAction(_prev: AdminState, formData: For
   await setPlatformValue({ key: PRODUCT_KEYS.taglineEn, label: PRODUCT_LABELS.taglineEn, value: field('tagline_en'), userId: user.id });
 
   const file = formData.get('logo');
+  const oldLogo = await getPlatformSetting(PRODUCT_KEYS.logoUrl);
   if (file instanceof File && file.size > 0) {
     try {
       const url = await saveLogo(file, 'brand');
@@ -82,6 +84,8 @@ export async function saveProductIdentityAction(_prev: AdminState, formData: For
   } else if (String(formData.get('remove_logo') ?? '') !== '') {
     await setPlatformValue({ key: PRODUCT_KEYS.logoUrl, label: PRODUCT_LABELS.logoUrl, value: null, userId: user.id });
   }
+  // the previous brand logo goes once nothing uses it
+  if (oldLogo && oldLogo !== (await getPlatformSetting(PRODUCT_KEYS.logoUrl))) await releaseMedia(oldLogo);
 
   revalidatePath('/', 'layout');
   revalidatePath('/admin/brand');

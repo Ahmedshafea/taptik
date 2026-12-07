@@ -365,6 +365,7 @@ export interface OpenAlert {
   type: string;
   title: string;
   body: string | null;
+  params: string | null;
   severity: string;
   created_at: string;
   closed_at: string | null;
@@ -372,7 +373,7 @@ export interface OpenAlert {
 
 export async function listAlertsByState(merchantId: string, open: boolean, limit = 100): Promise<OpenAlert[]> {
   return all<OpenAlert>(
-    `select id, type, title, body, severity, created_at, closed_at from alerts
+    `select id, type, title, body, params, severity, created_at, closed_at from alerts
      where merchant_id = ? and is_read = ? order by created_at desc limit ?`,
     [merchantId, open ? 0 : 1, limit]
   );

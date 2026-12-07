@@ -2,6 +2,9 @@ import { all, newId, nowIso, one, run } from './db';
 import { zonedDayStart } from './day';
 
 /**
+ * The stored title/body are the Arabic fallback; screens build the text from
+ * `params` in the viewer's language (lib/alert-text).
+ *
  * Alerts are derived, not hand-written: after every cashier operation the
  * merchant's current day is re-checked and one row per condition per day is
  * inserted. The dedupe key makes the insert idempotent, so calling this after
@@ -18,6 +21,8 @@ interface AlertInput {
   body: string;
   severity: 'info' | 'warning' | 'critical';
   dedupeKey: string;
+  /** Values the display text is built from (lib/alert-text). */
+  params: Record<string, string | number>;
   relatedCardId?: string | null;
   relatedCustomerId?: string | null;
 }
@@ -25,8 +30,8 @@ interface AlertInput {
 async function insertAlert(merchantId: string, alert: AlertInput): Promise<void> {
   await run(
     `insert into alerts (id, merchant_id, type, title, body, severity, audience, is_read,
-                                   dedupe_key, related_card_id, related_customer_id, created_at)
-     values (?, ?, ?, ?, ?, ?, 'all', 0, ?, ?, ?, ?)
+                                   dedupe_key, related_card_id, related_customer_id, created_at, params)
+     values (?, ?, ?, ?, ?, ?, 'all', 0, ?, ?, ?, ?, ?)
      on conflict do nothing`,
     [
       newId(),
@@ -39,6 +44,7 @@ async function insertAlert(merchantId: string, alert: AlertInput): Promise<void>
       alert.relatedCardId ?? null,
       alert.relatedCustomerId ?? null,
       nowIso(),
+      JSON.stringify(alert.params),
     ]
   );
 }
@@ -66,6 +72,7 @@ export async function refreshAlerts(merchantId: string): Promise<void> {
       body: `${row.customer_name ?? ''} · ${Number(row.total)} أختام في يوم واحد`,
       severity: 'warning',
       dedupeKey: `card_velocity:${row.card_id}:${key}`,
+      params: { card: row.card_number ?? '', customer: row.customer_name ?? '', n: Number(row.total) },
       relatedCardId: row.card_id,
     });
   }
@@ -88,6 +95,7 @@ export async function refreshAlerts(merchantId: string): Promise<void> {
       body: `الموظف ${row.full_name ?? row.email} عنده ${Number(row.total)} محاولة مرفوضة في يوم واحد`,
       severity: 'warning',
       dedupeKey: `cashier_rejections:${row.staff_id}:${key}`,
+      params: { name: row.full_name ?? row.email, n: Number(row.total) },
     });
   }
 
@@ -117,6 +125,7 @@ export async function refreshAlerts(merchantId: string): Promise<void> {
         body: `${mine} عملية مقابل متوسط ${Math.round(average * 10) / 10} لزملائه`,
         severity: 'info',
         dedupeKey: `cashier_outlier:${row.staff_id}:${key}`,
+        params: { name: row.full_name ?? row.email, mine, avg: Math.round(average * 10) / 10 },
       });
     }
   }

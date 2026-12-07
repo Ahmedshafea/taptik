@@ -1349,5 +1349,19 @@
     "done": "Password changed.",
     "wrongCurrent": "Current password is incorrect",
     "mismatch": "The new passwords do not match"
+  },
+  "alertText": {
+    "card_velocity": {
+      "title": "Card {card} got {n} stamps today",
+      "body": "{customer} · {n} stamps in one day"
+    },
+    "cashier_rejections": {
+      "title": "{name}: {n} rejected attempts today",
+      "body": "{name} has {n} rejected attempts in one day"
+    },
+    "cashier_outlier": {
+      "title": "{name} is well above their colleagues",
+      "body": "{mine} operations against an average of {avg} for colleagues"
+    }
   }
 }

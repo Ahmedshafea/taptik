@@ -53,22 +53,22 @@ export async function POST(request: Request) {
 
   const key = `${ip}|${email.toLowerCase()}`;
   const accountKey = email.toLowerCase();
-  const blocked = Math.max(blockedFor('login', key), blockedFor('login-account', accountKey));
+  const blocked = Math.max(await blockedFor('login', key), await blockedFor('login-account', accountKey));
   if (blocked > 0) return tooMany(blocked);
 
-  const burst = hit('login', key, { windowMs: LOGIN_WINDOW_MS, max: LOGIN_MAX_PER_WINDOW, dayMax: 400 });
+  const burst = await hit('login', key, { windowMs: LOGIN_WINDOW_MS, max: LOGIN_MAX_PER_WINDOW, dayMax: 400 });
   if (!burst.ok) return tooMany(burst.retryAfter);
 
   if (!email || !password) return fail('credentials');
 
   const user = await findUserByEmail(email);
   if (!user || !verifyPassword(password, user.password_hash)) {
-    const outcome = registerFailure('login', key, {
+    const outcome = await registerFailure('login', key, {
       threshold: FAILURE_THRESHOLD,
       spanMs: FAILURE_SPAN_MS,
       blockMs: BLOCK_MS,
     });
-    const accountOutcome = registerFailure('login-account', accountKey, {
+    const accountOutcome = await registerFailure('login-account', accountKey, {
       threshold: ACCOUNT_FAILURE_THRESHOLD,
       spanMs: ACCOUNT_FAILURE_SPAN_MS,
       blockMs: BLOCK_MS,
@@ -81,8 +81,8 @@ export async function POST(request: Request) {
   const staff = await getStaffByUserId(user.id);
   if (staff && staff.status === 'disabled') return fail('disabled');
 
-  clearFailures('login', key);
-  clearFailures('login-account', accountKey);
+  await clearFailures('login', key);
+  await clearFailures('login-account', accountKey);
   const token = await createSession(user.id, SESSION_DAYS, {
     userAgent: request.headers.get('user-agent'),
     ip,

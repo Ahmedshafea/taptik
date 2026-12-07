@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const ip = clientIp(request.headers);
   const slugForLimit = String(form.get('slug') ?? '').slice(0, 80);
-  const limit = hit('waiter', `${ip}|${slugForLimit}`, { windowMs: 60_000, max: 4, dayMax: 40 });
+  const limit = await hit('waiter', `${ip}|${slugForLimit}`, { windowMs: 60_000, max: 4, dayMax: 40 });
   if (!limit.ok) {
     return new NextResponse(RATE_MESSAGE_AR, {
       status: 429,
