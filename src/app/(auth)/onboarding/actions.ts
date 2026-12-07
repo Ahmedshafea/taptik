@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { completeOnboarding, createBranch, createMerchantForUser, getStaffByUserId, RepoError } from '@/lib/repo';
+import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, RepoError } from '@/lib/repo';
 
 export type OnboardingState = { error?: string | null };
 
@@ -20,8 +20,9 @@ export async function createMerchantAction(
 
   if (!name) return { error: 'errors.name_required' };
 
+  let merchantId: string;
   try {
-    await createMerchantForUser({
+    merchantId = await createMerchantForUser({
       userId: user.id,
       email: user.email,
       name,
@@ -34,33 +35,10 @@ export async function createMerchantAction(
     throw error;
   }
 
-  revalidatePath('/', 'layout');
-  redirect('/onboarding');
-}
-
-export async function createBranchAction(
-  _prev: OnboardingState,
-  formData: FormData
-): Promise<OnboardingState> {
-  const user = await requireUser();
-  const staff = await getStaffByUserId(user.id);
-  if (!staff) return { error: 'errors.not_authenticated' };
-
-  const name = String(formData.get('name') ?? '').trim();
-  const city = String(formData.get('city') ?? '').trim();
-  const address = String(formData.get('address') ?? '').trim();
-  const phone = String(formData.get('phone') ?? '').trim();
-
-  if (!name) return { error: 'branches.name' };
-
-  await createBranch(staff.merchant_id, {
-    name,
-    code: null,
-    city: city || null,
-    address: address || null,
-    phone: phone || null,
-  });
-  await completeOnboarding(staff.merchant_id);
+  // One step only: the first branch is created from the restaurant's name.
+  // More branches (paid plans) are added later from the Branches page.
+  await ensureDefaultBranch(merchantId);
+  await completeOnboarding(merchantId);
 
   revalidatePath('/', 'layout');
   redirect('/dashboard');

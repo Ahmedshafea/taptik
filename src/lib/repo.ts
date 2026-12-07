@@ -464,6 +464,27 @@ export async function createBranch(
   );
 }
 
+/**
+ * Every order, table QR and menu link belongs to a branch, so a merchant always
+ * needs one. Owners with a single place never see the word "branch" at signup:
+ * the first one is made for them, named after the place. Safe to call twice.
+ */
+export async function ensureDefaultBranch(merchantId: string): Promise<void> {
+  const existing = await one<{ id: string }>('select id from branches where merchant_id = ? limit 1', [merchantId]);
+  if (existing) return;
+  const merchant = await one<{ name: string; phone: string | null }>(
+    'select name, phone from merchants where id = ?',
+    [merchantId]
+  );
+  if (!merchant) return;
+  const time = ts();
+  await run(
+    `insert into branches (id, merchant_id, name, code, menu_slug, city, address, phone, is_active, created_at, updated_at)
+     values (?, ?, ?, null, ?, null, null, ?, 1, ?, ?)`,
+    [newId(), merchantId, merchant.name, makeSlug(merchant.name), merchant.phone, time, time]
+  );
+}
+
 export async function setBranchActive(merchantId: string, branchId: string, active: boolean): Promise<void> {
   if (active) {
     const blocked = await branchBlockReason(merchantId);

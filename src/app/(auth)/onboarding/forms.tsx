@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { createBranchAction, createMerchantAction, type OnboardingState } from './actions';
+import { createMerchantAction, type OnboardingState } from './actions';
 import { COUNTRIES, CURRENCIES } from '@/lib/countries';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -92,50 +92,6 @@ export function MerchantForm({ defaultName, locale }: { defaultName: string; loc
         </CardContent>
         <CardFooter>
           <SubmitButton className="w-full">{t('create')}</SubmitButton>
-        </CardFooter>
-      </form>
-    </Card>
-  );
-}
-
-export function BranchForm({ merchantName }: { merchantName: string }) {
-  const t = useTranslations('onboarding');
-  const tCommon = useTranslations('common');
-  const [state, formAction] = useActionState<OnboardingState, FormData>(createBranchAction, {});
-
-  return (
-    <Card>
-      <form action={formAction}>
-        <CardContent className="space-y-4 pt-5">
-          <p className="rounded-md bg-accent px-3 py-2 text-sm text-accent-foreground">{merchantName}</p>
-
-          <div className="field">
-            <Label htmlFor="branch-name">{t('branchName')}</Label>
-            <Input id="branch-name" name="name" required />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="field">
-              <Label htmlFor="branch-city">{t('branchCity')}</Label>
-              <Input id="branch-city" name="city" />
-            </div>
-            <div className="field">
-              <Label htmlFor="branch-phone">{t('branchPhone')}</Label>
-              <Input id="branch-phone" name="phone" dir="ltr" />
-            </div>
-          </div>
-
-          <div className="field">
-            <Label htmlFor="branch-address">
-              {t('branchAddress')} <span className="hint-text">({tCommon('optional')})</span>
-            </Label>
-            <Input id="branch-address" name="address" />
-          </div>
-
-          <ErrorBox code={state?.error} />
-        </CardContent>
-        <CardFooter>
-          <SubmitButton className="w-full">{t('finish')}</SubmitButton>
         </CardFooter>
       </form>
     </Card>
