@@ -2,7 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { all } from '@/lib/db';
 import { formatDateTime } from '@/lib/format';
-import { getPlatformSetting } from '@/lib/repo';
+import { mailProvider } from '@/lib/email';
 import { hasFeature } from '@/lib/billing/entitlements';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ export default async function DigestPage() {
   const locale = await getLocale();
 
   const planOk = await hasFeature(merchant.id, 'daily_digest');
-  const hasKey = Boolean((await getPlatformSetting('resend_api_key')) || process.env.RESEND_API_KEY);
+  const hasKey = Boolean(await mailProvider());
   const digests = await all<{
     id: string;
     day_key: string;

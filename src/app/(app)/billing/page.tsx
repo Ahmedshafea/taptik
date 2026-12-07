@@ -109,7 +109,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 {t('payPending', { amount: formatMoney(pending.amount_cents / 100, pending.currency) })}
               </a>
             </p>
-          ) : isOwner ? (
+          ) : isOwner && cfg.mode === 'live' ? (
+            // no pay button until online payment is switched on
             <form action={payNowAction}>
               <Button type="submit" size="sm" data-testid="pay-now">{t('payNow')}</Button>
             </form>

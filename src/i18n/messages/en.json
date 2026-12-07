@@ -214,7 +214,14 @@
     "remove": "Remove",
     "empty": "No staff besides you",
     "lastOwner": "The only owner cannot be disabled",
-    "removeConfirm": "Remove \"{name}\" from the team?"
+    "removeConfirm": "Remove \"{name}\" from the team?",
+    "inviteLink": "Invite link",
+    "inviteLinkNote": "A new link (the old one stops working). Send it; they open it and choose a password.",
+    "resetLink": "New password link",
+    "resetLinkNote": "Works once, for one hour. Send it to them yourself.",
+    "copyLink": "Copy",
+    "copied": "Copied",
+    "linkNotAllowed": "Not available for this account."
   },
   "customers": {
     "title": "Customers",
@@ -371,10 +378,12 @@
     "accept": "Accept invite",
     "notFound": "Invite not found, the link may be wrong",
     "used": "This invite was already used, please sign in",
-    "wrongEmail": "This invite belongs to another email, sign in with the invited address",
+    "wrongEmail": "This invite is for a different email than the account you're signed in with.",
     "success": "Invite accepted",
     "signupFirst": "Set a password to activate your account",
-    "alreadyMember": "You already belong to another merchant"
+    "alreadyMember": "You already belong to another merchant",
+    "signedInAs": "Signed in as {email}",
+    "signOutAndAccept": "Sign out and accept the invite"
   },
   "errors": {
     "unknown": "Something went wrong, please try again",
@@ -513,7 +522,29 @@
     "planErrSort": "Display order must be a whole number, zero or more",
     "planErrFeatures": "Feature keys use lowercase letters, digits and _ only",
     "planErrId": "Plan key starts with a letter and uses lowercase letters, digits and _",
-    "planErrDup": "A plan with that key already exists"
+    "planErrDup": "A plan with that key already exists",
+    "mailTitle": "Email",
+    "mailViaSmtp": "On: email goes out from {address}",
+    "mailViaResend": "On, through Resend from {address}",
+    "mailOff": "Not set up: invites and password resets aren't emailed; use the manual links.",
+    "mailHelp": "Until you have a domain, use a Gmail account: turn on 2-Step Verification, create an App password at myaccount.google.com/apppasswords and paste it here. Gmail allows about 500 emails a day.",
+    "mailAddress": "Gmail address",
+    "mailPassword": "App password (16 letters)",
+    "mailKeep": "Leave empty to keep it",
+    "mailSave": "Save",
+    "mailTest": "Send me a test email",
+    "mailRemove": "Remove Gmail settings",
+    "mail_saved": "Saved.",
+    "mail_test_ok": "The test email was sent to you.",
+    "mail_bad_address": "Enter a valid email address.",
+    "mail_no_pass": "Enter the App password.",
+    "mailTestFailed": "Sending failed. Check the address and App password, and that 2-Step Verification is on.",
+    "ownerAccess": "Owner access",
+    "ownerResetLink": "Password link",
+    "ownerResetNote": "Works once, for one hour. Send it to the owner yourself.",
+    "copyLink": "Copy",
+    "copied": "Copied",
+    "noOwnerAccount": "No owner with an active account."
   },
   "programs": {
     "title": "Loyalty programs",
@@ -1363,5 +1394,10 @@
       "title": "{name} is well above their colleagues",
       "body": "{mine} operations against an average of {avg} for colleagues"
     }
+  },
+  "notFound": {
+    "title": "This page doesn't exist",
+    "body": "The link may be mistyped, or the page was removed.",
+    "home": "Home"
   }
 }

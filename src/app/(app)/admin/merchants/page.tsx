@@ -3,6 +3,8 @@ import { requirePlatformAdmin } from '@/lib/auth';
 import { formatDate, formatNumber } from '@/lib/format';
 import { listMerchantsOverview } from '@/lib/repo';
 import { Card, CardContent } from '@/components/ui/card';
+import { LinkMaker } from '@/components/link-maker';
+import { ownerResetLinkAction } from '../actions';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +33,7 @@ export default async function AdminMerchantsPage() {
                 <TableHead>{t('customersCount')}</TableHead>
                 <TableHead>{t('cardsCount')}</TableHead>
                 <TableHead>{t('createdAt')}</TableHead>
+                <TableHead>{t('ownerAccess')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -47,6 +50,16 @@ export default async function AdminMerchantsPage() {
                   <TableCell className="num">{formatNumber(merchant.card_count)}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {formatDate(merchant.created_at, locale)}
+                  </TableCell>
+                  <TableCell>
+                    <LinkMaker
+                      action={ownerResetLinkAction}
+                      id={merchant.id}
+                      label={t('ownerResetLink')}
+                      note={t('ownerResetNote')}
+                      copyLabel={t('copyLink')}
+                      copiedLabel={t('copied')}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

@@ -37,6 +37,7 @@
     "lucide-react": "^0.475.0",
     "next": "15.5.29",
     "next-intl": "^4.16.3",
+    "nodemailer": "^7.0.13",
     "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "qrcode-generator": "^2.0.4",
@@ -46,6 +47,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

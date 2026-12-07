@@ -2,11 +2,13 @@
 
 import { vercelBaseUrl } from '@/lib/app-url';
 import { revalidatePath } from 'next/cache';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { sendInviteEmail } from '@/lib/email';
+import type { LinkState } from '@/components/link-maker';
 import {
   createInvite,
+  createPasswordReset,
   deleteStaff,
   getPlatformSetting,
   getStaffById,
@@ -73,10 +75,7 @@ export async function inviteStaffAction(_prev: InviteState, formData: FormData):
 
   const inviteUrl = `${await resolveAppUrl()}/invite/${invite.token}`;
 
-  // Resend is optional: without a key the owner simply copies the link.
-  const apiKey = (await getPlatformSetting('resend_api_key')) || process.env.RESEND_API_KEY || null;
-  const fromEmail =
-    (await getPlatformSetting('resend_from_email')) || process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+  // Email is optional: without a provider the owner simply copies the link.
   const locale = await getLocale();
 
   const result = await sendInviteEmail({
@@ -85,8 +84,6 @@ export async function inviteStaffAction(_prev: InviteState, formData: FormData):
     role,
     inviteUrl,
     locale,
-    apiKey,
-    fromEmail,
   });
 
   revalidatePath('/staff');
@@ -150,4 +147,29 @@ export async function saveStaffRolesAction(formData: FormData): Promise<void> {
     await updateStaffRole(staff.merchant_id, id, role);
   }
   revalidatePath('/staff');
+}
+
+/**
+ * A link the owner sends by hand (WhatsApp, SMS) while email isn't set up:
+ * a fresh invite link for someone who hasn't joined yet, or a one-hour password
+ * reset link for an active member. Reset links are owner-only, never for the
+ * owner's own account here, and a manager can't make links for owners.
+ */
+export async function staffAccessLinkAction(_prev: LinkState, formData: FormData): Promise<LinkState> {
+  const { staff } = await requireRole(['owner', 'manager']);
+  const t = await getTranslations('staff');
+  const target = await getStaffById(staff.merchant_id, String(formData.get('id') ?? ''));
+  if (!target || target.id === staff.id) return { error: t('linkNotAllowed') };
+  if (target.role === 'owner' && staff.role !== 'owner') return { error: t('linkNotAllowed') };
+
+  if (target.status === 'invited') {
+    await rotateInviteToken(staff.merchant_id, target.id);
+    const fresh = await getStaffById(staff.merchant_id, target.id);
+    if (!fresh?.invite_token) return { error: t('linkNotAllowed') };
+    revalidatePath('/staff');
+    return { link: `${await resolveAppUrl()}/invite/${fresh.invite_token}` };
+  }
+  if (staff.role !== 'owner' || target.status !== 'active' || !target.user_id) return { error: t('linkNotAllowed') };
+  const token = await createPasswordReset(target.user_id);
+  return { link: `${await resolveAppUrl()}/reset-password/${token}` };
 }

@@ -4,8 +4,7 @@ import path from 'node:path';
 import { all, newId, nowIso, one, run } from './db';
 import { featureBlockReason } from './billing/entitlements';
 import { addDays, dayStartIso, todayKey } from './insights';
-import { getPlatformSetting } from './repo';
-import { sendEmail } from './email';
+import { deliverMail, mailProvider } from './email';
 
 /**
  * The daily summary for the merchant owner.
@@ -214,19 +213,16 @@ export async function runDigest(merchantId: string, opts: { dayKey?: string; for
   );
   fs.writeFileSync(path.join(dir, `${day}-${slug}.html`), built.html, 'utf8');
 
-  // 2. Resend, only when a key exists
-  const apiKey = (await getPlatformSetting('resend_api_key')) || process.env.RESEND_API_KEY || null;
-  const from = (await getPlatformSetting('resend_from_email')) || process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+  // 2. Email, only when a provider is set up (Gmail SMTP or Resend)
   let status: DigestRun['status'] = 'written';
   let error: string | undefined;
-  if (apiKey && built.recipient) {
-    const result = await sendEmail({
+  if ((await mailProvider()) && built.recipient) {
+    const result = await deliverMail({
       to: built.recipient,
-      from: `${built.data.merchantName} <${from}>`,
+      senderName: built.data.merchantName,
       subject: built.subject,
       text: built.text,
       html: built.html,
-      apiKey,
     });
     if (result.sent) status = 'sent';
     else {

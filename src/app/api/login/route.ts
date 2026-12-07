@@ -23,8 +23,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 function tooMany(seconds: number) {
   const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>محاولات كتير</title></head>
 <body style="font-family:system-ui,sans-serif;padding:2rem;line-height:1.8">
-<h1 style="font-size:1.25rem">محاولات كتير</h1>
-<p>محاولات كتير في وقت قصير. استنى شوية وحاول تاني.</p>
+<h1 style="font-size:1.25rem">استنى شوية</h1>
+<p>محاولات دخول كتير على الحساب ده. حاول تاني بعد ${Math.max(1, Math.ceil(seconds / 60))} دقيقة.</p>
 <p><a href="/login">رجوع لتسجيل الدخول</a></p>
 </body></html>`;
   return new NextResponse(html, {

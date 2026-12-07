@@ -17,12 +17,11 @@ import {
   findUserById,
   getAppBaseUrl,
   getInviteByToken,
-  getPlatformSetting,
   getStaffByUserId,
   RepoError,
   setUserPassword,
 } from '@/lib/repo';
-import { sendEmail } from '@/lib/email';
+import { deliverMail } from '@/lib/email';
 import { limitPublic } from '@/lib/guard';
 import type { Role } from '@/lib/types';
 
@@ -48,19 +47,12 @@ export async function requestResetAction(_prev: ResetRequestState, formData: For
   const token = await createPasswordReset(user.id);
   const link = `${await getAppBaseUrl()}/reset-password/${token}`;
 
-  const apiKey = (await getPlatformSetting('resend_api_key')) || process.env.RESEND_API_KEY || null;
-  if (apiKey) {
-    const fromEmail =
-      (await getPlatformSetting('resend_from_email')) || process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-    const result = await sendEmail({
-      to: user.email,
-      from: fromEmail,
-      subject: 'إعادة تعيين كلمة المرور',
-      text: `افتح الرابط ده عشان تحدد كلمة مرور جديدة. الرابط صالح لمدة ساعة ولمرة واحدة:\n${link}`,
-      apiKey,
-    });
-    if (result.sent) return { ok: true, link: null };
-  }
+  const result = await deliverMail({
+    to: user.email,
+    subject: 'إعادة تعيين كلمة المرور',
+    text: `افتح الرابط ده عشان تحدد كلمة مرور جديدة. الرابط صالح لمدة ساعة ولمرة واحدة:\n${link}`,
+  });
+  if (result.sent) return { ok: true, link: null };
 
   // No email went out. The link is never shown to whoever typed the address:
   // that would let anyone reset anyone's password. It is written to the server

@@ -3,7 +3,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, newId, nowIso, one, run, write } from '../db';
-import { sendEmail } from '../email';
+import { deliverMail } from '../email';
 import { getPlatformSetting } from '../repo';
 import { DAY_MS, getEntitlement, PERIOD_DAYS, RENEW_NOTICE_DAYS } from './entitlements';
 import {
@@ -506,10 +506,8 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
     fs.writeFileSync(file, `To: ${owner?.email ?? '(owner email missing)'}\nSubject: ${subject}\n\n${bodyText}\n`, 'utf8');
 
     let emailed = false;
-    const apiKey = (await getPlatformSetting('resend_api_key')) || process.env.RESEND_API_KEY || null;
-    if (apiKey && owner?.email) {
-      const from = (await getPlatformSetting('resend_from_email')) || process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-      const sent = await sendEmail({ to: owner.email, from, subject, text: bodyText, apiKey });
+    if (owner?.email) {
+      const sent = await deliverMail({ to: owner.email, subject, text: bodyText });
       emailed = sent.sent;
     }
     await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [end, nowIso(), sub.id]);

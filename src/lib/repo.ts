@@ -2065,12 +2065,24 @@ export async function setOrderStatus(
     ]);
     if (!row) return false;
   }
+  const time = ts();
   await run('update orders set status = ?, updated_at = ? where id = ? and merchant_id = ?', [
     status,
-    ts(),
+    time,
     orderId,
     merchantId,
   ]);
+  // the table's order is done: its open waiter calls are done too
+  if (status === 'served' || status === 'cancelled') {
+    await run(
+      `update waiter_calls w set status = 'done', done_at = ?
+         from orders o
+        where o.id = ? and o.merchant_id = ? and o.table_label is not null
+          and w.merchant_id = o.merchant_id and w.branch_id = o.branch_id and w.table_label = o.table_label
+          and w.status = 'open'`,
+      [time, orderId, merchantId]
+    );
+  }
   return true;
 }
 
@@ -2415,9 +2427,10 @@ export async function listOpenWaiterCalls(
   const rows = await all<Record<string, unknown>>(
     `select w.id, w.table_label, w.created_at, b.name as branch_name
        from waiter_calls w join branches b on b.id = w.branch_id
-      where w.merchant_id = ? and w.status = 'open' ${branchId ? 'and w.branch_id = ?' : ''}
+      where w.merchant_id = ? and w.status = 'open' and w.created_at >= ? ${branchId ? 'and w.branch_id = ?' : ''}
       order by w.created_at desc limit 20`,
-    branchId ? [merchantId, branchId] : [merchantId]
+    // a call nobody closed for an hour is stale: it no longer shows
+    branchId ? [merchantId, new Date(Date.now() - 3_600_000).toISOString(), branchId] : [merchantId, new Date(Date.now() - 3_600_000).toISOString()]
   );
   return rows.map((row) => ({
     id: String(row.id),
