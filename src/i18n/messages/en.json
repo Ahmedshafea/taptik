@@ -583,8 +583,8 @@
     "background": "Background colour",
     "textColor": "Text colour",
     "protection": "Protection settings",
-    "minMinutes": "Minutes between stamps",
-    "minMinutesHint": "Default 30 minutes, zero means no limit.",
+    "minMinutes": "Minimum minutes between two operations on one card",
+    "minMinutesHint": "30 minutes suits most cafés.",
     "maxInvoice": "Maximum invoice amount",
     "maxInvoiceHint": "Leave empty for no limit",
     "invoiceRequired": "Invoice number is required",
@@ -615,7 +615,9 @@
       "rateHint": "Example: 10 means every 10 of currency = 1 point",
       "rewardsHint": "This is the list the cashier redeems from; the cheapest reward is the one shown on the card."
     },
-    "logoWarning": "Everything else was saved. The logo was not: {reason}"
+    "logoWarning": "Everything else was saved. The logo was not: {reason}",
+    "everyOrder": "Stamp or points on every order, no time limit",
+    "everyOrderHint": "Untick to require a minimum gap between two operations on the same card. This stops repeated adds in a row."
   },
   "join": {
     "title": "Join the loyalty program",

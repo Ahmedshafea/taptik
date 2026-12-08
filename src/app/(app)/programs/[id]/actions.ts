@@ -15,6 +15,8 @@ export interface EditorState {
 }
 
 function int(value: FormDataEntryValue | null, fallback: number, min: number, max: number) {
+  // an emptied field keeps the default instead of silently becoming 0
+  if (String(value ?? '').trim() === '') return fallback;
   const parsed = Math.floor(Number(String(value ?? '')));
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, parsed));

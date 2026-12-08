@@ -332,17 +332,36 @@ export function ProgramEditor({
           <CardContent className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="field">
-                <Label htmlFor="min_minutes_between_stamps">{t('minMinutes')}</Label>
-                <Input
-                  id="min_minutes_between_stamps"
-                  name="min_minutes_between_stamps"
-                  type="number"
-                  min="0"
-                  dir="ltr"
-                  value={minMinutes}
-                  onChange={(event) => setMinMinutes(event.target.value)}
-                />
-                <p className="hint-text">{t('minMinutesHint')}</p>
+                {/* the owner's choice: a stamp/points on every order, or a minimum gap on the same card */}
+                <label className="flex items-start gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    className="mt-1 h-4 w-4"
+                    checked={minMinutes === '0'}
+                    onChange={(event) => setMinMinutes(event.target.checked ? '0' : '30')}
+                  />
+                  <span>
+                    {t('everyOrder')}
+                    <span className="block text-xs font-normal text-muted-foreground">{t('everyOrderHint')}</span>
+                  </span>
+                </label>
+                {minMinutes === '0' ? (
+                  <input type="hidden" name="min_minutes_between_stamps" value="0" />
+                ) : (
+                  <>
+                    <Label htmlFor="min_minutes_between_stamps">{t('minMinutes')}</Label>
+                    <Input
+                      id="min_minutes_between_stamps"
+                      name="min_minutes_between_stamps"
+                      type="number"
+                      min="1"
+                      dir="ltr"
+                      value={minMinutes}
+                      onChange={(event) => setMinMinutes(event.target.value)}
+                    />
+                    <p className="hint-text">{t('minMinutesHint')}</p>
+                  </>
+                )}
               </div>
               <div className="field">
                 <Label htmlFor="max_invoice_amount">{t('maxInvoice')}</Label>
