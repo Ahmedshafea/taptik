@@ -37,30 +37,21 @@ export default async function DigestPage() {
         <p className="page-subtitle">{t('subtitle')}</p>
       </div>
 
-      <div
-        data-testid="digest-mode"
-        className={`rounded-lg border p-3 text-sm leading-relaxed ${hasKey ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
-      >
-        {hasKey ? t('hasKey') : t('noKey')}
-      </div>
-
       {!planOk ? (
-        <div data-testid="digest-plan-off" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">{t('planFeature')}</div>
-      ) : null}
+        <div data-testid="digest-plan-off" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t('planFeature')}</div>
+      ) : (
+        <div data-testid="digest-mode" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm leading-relaxed text-emerald-900">
+          {hasKey ? t('schedule') : t('mailOff')}
+        </div>
+      )}
 
-      <Card>
-        <CardContent className="space-y-3 p-4 text-sm">
-          <form action={runDigestNowAction}>
-            <Button type="submit" size="sm">
-              {t('run')}
-            </Button>
-          </form>
-          <p className="text-xs text-muted-foreground">
-            {t('command')} <code dir="ltr" className="rounded bg-muted px-1">npm run digest</code>
-          </p>
-          <p className="text-xs text-muted-foreground">{t('cronNote')}</p>
-        </CardContent>
-      </Card>
+      {planOk ? (
+        <form action={runDigestNowAction}>
+          <Button type="submit" size="sm" variant="outline">
+            {t('run')}
+          </Button>
+        </form>
+      ) : null}
 
       <Card>
         <CardHeader>
@@ -82,12 +73,7 @@ export default async function DigestPage() {
                   {t('to')}: {d.recipient}
                 </p>
               ) : null}
-              {d.outbox_path ? (
-                <p dir="ltr" className="break-all text-[11px] text-muted-foreground">
-                  {t('file')}: {d.outbox_path}
-                </p>
-              ) : null}
-              {d.error ? <p dir="ltr" className="text-[11px] text-red-700">{d.error}</p> : null}
+              {d.status === 'failed' ? <p className="text-[11px] text-red-700">{t('failedNote')}</p> : null}
               <pre className="whitespace-pre-wrap rounded-md bg-muted p-3 text-xs leading-relaxed">{d.body_text}</pre>
             </div>
           ))}

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { hasFeature } from '@/lib/billing/entitlements';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getPublicProgram } from '@/lib/repo';
 import { decodeSlug } from '@/lib/slug';
@@ -14,6 +15,8 @@ export default async function JoinPage({ params }: { params: Promise<{ slug: str
   const slug = decodeSlug(rawSlug);
   const found = await getPublicProgram(slug);
   if (!found) notFound();
+  // joining is part of the loyalty plan
+  if (!(await hasFeature(found.merchant.id, 'loyalty'))) notFound();
 
   const t = await getTranslations('join');
   const locale = (await getLocale()) === 'en' ? 'en' : 'ar';

@@ -49,6 +49,8 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       waiterCall: flag(formData, 'waiterCall'),
       deliveryEnabled: flag(formData, 'deliveryEnabled'),
       deliveryFee: Math.max(0, Math.min(100000, Number(String(formData.get('deliveryFee') ?? '0').replace(',', '.')) || 0)),
+      deliveryMin: Math.max(0, Math.min(1000000, Number(String(formData.get('deliveryMin') ?? '0').replace(',', '.')) || 0)),
+      deliveryArea: String(formData.get('deliveryArea') ?? '').trim().replace(/\s+/g, ' ').slice(0, 160),
       ...prepRange(formData),
       opensAt: clockOrEmpty(formData.get('opensAt')),
       closesAt: clockOrEmpty(formData.get('closesAt')),

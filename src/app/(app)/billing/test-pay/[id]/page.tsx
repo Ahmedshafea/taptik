@@ -14,9 +14,10 @@ export const dynamic = 'force-dynamic';
 /** Stand-in for Paymob's hosted page. Exists only in test mode (no live Paymob keys). */
 export default async function TestPayPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { merchant } = await requireRole(['owner']);
+  const { merchant, staff } = await requireRole(['owner']);
   const cfg = await getPaymobConfig();
-  if (cfg.mode !== 'test') notFound();
+  // the simulated checkout activates a plan, so only the platform admin may use it
+  if (cfg.mode !== 'test' || !staff.is_platform_admin) notFound();
   const payment = await one<PaymentRow>("select * from payments where id = ? and merchant_id = ? and status = 'pending'", [id, merchant.id]);
   if (!payment) notFound();
   const t = await getTranslations('billing');

@@ -20,7 +20,8 @@ export async function GET(request: Request) {
   if (context.staff.role !== 'owner' && context.staff.role !== 'manager') return new Response('forbidden', { status: 403 });
 
   const blocked = await featureBlockReason(context.merchant.id, 'csv_export');
-  if (blocked) return new Response(blocked, { status: 402 });
+  // never a bare status page: back to the log with a message in words
+  if (blocked) return Response.redirect(new URL(`/log?msg=${blocked}`, request.url), 303);
 
   const params = Object.fromEntries(new URL(request.url).searchParams.entries());
   const filters = parseLogFilters(params);

@@ -1,6 +1,8 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Check } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
+import { formatMoney } from '@/lib/format';
+import { hasFeature } from '@/lib/billing/entitlements';
 import { getAppSettings, getMerchantTheme, listBranchTables, listBranches, listMenu } from '@/lib/repo';
 import { THEMES, themeById } from '@/lib/themes';
 import { ImageFileInput } from '@/components/image-file-input';
@@ -21,6 +23,7 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
   const themeId = await getMerchantTheme(merchant.id);
   const active = themeById(themeId);
   const { menu } = await getAppSettings(merchant.id);
+  const canOrder = await hasFeature(merchant.id, 'orders');
   const branches = await listBranches(merchant.id);
   const sections = await listMenu(merchant.id);
   const branchTables = await Promise.all(
@@ -281,30 +284,69 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
           </div>
 
           <label className="field">
-            <span className="text-sm font-medium">{t('deliveryFee')}</span>
-            <input name="deliveryFee" type="number" min={0} step="0.5" defaultValue={menu.deliveryFee} className="input" dir="ltr" />
-            <span className="hint-text">{t('deliveryFeeHint')}</span>
-          </label>
-          <label className="field">
             <span className="text-sm font-medium">{t('currency')}</span>
             <select name="currencyDisplay" defaultValue={menu.currencyDisplay} className="input">
-              <option value="symbol">{t('currencySymbol')}</option>
-              <option value="code">{t('currencyCode')}</option>
+              <option value="symbol">{t('currencySymbol', { example: formatMoney(84, merchant.currency, 'ar') })}</option>
+              <option value="code">{t('currencyCode', { example: formatMoney(84, merchant.currency, 'en') })}</option>
             </select>
           </label>
           <div className="space-y-2">
             {([
               ['showCalories', menu.showCalories],
               ['showPrepTime', menu.showPrepTime],
-              ['ordersEnabled', menu.ordersEnabled],
-              ['waiterCall', menu.waiterCall],
-              ['deliveryEnabled', menu.deliveryEnabled],
             ] as const).map(([key, value]) => (
               <label key={key} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
                 <span>{t(key)}</span>
                 <input type="checkbox" name={key} defaultChecked={value} className="h-4 w-4 accent-[hsl(var(--primary))]" />
               </label>
             ))}
+          </div>
+
+          <div id="orders" className="grid gap-3 rounded-lg border p-3 md:col-span-2 md:grid-cols-2" data-testid="orders-settings">
+            <p className="text-sm font-semibold md:col-span-2">{t('ordersTitle')}</p>
+            {canOrder ? (
+              <>
+                {([
+                  ['ordersEnabled', menu.ordersEnabled],
+                  ['waiterCall', menu.waiterCall],
+                  ['deliveryEnabled', menu.deliveryEnabled],
+                ] as const).map(([key, value]) => (
+                  <label key={key} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
+                    <span>{t(key)}</span>
+                    <input type="checkbox" name={key} defaultChecked={value} className="h-4 w-4 accent-[hsl(var(--primary))]" />
+                  </label>
+                ))}
+                <label className="field">
+                  <span className="text-sm font-medium">{t('deliveryFee')}</span>
+                  <input name="deliveryFee" type="number" min={0} step="0.5" defaultValue={menu.deliveryFee} className="input" dir="ltr" />
+                  <span className="hint-text">{t('deliveryFeeHint')}</span>
+                </label>
+                <label className="field">
+                  <span className="text-sm font-medium">{t('deliveryMin')}</span>
+                  <input name="deliveryMin" type="number" min={0} step="1" defaultValue={menu.deliveryMin || ''} placeholder="0" className="input" dir="ltr" />
+                  <span className="hint-text">{t('deliveryMinHint')}</span>
+                </label>
+                <label className="field md:col-span-2">
+                  <span className="text-sm font-medium">{t('deliveryArea')}</span>
+                  <input name="deliveryArea" maxLength={160} defaultValue={menu.deliveryArea} placeholder={t('deliveryAreaPlaceholder')} className="input" />
+                  <span className="hint-text">{t('deliveryAreaHint')}</span>
+                </label>
+              </>
+            ) : (
+              <>
+                {/* keep the saved switches as they are while the plan has no ordering */}
+                {menu.ordersEnabled ? <input type="hidden" name="ordersEnabled" value="on" /> : null}
+                {menu.waiterCall ? <input type="hidden" name="waiterCall" value="on" /> : null}
+                {menu.deliveryEnabled ? <input type="hidden" name="deliveryEnabled" value="on" /> : null}
+                <input type="hidden" name="deliveryFee" value={menu.deliveryFee} />
+                <input type="hidden" name="deliveryMin" value={menu.deliveryMin} />
+                <input type="hidden" name="deliveryArea" value={menu.deliveryArea} />
+                <p className="text-sm text-muted-foreground md:col-span-2">
+                  {t('ordersLocked')}{' '}
+                  <a href="/billing" className="font-semibold text-primary underline-offset-2 hover:underline">{t('ordersLockedCta')}</a>
+                </p>
+              </>
+            )}
           </div>
         </div>
         <div className="mt-4 flex justify-end">

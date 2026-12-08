@@ -99,7 +99,8 @@ const ARABIC: Record<string, (details: Record<string, string | number>) => strin
   reward_not_found: () => 'المكافأة مش موجودة',
   no_reward_configured: () => 'مفيش مكافأة متظبطة في البرنامج ده',
   empty_operation: () => 'مفيش حاجة تتسجل',
-  subscription_blocked: () => 'الاشتراك منتهي، شاشة الكاشير موقوفة لحد التجديد. بيانات العملاء والأرصدة محفوظة.',
+  subscription_blocked: () => 'الاشتراك منتهي، وتسجيل النقاط موقوف لحد التجديد. بيانات العملاء والأرصدة محفوظة.',
+  plan_feature: () => 'الولاء مش ضمن باقتك الحالية. تقدر تضيفه من صفحة الاشتراك.',
 };
 
 export function failureMessage(code: string, details: Record<string, string | number> = {}): string {

@@ -3,7 +3,8 @@
 import { decodeSlug } from '@/lib/slug';
 
 import { redirect } from 'next/navigation';
-import { joinProgram, RepoError } from '@/lib/repo';
+import { getPublicProgram, joinProgram, RepoError } from '@/lib/repo';
+import { hasFeature } from '@/lib/billing/entitlements';
 import { limitPublic } from '@/lib/guard';
 
 export interface JoinState {
@@ -17,6 +18,9 @@ export async function joinAction(_prev: JoinState, formData: FormData): Promise<
   const fullName = String(formData.get('full_name') ?? '');
   const phone = String(formData.get('phone') ?? '');
   const marketingOptIn = formData.get('opt_in') === 'on';
+
+  const found = await getPublicProgram(slug);
+  if (!found || !(await hasFeature(found.merchant.id, 'loyalty'))) return { error: 'errors.program_not_found' };
 
   let cardCode = '';
   try {

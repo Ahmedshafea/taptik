@@ -5,6 +5,7 @@ import { createOrder, getAppSettings, getPublicMenu, joinProgram, normalizePhone
 import { isValidPhone } from '@/lib/phone';
 import { EXISTING_CARD } from '@/lib/order-card';
 import { limitPublic } from '@/lib/guard';
+import { getEntitlement } from '@/lib/billing/entitlements';
 
 export type OrderState = { error?: string | null };
 
@@ -22,6 +23,9 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   if (!menu) return { error: 'orders.branchMissing' };
   // the switch in menu settings is enforced here too, not only by hiding the button
   if (!(await getAppSettings(menu.merchant.id)).menu.ordersEnabled) return { error: 'orders.ordersOff' };
+  // ordering is a paid extra: a menu-only plan shows the menu and takes no orders
+  const plan = await getEntitlement(menu.merchant.id);
+  if (!plan.features.includes('orders')) return { error: 'orders.ordersOff' };
 
   let lines: Line[] = [];
   try {
@@ -36,26 +40,32 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
           }))
       : [];
   } catch {
-    return { error: 'orders.empty' };
+    return { error: 'orders.cartEmpty' };
   }
-  if (lines.length === 0) return { error: 'orders.empty' };
+  if (lines.length === 0) return { error: 'orders.cartEmpty' };
 
   const rawMode = String(formData.get('mode') ?? 'dine_in');
   const mode = rawMode === 'pickup' || rawMode === 'delivery' ? rawMode : 'dine_in';
   const table = String(formData.get('table_label') ?? '').trim();
   const name = String(formData.get('customer_name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
   const phone = String(formData.get('customer_phone') ?? '').trim().slice(0, 30);
-  const address = String(formData.get('delivery_address') ?? '').trim().slice(0, 300);
+  // the address comes in parts so the driver gets the same order of details every time
+  const part = (key: string, max: number) => String(formData.get(key) ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+  const area = part('delivery_area', 80);
+  const street = part('delivery_street', 160);
+  const floor = part('delivery_floor', 60);
+  const landmark = part('delivery_landmark', 120);
+  const address = [area, street, floor, landmark].filter(Boolean).join(' - ').slice(0, 300);
   const note = String(formData.get('note') ?? '').trim().slice(0, 500);
   // The guest ticked "make me a loyalty card": the same name and phone make the card.
-  const wantsCard = formData.get('loyalty') === 'on' && Boolean(menu.loyalty_slug);
+  const wantsCard = formData.get('loyalty') === 'on' && Boolean(menu.loyalty_slug) && plan.features.includes('loyalty');
 
   if (mode === 'dine_in' && !table) return { error: 'orders.tableRequired' };
   if (mode === 'delivery' || wantsCard) {
     if (name.length < 2) return { error: 'orders.nameRequired' };
     if (!isValidPhone(menu.merchant.country, normalizePhone(phone))) return { error: 'orders.phoneRequired' };
   }
-  if (mode === 'delivery' && address.length < 5) return { error: 'orders.addressRequired' };
+  if (mode === 'delivery' && (area.length < 2 || street.length < 3)) return { error: 'orders.addressRequired' };
 
   // a table, or a phone number, can't pile up orders the kitchen hasn't finished
   if (
@@ -79,7 +89,7 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
       items: lines,
     });
   } catch (error) {
-    if (error instanceof RepoError) return { error: error.code };
+    if (error instanceof RepoError) return { error: error.code === 'orders.empty' ? 'orders.cartEmpty' : error.code };
     throw error;
   }
 

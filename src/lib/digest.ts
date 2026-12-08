@@ -2,7 +2,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, newId, nowIso, one, run } from './db';
-import { featureBlockReason } from './billing/entitlements';
+import { featureBlockReason, getEntitlement } from './billing/entitlements';
 import { addDays, dayStartIso, todayKey } from './insights';
 import { deliverMail, mailProvider } from './email';
 
@@ -35,6 +35,18 @@ export interface DigestData {
     rejected: number;
   }[];
   alerts: { title: string; severity: string; created_at: string }[];
+  /** null when the plan has no ordering */
+  orders: {
+    count: number;
+    sales: number;
+    cancelled: number;
+    dineIn: number;
+    pickup: number;
+    delivery: number;
+    topItems: { name: string; qty: number }[];
+  } | null;
+  /** false when the plan has no loyalty: the loyalty part is left out */
+  loyalty: boolean;
 }
 
 export interface BuiltDigest {
@@ -116,6 +128,33 @@ export async function buildDigest(merchantId: string, dayKey?: string, now = new
     [merchantId]
   );
 
+  const plan = await getEntitlement(merchantId, now);
+  let orders: DigestData['orders'] = null;
+  if (plan.features.includes('orders')) {
+    const rows = await all<{ mode: string; status: string; total: number }>(
+      `select mode, status, total from orders where merchant_id = ? and created_at >= ? and created_at < ?`,
+      [merchantId, startIso, endIso]
+    );
+    const kept = rows.filter((row) => row.status !== 'cancelled');
+    const top = await all<{ name: string; qty: number }>(
+      `select i.name_ar as name, sum(i.qty) as qty
+         from order_items i join orders o on o.id = i.order_id
+        where o.merchant_id = ? and o.created_at >= ? and o.created_at < ? and o.status != 'cancelled'
+        group by i.name_ar order by sum(i.qty) desc limit 3`,
+      [merchantId, startIso, endIso]
+    );
+    orders = {
+      count: kept.length,
+      sales: Math.round(kept.reduce((sum, row) => sum + Number(row.total ?? 0), 0) * 100) / 100,
+      cancelled: rows.length - kept.length,
+      dineIn: kept.filter((row) => row.mode === 'dine_in').length,
+      pickup: kept.filter((row) => row.mode === 'pickup').length,
+      delivery: kept.filter((row) => row.mode === 'delivery').length,
+      topItems: top.map((row) => ({ name: row.name, qty: Number(row.qty) })),
+    };
+  }
+  const loyalty = plan.features.includes('loyalty');
+
   const owner = await one<{ email: string }>(
     `select email from staff where merchant_id = ? and role = 'owner' and status = 'active' order by created_at asc limit 1`,
     [merchantId]
@@ -136,17 +175,29 @@ export async function buildDigest(merchantId: string, dayKey?: string, now = new
       .map((c) => ({ ...c, amount: Math.round(c.amount * 100) / 100 }))
       .sort((a, b) => b.operations - a.operations),
     alerts,
+    orders,
+    loyalty,
   };
 
   const lines: string[] = [];
   lines.push(`ملخص يوم ${day} - ${merchant.name}`);
   lines.push('');
+  if (orders) {
+    lines.push('الطلبات:');
+    lines.push(`عدد الطلبات: ${num(orders.count)} (ترابيزة ${num(orders.dineIn)}، تيك أواي ${num(orders.pickup)}، دليفري ${num(orders.delivery)})`);
+    lines.push(`إجمالي الطلبات: ${num(orders.sales)} ${merchant.currency}`);
+    if (orders.cancelled > 0) lines.push(`طلبات اتلغت: ${num(orders.cancelled)}`);
+    if (orders.topItems.length > 0) lines.push(`الأكثر طلباً: ${orders.topItems.map((item) => `${item.name} (${num(item.qty)})`).join('، ')}`);
+    lines.push('');
+  }
+  if (loyalty) {
+  lines.push('الولاء:');
   lines.push(`عدد العمليات: ${num(data.operations)} (زيارات: ${num(earns)}، مكافآت اتصرفت: ${num(redeems)})`);
   lines.push(`إجمالي المبالغ المسجلة: ${num(data.amount)} ${merchant.currency}`);
   lines.push(`أختام اتضافت: ${num(stamps)} | نقاط اتضافت: ${num(points)}`);
   lines.push(`محاولات اترفضت: ${num(data.rejected)}`);
   lines.push('');
-  lines.push('لكل كاشير:');
+  lines.push('لكل موظف:');
   if (data.perCashier.length === 0) lines.push('- مفيش عمليات في اليوم ده');
   for (const c of data.perCashier) {
     lines.push(
@@ -157,6 +208,7 @@ export async function buildDigest(merchantId: string, dayKey?: string, now = new
   lines.push(`تنبيهات مفتوحة: ${num(alerts.length)}`);
   for (const a of alerts) lines.push(`- [${a.severity}] ${a.title}`);
   if (alerts.length === 0) lines.push('- مفيش تنبيهات مفتوحة');
+  }
   const text = lines.join('\n');
 
   const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

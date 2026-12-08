@@ -21,22 +21,13 @@ const ACCOUNT_FAILURE_SPAN_MS = 60 * 60_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** 429 with an Arabic message the person can read, plus Retry-After. */
-function tooMany(seconds: number) {
-  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>محاولات كتير</title></head>
-<body style="font-family:system-ui,sans-serif;padding:2rem;line-height:1.8">
-<h1 style="font-size:1.25rem">استنى شوية</h1>
-<p>محاولات دخول كتير على الحساب ده. حاول تاني بعد ${Math.max(1, Math.ceil(seconds / 60))} دقيقة.</p>
-<p><a href="/login">رجوع لتسجيل الدخول</a></p>
-</body></html>`;
-  return new NextResponse(html, {
-    status: 429,
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'retry-after': String(Math.max(1, seconds)),
-      'cache-control': 'no-store',
-    },
-  });
+/** Back to the sign-in page, which says how long to wait in its own layout. */
+function tooMany(seconds: number, request: Request) {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  const response = NextResponse.redirect(new URL(`/login?error=locked&wait=${minutes}`, request.url), 303);
+  response.headers.set('retry-after', String(Math.max(1, Math.round(seconds))));
+  response.headers.set('cache-control', 'no-store');
+  return response;
 }
 
 /**
@@ -56,10 +47,10 @@ export async function POST(request: Request) {
   const key = `${ip}|${email.toLowerCase()}`;
   const accountKey = email.toLowerCase();
   const blocked = Math.max(await blockedFor('login', key), await blockedFor('login-account', accountKey));
-  if (blocked > 0) return tooMany(blocked);
+  if (blocked > 0) return tooMany(blocked, request);
 
   const burst = await hit('login', key, { windowMs: LOGIN_WINDOW_MS, max: LOGIN_MAX_PER_WINDOW, dayMax: 400 });
-  if (!burst.ok) return tooMany(burst.retryAfter);
+  if (!burst.ok) return tooMany(burst.retryAfter, request);
 
   if (!email || !password) return fail('credentials');
 
@@ -75,7 +66,7 @@ export async function POST(request: Request) {
       spanMs: ACCOUNT_FAILURE_SPAN_MS,
       blockMs: BLOCK_MS,
     });
-    if (outcome.blocked || accountOutcome.blocked) return tooMany(BLOCK_MS / 1000);
+    if (outcome.blocked || accountOutcome.blocked) return tooMany(BLOCK_MS / 1000, request);
     if (outcome.delayMs > 0) await sleep(outcome.delayMs);
     return fail('credentials');
   }

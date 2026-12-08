@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CopyButton } from '@/components/copy-button';
 import { createProgramAction, deleteProgramAction } from './actions';
+import { featureBlockReason } from '@/lib/billing/entitlements';
+import { PlanLocked } from '@/components/plan-locked';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +20,8 @@ export default async function ProgramsPage({
   searchParams: Promise<{ msg?: string }>;
 }) {
   const { merchant } = await requireRole(['owner', 'manager']);
+  const planLock = await featureBlockReason(merchant.id, 'loyalty');
+  if (planLock) return <PlanLocked feature="loyalty" blocked={planLock === 'subscription_blocked'} />;
   const { msg } = await searchParams;
   const t = await getTranslations('programs');
   const tCommon = await getTranslations('common');

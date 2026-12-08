@@ -15,7 +15,14 @@ export const RENEW_NOTICE_DAYS = 3;
 export const PERIOD_DAYS = 30;
 export const DAY_MS = 86_400_000;
 
-export const FEATURES = ['loyalty', 'csv_export', 'wallet_messages', 'daily_digest'] as const;
+/**
+ * What a plan unlocks. The menu itself is in every plan.
+ *   orders  : ordering from the menu (table, pickup, delivery), per-table QR,
+ *             waiter call, the orders board and its log
+ *   loyalty : loyalty programmes, recording points, customers, join page
+ * A trial unlocks everything.
+ */
+export const FEATURES = ['orders', 'loyalty', 'csv_export', 'wallet_messages', 'daily_digest'] as const;
 export type Feature = (typeof FEATURES)[number];
 export type AccessState = 'trial' | 'active' | 'grace' | 'blocked';
 
@@ -75,8 +82,8 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
     state,
     planId: row.plan_id,
     planName: row.plan_name,
-    // a blocked shop keeps its data but loses the paid extras
-    features: state === 'blocked' ? [] : parseFeatures(row.features),
+    // a trial tries everything; a blocked shop keeps its data but loses the paid extras
+    features: state === 'blocked' ? [] : state === 'trial' ? [...FEATURES] : parseFeatures(row.features),
     branchLimit: row.branch_limit === null || row.branch_limit === undefined ? null : Number(row.branch_limit),
     endsAt,
     graceEndsAt: endsAt ? new Date(graceMs).toISOString() : null,
@@ -88,7 +95,9 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
 /** Error code (an `errors.*` i18n key) when the cashier must stop, otherwise null. */
 export async function cashierBlockReason(merchantId: string, now = new Date()): Promise<string | null> {
   const ent = await getEntitlement(merchantId, now);
-  return ent.state === 'blocked' ? 'subscription_blocked' : null;
+  if (ent.state === 'blocked') return 'subscription_blocked';
+  // recording points is part of loyalty
+  return ent.features.includes('loyalty') ? null : 'plan_feature';
 }
 
 export async function featureBlockReason(merchantId: string, feature: Feature, now = new Date()): Promise<string | null> {

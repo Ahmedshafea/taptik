@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { listPlans } from '@/lib/billing/entitlements';
-import { planPriceMap } from '@/lib/repo';
+import { getPlatformSetting, planPriceMap } from '@/lib/repo';
 import { billingSummary } from '@/lib/billing/service';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
@@ -32,6 +32,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // When that happens the screen says it in words instead of showing two prices.
   const currentPlanPrice = currentPlan ? priceOf(currentPlan.id) : null;
   const priceDiffers = Boolean(currentPlan && storedPrice !== null && currentPlanPrice !== null && currentPlanPrice !== storedPrice);
+  const whatsapp = (await getPlatformSetting('support_whatsapp'))?.replace(/[^\d]/g, '') ?? '';
   const days = Math.max(0, Math.ceil(ent.msLeft / 86_400_000));
   const graceDays = Math.max(0, Math.ceil(ent.graceMsLeft / 86_400_000));
 
@@ -53,7 +54,26 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         data-mode={cfg.mode}
         className={`rounded-lg border p-3 text-sm leading-relaxed ${cfg.mode === 'test' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`}
       >
-        {cfg.mode === 'test' ? t('testMode') : t('liveMode', { mode: t(`renewal.${cfg.billingMode}` as never) })}
+        {cfg.mode === 'test' ? (
+          <>
+            {t('manualMode')}{' '}
+            {whatsapp ? (
+              <a
+                data-testid="billing-whatsapp"
+                href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(t('whatsappText', { shop: merchant.name }))}`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold underline underline-offset-2"
+              >
+                {t('whatsappCta')} <span dir="ltr">+{whatsapp}</span>
+              </a>
+            ) : (
+              t('whatsappSoon')
+            )}
+          </>
+        ) : (
+          t('liveMode', { mode: t(`renewal.${cfg.billingMode}` as never) })
+        )}
       </div>
 
       {banner ? (
@@ -103,7 +123,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           {sub?.card_masked ? (
             <p className="text-xs text-muted-foreground">{t('savedCard')}: <span dir="ltr">{sub.card_brand} {sub.card_masked}</span></p>
           ) : null}
-          {pending?.payment_url ? (
+          {pending?.payment_url && cfg.mode === 'live' ? (
             <p>
               <a data-testid="pending-pay" href={pending.payment_url} className="inline-block rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground">
                 {t('payPending', { amount: formatMoney(pending.amount_cents / 100, pending.currency) })}

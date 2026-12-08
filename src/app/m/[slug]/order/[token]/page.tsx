@@ -48,6 +48,13 @@ export default async function OrderStatusPage({
     return Math.max(max, minutes);
   }, 0);
   const stageIndex = status === 'served' ? STAGES.length : STAGES.indexOf(status as (typeof STAGES)[number]);
+  // for delivery, "ready" means it left with the driver and "served" that it arrived
+  const stageLabel = (value: string) =>
+    order.mode === 'delivery' && value === 'ready'
+      ? tOrders('status.outForDelivery')
+      : order.mode === 'delivery' && value === 'served'
+        ? tOrders('status.delivered')
+        : tOrders(`status.${value}` as never);
 
   return (
     <div style={{ backgroundColor: theme.menu.bg, minHeight: '100vh' }}>
@@ -76,7 +83,7 @@ export default async function OrderStatusPage({
                 >
                   {index + 1}
                 </span>
-                <span style={{ color: done ? theme.menu.fg : theme.menu.muted }}>{tOrders(`status.${stage}` as never)}</span>
+                <span style={{ color: done ? theme.menu.fg : theme.menu.muted }}>{stageLabel(stage)}</span>
               </li>
             );
           })}
@@ -84,7 +91,7 @@ export default async function OrderStatusPage({
 
         <div className="mt-3 flex items-center justify-between">
           <span className="rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ backgroundColor: `${brand}22`, color: brand }}>
-            {tOrders(`status.${status}` as never)}
+            {stageLabel(status)}
           </span>
           <span className="flex items-center gap-1 text-[11px]" style={{ color: theme.menu.muted }}>
             <Clock className="h-3.5 w-3.5" />

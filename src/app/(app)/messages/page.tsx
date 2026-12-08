@@ -15,6 +15,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { sendWalletMessageAction } from './actions';
+import { featureBlockReason } from '@/lib/billing/entitlements';
+import { PlanLocked } from '@/components/plan-locked';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +27,8 @@ export default async function MessagesPage({
 }) {
   const sp = await searchParams;
   const { merchant } = await requireRole(['owner', 'manager']);
+  const planLock = await featureBlockReason(merchant.id, 'loyalty');
+  if (planLock) return <PlanLocked feature="loyalty" blocked={planLock === 'subscription_blocked'} />;
   const t = await getTranslations('messages');
   const locale = await getLocale();
   const when = (iso: string) =>

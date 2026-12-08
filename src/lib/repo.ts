@@ -41,7 +41,7 @@ export class RepoError extends Error {
 }
 
 import { branchBlockReason, DAY_MS, TRIAL_DAYS } from './billing/entitlements';
-import { decodeSlug, isLegacySlug, joinPath, makeSlug } from './slug';
+import { cleanMenuSlug, decodeSlug, isLegacySlug, isMenuSlug, joinPath, makeSlug } from './slug';
 import { isValidPhone } from './phone';
 import { isValidTimeZone, timeZoneForCountry } from './timezone';
 import { parseSettings, type AppSettings } from './app-settings';
@@ -458,6 +458,25 @@ export async function listBranches(merchantId: string): Promise<Branch[]> {
   return rows.map(mapBranch);
 }
 
+/**
+ * A new branch's menu link in English letters (it goes on printed QR cards):
+ * from the branch code or name when they are English, else from the shop's
+ * first menu link, plus a short random tail. Never Arabic.
+ */
+async function newBranchMenuSlug(merchantId: string, input: { name: string; code: string | null }): Promise<string> {
+  const first = await one<{ menu_slug: string | null }>(
+    'select menu_slug from branches where merchant_id = ? and menu_slug is not null order by created_at asc limit 1',
+    [merchantId]
+  );
+  const base = (cleanMenuSlug(input.code ?? '') || cleanMenuSlug(input.name) || first?.menu_slug || 'menu').slice(0, 30).replace(/-+$/, '');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const candidate = `${base}-${randomBytes(2).toString('hex')}`;
+    const taken = await one<{ id: string }>('select id from branches where menu_slug = ?', [candidate]);
+    if (!taken && isMenuSlug(candidate)) return candidate;
+  }
+  return `menu-${randomBytes(4).toString('hex')}`;
+}
+
 export async function createBranch(
   merchantId: string,
   input: { name: string; code: string | null; city: string | null; address: string | null; phone: string | null }
@@ -469,7 +488,7 @@ export async function createBranch(
   await run(
     `insert into branches (id, merchant_id, name, code, menu_slug, city, address, phone, is_active, created_at, updated_at)
      values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    [newId(), merchantId, input.name, input.code, makeSlug(input.name), input.city, input.address, input.phone, time, time]
+    [newId(), merchantId, input.name, input.code, await newBranchMenuSlug(merchantId, input), input.city, input.address, input.phone, time, time]
   );
 }
 
@@ -973,6 +992,10 @@ export interface MerchantOverview extends Merchant {
   staff_count: number;
   customer_count: number;
   card_count: number;
+  sub_plan_id: string | null;
+  sub_status: string | null;
+  sub_trial_ends_at: string | null;
+  sub_period_end: string | null;
 }
 
 export async function listMerchantsOverview(): Promise<MerchantOverview[]> {
@@ -980,8 +1003,11 @@ export async function listMerchantsOverview(): Promise<MerchantOverview[]> {
     `select m.*,
        (select count(*) from staff s where s.merchant_id = m.id) as staff_count,
        (select count(*) from customers c where c.merchant_id = m.id) as customer_count,
-       (select count(*) from cards k where k.merchant_id = m.id) as card_count
+       (select count(*) from cards k where k.merchant_id = m.id) as card_count,
+       sub.plan_id as sub_plan_id, sub.status as sub_status, sub.trial_ends_at as sub_trial_ends_at,
+       sub.current_period_end as sub_period_end
      from merchants m
+     left join subscriptions sub on sub.merchant_id = m.id
      where m.slug is distinct from 'platform-console'
      order by m.created_at desc`
   );
@@ -1915,6 +1941,8 @@ export async function createOrder(
     .filter((line): line is NonNullable<typeof line> => line !== null);
 
   if (lines.length === 0) throw new RepoError('orders.unavailable');
+  // an item that ran out after it went into the cart: say so, never send a smaller order quietly
+  if (lines.length < wanted.length) throw new RepoError('orders.itemGone');
 
   // paid options come from the merchant's own rows too
   const optionRows = wanted.length
@@ -1944,7 +1972,10 @@ export async function createOrder(
   // The delivery fee comes from the shop's settings, never from the request.
   if (input.mode === 'delivery' && !settings.menu.deliveryEnabled) throw new RepoError('orders.deliveryOff');
   const deliveryFee = input.mode === 'delivery' ? Math.max(0, Number(settings.menu.deliveryFee) || 0) : 0;
-  const total = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0) + deliveryFee;
+  const subtotal = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0);
+  const deliveryMin = Math.max(0, Number(settings.menu.deliveryMin) || 0);
+  if (input.mode === 'delivery' && deliveryMin > 0 && subtotal < deliveryMin) throw new RepoError('orders.deliveryMin');
+  const total = subtotal + deliveryFee;
   const dayStart = settings.cashier.numbering === 'daily' ? await startOfLocalDay(merchantId) : null;
   const orderId = newId();
   // The public tracking page is opened with this token, never by guessing numbers.

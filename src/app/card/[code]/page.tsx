@@ -45,6 +45,13 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
   const firstName = customer.full_name.split(' ')[0];
   const walletState = await getWalletState();
   const walletMode: 'on' | 'off' = walletState.configured ? 'on' : 'off';
+  // what the customer can take today, said on the card itself
+  const ready: string[] =
+    program.type === 'stamps'
+      ? stampsTotal > 0 && card.stamps >= stampsTotal
+        ? [program.reward_title ?? t('rewardGeneric')]
+        : []
+      : rewards.filter((reward) => card.points >= reward.cost_points).map((reward) => reward.title);
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-4 p-4">
@@ -84,6 +91,12 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
             </div>
           ) : null}
         </div>
+
+        {ready.length > 0 ? (
+          <div data-testid="reward-ready" className="mt-4 rounded-xl bg-white/95 p-3 text-sm font-semibold text-emerald-800">
+            🎁 {t('rewardReady', { reward: ready.join('، ') })}
+          </div>
+        ) : null}
 
         <div className="mt-4 rounded-xl bg-white p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}

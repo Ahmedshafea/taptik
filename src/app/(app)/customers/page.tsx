@@ -9,6 +9,8 @@ import { EmptyState } from '@/components/empty-state';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { featureBlockReason } from '@/lib/billing/entitlements';
+import { PlanLocked } from '@/components/plan-locked';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +24,8 @@ export default async function CustomersPage({
 }) {
   const sp = await searchParams;
   const { merchant } = await requireRole(['owner', 'manager']);
+  const planLock = await featureBlockReason(merchant.id, 'loyalty');
+  if (planLock) return <PlanLocked feature="loyalty" blocked={planLock === 'subscription_blocked'} />;
   const t = await getTranslations('customers');
   const tp = await getTranslations('customersPage');
   const tCommon = await getTranslations('common');
@@ -83,12 +87,15 @@ export default async function CustomersPage({
         <Button variant="outline" size="sm" type="submit">
           {tCommon('search')}
         </Button>
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/customers?filter=inactive30">{tp('inactive30')}</Link>
-        </Button>
+        {filter !== 'inactive30' ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/customers?filter=inactive30">{tp('showInactive30')}</Link>
+          </Button>
+        ) : null}
       </form>
-      <p data-testid="customer-count" className="num text-xs text-muted-foreground">
-        {tp('count', { n: customers.length })}
+      <p data-testid="customer-count" className="num text-sm">
+        <span className="font-semibold">{filter === 'all' ? tp('allCustomers') : filterLabel[filter]}</span>
+        <span className="text-muted-foreground"> · {tp('count', { n: customers.length })}</span>
       </p>
 
       <Card>

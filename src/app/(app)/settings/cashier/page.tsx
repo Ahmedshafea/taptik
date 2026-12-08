@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
+import { formatMoney } from '@/lib/format';
 import { getAppSettings } from '@/lib/repo';
 import { saveCashierSettingsAction } from '../store-actions';
 
@@ -52,8 +53,8 @@ export default async function CashierSettingsPage({ searchParams }: { searchPara
           <label className="field">
             <span className="text-sm font-medium">{t('currency')}</span>
             <select name="currencyDisplay" defaultValue={cashier.currencyDisplay} className="input">
-              <option value="symbol">{t('currencySymbol')}</option>
-              <option value="code">{t('currencyCode')}</option>
+              <option value="symbol">{t('currencySymbol', { example: formatMoney(84, merchant.currency, 'ar') })}</option>
+              <option value="code">{t('currencyCode', { example: formatMoney(84, merchant.currency, 'en') })}</option>
             </select>
           </label>
         </div>

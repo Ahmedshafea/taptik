@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Download, ExternalLink, Printer, QrCode } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
+import { hasFeature } from '@/lib/billing/entitlements';
 import { listBranchTables, listBranches, menuUrlFor } from '@/lib/repo';
 import { CopyButton } from '@/components/copy-button';
 import { setTableCountAction } from './actions';
@@ -18,6 +19,8 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
   const t = await getTranslations('menu');
   const tCommon = await getTranslations('common');
   const branches = await listBranches(merchant.id);
+  // a QR per table only matters when guests order from the table
+  const canOrder = await hasFeature(merchant.id, 'orders');
   const rows = await Promise.all(
     branches.map(async (branch) => ({
       branch,
@@ -34,7 +37,7 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
           <h1 className="page-title">{t('qrCodes')}</h1>
           <p className="page-subtitle">{t('qrPageHint')}</p>
         </div>
-        {rows.some((row) => row.tables.length > 0) ? (
+        {canOrder && rows.some((row) => row.tables.length > 0) ? (
           <a href="/print/qr" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
             <Printer className="h-4 w-4" />
             {t('printAllTables')}
@@ -92,6 +95,7 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
             </div>
 
             {/* one QR per table */}
+            {canOrder ? (
             <div className="mt-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -147,6 +151,12 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
                 <p className="mt-3 text-xs text-muted-foreground">{t('noTablesYet')}</p>
               )}
             </div>
+            ) : (
+              <p className="mt-4 rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
+                {t('tableQrLocked')}{' '}
+                <a href="/billing" className="font-semibold text-primary hover:underline">{t('tableQrLockedCta')}</a>
+              </p>
+            )}
           </section>
         );
       })}

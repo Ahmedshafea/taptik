@@ -7,10 +7,10 @@ import LoginForm from './login-form';
 
 export const dynamic = 'force-dynamic';
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string; reset?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string; reset?: string; wait?: string }> }) {
   const t = await getTranslations('auth');
   const tErrors = await getTranslations('errors');
-  const { error, next, reset } = await searchParams;
+  const { error, next, reset, wait } = await searchParams;
 
   const user = await currentUser();
   if (user) {
@@ -29,7 +29,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="rounded-md bg-emerald-50 px-3 py-2 text-center text-sm text-emerald-800">{t('resetDone')}</p>
       ) : null}
 
-      <LoginForm error={error ?? null} next={next} />
+      <LoginForm error={error ?? null} next={next} wait={Math.max(1, Math.min(60, Number(wait) || 15))} />
 
       <p className="text-center text-sm">
         <Link href="/forgot-password" className="font-medium text-primary hover:underline">

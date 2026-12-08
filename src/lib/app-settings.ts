@@ -10,6 +10,10 @@ export interface MenuSettings {
   /** Delivery orders from the public menu, with one fixed fee added to the total. */
   deliveryEnabled: boolean;
   deliveryFee: number;
+  /** Smallest order (before the fee) accepted for delivery; 0 = no minimum. */
+  deliveryMin: number;
+  /** Where the shop delivers, shown to the customer, e.g. "سموحة وجليم". */
+  deliveryArea: string;
   /** Usual wait shown under the name, e.g. 15-20 minutes; 0 hides it. */
   prepMin: number;
   prepMax: number;
@@ -49,6 +53,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     waiterCall: true,
     deliveryEnabled: false,
     deliveryFee: 0,
+    deliveryMin: 0,
+    deliveryArea: '',
     prepMin: 0,
     prepMax: 0,
     opensAt: '',

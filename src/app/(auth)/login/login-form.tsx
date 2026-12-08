@@ -10,7 +10,7 @@ import { SubmitButton } from '@/components/submit-button';
  * A plain form post to /api/login: no client state, so it works the moment the
  * page paints and the server can answer with the session cookie and a redirect.
  */
-export default function LoginForm({ error, next }: { error?: string | null; next?: string }) {
+export default function LoginForm({ error, next, wait = 15 }: { error?: string | null; next?: string; wait?: number }) {
   const t = useTranslations('auth');
   const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
@@ -20,7 +20,9 @@ export default function LoginForm({ error, next }: { error?: string | null; next
       ? t('invalidCredentials')
       : error === 'disabled'
         ? tErrors('account_disabled')
-        : null;
+        : error === 'locked'
+          ? t('lockedWait', { n: wait })
+          : null;
 
   return (
     <Card>

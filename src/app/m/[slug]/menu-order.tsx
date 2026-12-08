@@ -46,6 +46,8 @@ export function MenuOrder({
   ordersEnabled = true,
   deliveryEnabled = false,
   deliveryFee = 0,
+  deliveryMin = 0,
+  deliveryArea = '',
   tables = [],
   initialTable = '',
   welcome = '',
@@ -64,6 +66,10 @@ export function MenuOrder({
   ordersEnabled?: boolean;
   deliveryEnabled?: boolean;
   deliveryFee?: number;
+  /** Smallest order before the fee for delivery; 0 = none. */
+  deliveryMin?: number;
+  /** Where the shop delivers, in the owner's words. */
+  deliveryArea?: string;
   tables?: { id: string; label: string }[];
   initialTable?: string;
   welcome?: string;
@@ -135,7 +141,23 @@ export function MenuOrder({
     return map;
   }, [items]);
 
-  const lines = Object.entries(cart).filter(([, line]) => line.qty > 0);
+  // A saved cart can hold an item the shop has since marked sold out (it is no
+  // longer on the menu) or an option it removed: take those out and say so.
+  const [cartTrimmed, setCartTrimmed] = useState(false);
+  useEffect(() => {
+    const stale = Object.entries(cart).filter(
+      ([key, line]) => !byId.has(key.split('|')[0]) || line.optionIds.some((id) => !optionById.has(id))
+    );
+    if (stale.length === 0) return;
+    setCart((current) => {
+      const next = { ...current };
+      for (const [key] of stale) delete next[key];
+      return next;
+    });
+    setCartTrimmed(true);
+  }, [cart, byId, optionById]);
+
+  const lines = Object.entries(cart).filter(([key, line]) => line.qty > 0 && byId.has(key.split('|')[0]));
   const count = lines.reduce((sum, [, line]) => sum + line.qty, 0);
   const linePrice = (key: string, line: CartLine) => {
     const [itemId] = key.split('|');
@@ -147,6 +169,7 @@ export function MenuOrder({
   const subtotal = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
   const fee = mode === 'delivery' ? deliveryFee : 0;
   const total = subtotal + fee;
+  const belowDeliveryMin = mode === 'delivery' && deliveryMin > 0 && subtotal < deliveryMin;
   // delivery and a loyalty card both need to know who and where
   const contactRequired = mode === 'delivery' || wantsCard;
 
@@ -252,6 +275,11 @@ export function MenuOrder({
 
   const cartLines = (
     <div className="space-y-2.5">
+      {cartTrimmed ? (
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+          {t('soldOutRemoved')}
+        </p>
+      ) : null}
       {lines.map(([key, line]) => {
         const [itemId] = key.split('|');
         const item = byId.get(itemId);
@@ -342,14 +370,37 @@ export function MenuOrder({
               onSubmit={(event) => {
                 event.preventDefault();
                 const data = new FormData(event.currentTarget);
-                const phone = String(data.get('customer_phone') ?? '').trim();
+                const value = (key: string) => String(data.get(key) ?? '').trim();
+                const phone = value('customer_phone');
+                // every rule is checked here and explained in words; the browser's own bubbles are off
+                if (count === 0) {
+                  setLocalError('orders.cartEmpty');
+                  return;
+                }
+                if (mode === 'dine_in' && !value('table_label')) {
+                  setLocalError('orders.tableRequired');
+                  return;
+                }
+                if (contactRequired && value('customer_name').length < 2) {
+                  setLocalError('orders.nameRequired');
+                  return;
+                }
                 if ((contactRequired || phone) && !isValidPhone(menu.merchant.country, phone)) {
                   setLocalError('orders.phoneRequired');
+                  return;
+                }
+                if (mode === 'delivery' && (value('delivery_area').length < 2 || value('delivery_street').length < 3)) {
+                  setLocalError('orders.addressRequired');
+                  return;
+                }
+                if (belowDeliveryMin) {
+                  setLocalError('orders.deliveryMin');
                   return;
                 }
                 setLocalError(null);
                 startTransition(() => formAction(data));
               }}
+              noValidate
               className={step === 'checkout' ? 'space-y-3 p-4' : 'hidden'}
             >
               <input type="hidden" name="slug" value={menu.branch.menu_slug} />
@@ -433,18 +484,36 @@ export function MenuOrder({
               </div>
 
               {mode === 'delivery' ? (
-                <label className="block text-xs">
-                  <span className={skin.muted}>{t('addressLabel')}</span>
-                  <textarea
-                    name="delivery_address"
-                    rows={2}
-                    required
-                    minLength={5}
-                    autoComplete="street-address"
-                    placeholder={t('addressPlaceholder')}
-                    className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`}
-                  />
-                </label>
+                <div className="space-y-2">
+                  {deliveryArea ? (
+                    <p className={`rounded-lg border px-3 py-2 text-xs ${skin.chip}`}>
+                      <span className="font-semibold">{t('deliveryAreaLabel')}:</span> {deliveryArea}
+                    </p>
+                  ) : null}
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="block text-xs">
+                      <span className={skin.muted}>{t('addrArea')}</span>
+                      <input name="delivery_area" maxLength={80} autoComplete="address-level2" onChange={() => setLocalError(null)} placeholder={t('addrAreaPh')} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                    </label>
+                    <label className="block text-xs">
+                      <span className={skin.muted}>{t('addrStreet')}</span>
+                      <input name="delivery_street" maxLength={160} autoComplete="street-address" onChange={() => setLocalError(null)} placeholder={t('addrStreetPh')} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                    </label>
+                    <label className="block text-xs">
+                      <span className={skin.muted}>{t('addrFloor')}</span>
+                      <input name="delivery_floor" maxLength={60} placeholder={t('addrFloorPh')} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                    </label>
+                    <label className="block text-xs">
+                      <span className={skin.muted}>{t('addrLandmark')}</span>
+                      <input name="delivery_landmark" maxLength={120} placeholder={t('addrLandmarkPh')} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                    </label>
+                  </div>
+                  {deliveryMin > 0 ? (
+                    <p className={`text-[11px] ${belowDeliveryMin ? 'font-semibold text-destructive' : skin.muted}`}>
+                      {t('deliveryMinNote', { amount: formatMoney(deliveryMin, menu.merchant.currency, locale) })}
+                    </p>
+                  ) : null}
+                </div>
               ) : null}
 
               {loyaltyOffered ? (
@@ -473,7 +542,7 @@ export function MenuOrder({
                 <p className="text-xs text-destructive" role="alert">
                   {(tOrders as unknown as (key: string, values?: Record<string, string>) => string)(
                     ((localError ?? state.error) as string).replace('orders.', ''),
-                    { example: phoneExample }
+                    { example: phoneExample, amount: formatMoney(deliveryMin, menu.merchant.currency, locale) }
                   )}
                 </p>
               ) : null}
@@ -1028,7 +1097,7 @@ export function MenuOrder({
           {shownItems.length > 0 ? <div className={gridClass}>{shownItems.map((item) => renderCard(item))}</div> : null}
         </>
       )}
-      {shownItems.length === 0 ? (
+      {shownItems.length === 0 && search ? (
         <div className={`border border-[var(--menu-border)] bg-[var(--menu-card)] py-12 text-center ${radius}`}>
           <Search className={`mx-auto h-8 w-8 ${skin.muted}`} />
           <p className="mt-2 text-sm font-extrabold">{t('searchEmpty')}</p>
@@ -1071,6 +1140,19 @@ export function MenuOrder({
       </div>
       </div>
 
+      {ordersEnabled && cartTrimmed && count === 0 ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 p-3">
+          <p
+            role="status"
+            className="mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 shadow-lg"
+          >
+            <span>{t('soldOutRemoved')}</span>
+            <button type="button" onClick={() => setCartTrimmed(false)} aria-label={t('close')} className="shrink-0">
+              <X className="h-4 w-4" />
+            </button>
+          </p>
+        </div>
+      ) : null}
       {ordersEnabled && count > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-20 px-3.5 pb-3.5">
           <button

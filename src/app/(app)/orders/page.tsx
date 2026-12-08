@@ -14,6 +14,8 @@ import { BellRing } from 'lucide-react';
 import { ActionMenu, ActionMenuItem } from '@/components/ui/action-menu';
 import { setOrderStatusAction } from './actions';
 import type { Order, OrderStatus } from '@/lib/types';
+import { featureBlockReason } from '@/lib/billing/entitlements';
+import { PlanLocked } from '@/components/plan-locked';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +29,8 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
 
 export default async function OrdersPage() {
   const { staff, merchant } = await requireRole(['owner', 'manager', 'cashier']);
+  const planLock = await featureBlockReason(merchant.id, 'orders');
+  if (planLock) return <PlanLocked feature="orders" blocked={planLock === 'subscription_blocked'} />;
   const t = await getTranslations('orders');
   const locale = (await getLocale()) === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
 
@@ -41,10 +45,17 @@ export default async function OrdersPage() {
 
   const advance = (order: Order): { status: OrderStatus; label: string } | null => {
     if (order.status === 'new') return { status: 'preparing', label: t('startPreparing') };
-    if (order.status === 'preparing') return { status: 'ready', label: t('markReady') };
-    if (order.status === 'ready') return { status: 'served', label: t('markServed') };
+    // a delivery order goes out with a driver and is handed over at the door
+    const delivery = order.mode === 'delivery';
+    if (order.status === 'preparing') return { status: 'ready', label: delivery ? t('markOutForDelivery') : t('markReady') };
+    if (order.status === 'ready') return { status: 'served', label: delivery ? t('markDelivered') : t('markServed') };
     return null;
   };
+
+  const statusLabel = (order: Order) =>
+    order.mode === 'delivery' && (order.status === 'ready' || order.status === 'served')
+      ? t(order.status === 'ready' ? 'status.outForDelivery' : 'status.delivered')
+      : t(`status.${order.status}` as never);
 
   const waiterCalls = await listOpenWaiterCalls(staff.merchant_id, branchId);
   const settings = await getAppSettings(staff.merchant_id);
@@ -140,7 +151,7 @@ export default async function OrdersPage() {
                     </p>
                   </div>
                   <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
-                    {t(`status.${order.status}` as never)}
+                    {statusLabel(order)}
                   </span>
                 </div>
 
@@ -177,10 +188,16 @@ export default async function OrdersPage() {
                       </a>
                     ) : null}
                     {order.delivery_address ? (
-                      <p className="flex items-start gap-1">
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.delivery_address)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-start gap-1 underline-offset-2 hover:underline"
+                        data-testid="delivery-address"
+                      >
                         <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{order.delivery_address}</span>
-                      </p>
+                      </a>
                     ) : null}
                     {order.delivery_fee > 0 ? (
                       <p>
@@ -253,7 +270,7 @@ export default async function OrdersPage() {
                   <span className="text-xs text-muted-foreground">{time(order.created_at)}</span>
                 </span>
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
-                  {t(`status.${order.status}` as never)}
+                  {statusLabel(order)}
                 </span>
                 <span className="text-xs font-semibold">{formatMoney(order.total, order.currency ?? merchant.currency, locale)}</span>
               </li>

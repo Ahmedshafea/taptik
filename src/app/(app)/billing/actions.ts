@@ -42,7 +42,8 @@ export async function payNowAction() {
 }
 
 export async function testPayAction(formData: FormData) {
-  const { merchant } = await requireRole(['owner']);
+  const { merchant, staff } = await requireRole(['owner']);
+  if (!staff.is_platform_admin) go('not_test_mode');
   const id = String(formData.get('payment_id') ?? '');
   const success = String(formData.get('result') ?? 'paid') === 'paid';
   const saveCard = String(formData.get('save_card') ?? '') === 'on';

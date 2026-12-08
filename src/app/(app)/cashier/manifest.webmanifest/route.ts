@@ -8,9 +8,9 @@ export async function GET() {
   const { merchant } = await requireApp();
 
   const manifest = {
-    name: `كاشير ${merchant.name}`,
-    short_name: 'كاشير',
-    description: `شاشة الكاشير - ${merchant.name}`,
+    name: `تسجيل النقاط - ${merchant.name}`,
+    short_name: 'النقاط',
+    description: `تسجيل نقاط الولاء - ${merchant.name}`,
     start_url: '/cashier',
     scope: '/cashier',
     display: 'standalone',

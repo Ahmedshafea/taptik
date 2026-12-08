@@ -202,6 +202,9 @@ export async function changePlan(
   const targetPrice = await planPriceFor(plan.id, currency);
   if (targetPrice === null || targetPrice <= 0) throw new BillingError('plan_not_priced');
   const cheaper = targetPrice <= sub.price_per_month;
+  // Until online payment is on, a paid shop moves up only through the admin
+  // (who records the payment); trying plans and moving down stay self-serve.
+  if (cfg.mode === 'test' && !cheaper && sub.status !== 'trialing') throw new BillingError('contact_to_upgrade');
   if (cfg.mode === 'test' || cheaper || sub.status === 'trialing') {
     await applyPlan(merchantId, plan, targetPrice, currency);
     return { applied: true, paymentUrl: null };
@@ -219,6 +222,48 @@ async function applyPlan(merchantId: string, plan: PlanLite, price: number, curr
     nowIso(),
     merchantId,
   ]);
+}
+
+/**
+ * The platform admin records a payment taken by hand (InstaPay, Vodafone Cash,
+ * cash) and the shop's plan runs for `months` more periods, counted from the
+ * end of what is already paid when that is still ahead, otherwise from now.
+ */
+export async function activateManually(
+  merchantId: string,
+  planId: string,
+  months: number,
+  amount: number
+): Promise<{ periodEnd: string }> {
+  const sub = await getSubscriptionRow(merchantId);
+  const plan = await getPlan(planId);
+  if (!sub || !plan) throw new BillingError('plan_not_found');
+  const periods = Math.max(1, Math.min(24, Math.round(months)));
+  const currency = await merchantCurrency(merchantId);
+  const listPrice = (await planPriceFor(plan.id, currency)) ?? 0;
+  const paid = Number.isFinite(amount) && amount >= 0 ? amount : listPrice * periods;
+
+  const now = Date.now();
+  const currentEnd = sub.status === 'trialing' ? null : sub.current_period_end;
+  const startMs = currentEnd && new Date(currentEnd).getTime() > now ? new Date(currentEnd).getTime() : now;
+  const newEnd = new Date(startMs + periods * PERIOD_DAYS * DAY_MS).toISOString();
+  const time = nowIso();
+  const reference = `manual-${newId()}`;
+
+  await write([
+    {
+      sql: `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, paid_at, created_at, updated_at)
+            values (?, ?, ?, ?, ?, 'checkout', 'manual', 'paid', ?, ?, ?, ?)`,
+      params: [newId(), merchantId, plan.id, Math.round(paid * 100), currency, reference, time, time, time],
+    },
+    {
+      sql: `update subscriptions set plan_id = ?, plan = ?, price_per_month = ?, currency = ?, status = 'active',
+              trial_ends_at = null, current_period_start = ?, current_period_end = ?, provider = 'manual', provider_ref = ?,
+              renewal_notice_for = null, updated_at = ? where merchant_id = ?`,
+      params: [plan.id, plan.id, listPrice, currency, new Date(startMs).toISOString(), newEnd, reference, time, merchantId],
+    },
+  ]);
+  return { periodEnd: newEnd };
 }
 
 /* --------------------------------------------------------------- webhook */
@@ -483,6 +528,27 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
 
     let amount = 0;
     let currency = sub.currency;
+    if (cfg.mode === 'test') {
+      // no online payment yet: the owner renews through WhatsApp, the admin records it
+      const whatsapp = ((await getPlatformSetting('support_whatsapp')) ?? '').replace(/[^\d]/g, '');
+      const price = (await planPriceFor(plan.id, sub.currency)) ?? sub.price_per_month;
+      const endDay = new Date(end).toISOString().slice(0, 10);
+      const subject = `تجديد الاشتراك - ${sub.merchant_name}`;
+      const bodyText = [
+        `اشتراك ${sub.merchant_name} (${plan.name}) بينتهي يوم ${endDay}.`,
+        `قيمة التجديد: ${price} ${sub.currency} في الشهر.`,
+        whatsapp ? `للتجديد كلّمنا على واتساب: https://wa.me/${whatsapp}` : 'للتجديد رد على الإيميل ده.',
+        `بعد انتهاء الاشتراك فيه 7 أيام سماح. بياناتك كلها بتفضل محفوظة.`,
+      ].join('\n');
+      try {
+        if (owner?.email) await deliverMail({ to: owner.email, subject, text: bodyText });
+      } catch {
+        // the notice is best effort; the banner in the dashboard says the same
+      }
+      await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [end, nowIso(), sub.id]);
+      out.push({ merchantId: sub.merchant_id, action: 'link', note: 'whatsapp' });
+      continue;
+    }
     try {
       const payment = await createCheckout(sub.merchant_id, plan.id, 'renewal_link');
       amount = payment.amount_cents / 100;

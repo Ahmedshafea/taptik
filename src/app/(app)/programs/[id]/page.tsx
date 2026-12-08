@@ -3,6 +3,8 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { getProgramById, joinUrlFor, listProgramRewards } from '@/lib/repo';
 import { ProgramEditor } from './program-editor';
+import { featureBlockReason } from '@/lib/billing/entitlements';
+import { PlanLocked } from '@/components/plan-locked';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +15,8 @@ export default async function ProgramEditorPage({
 }) {
   const { id } = await params;
   const { merchant } = await requireRole(['owner', 'manager']);
+  const planLock = await featureBlockReason(merchant.id, 'loyalty');
+  if (planLock) return <PlanLocked feature="loyalty" blocked={planLock === 'subscription_blocked'} />;
   const program = await getProgramById(merchant.id, id);
   if (!program) notFound();
 

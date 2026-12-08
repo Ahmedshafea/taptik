@@ -71,21 +71,7 @@ export function CardActions({ code, wallet }: { code: string; wallet: 'on' | 'of
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/google-wallet/add-to-google-wallet.png" alt={t('googleWalletAlt')} style={{ height: 48, width: 'auto' }} />
         </a>
-      ) : (
-        <>
-          <button
-            type="button"
-            disabled
-            data-wallet="disabled"
-            className="mx-auto block w-fit cursor-not-allowed p-2 opacity-40"
-            title={t('googleWalletOff')}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/google-wallet/add-to-google-wallet.png" alt={t('googleWalletAlt')} style={{ height: 48, width: 'auto' }} />
-          </button>
-          <p className="hint-text text-center">{t('googleWalletOff')}</p>
-        </>
-      )}
+      ) : null /* no button at all until Google Wallet is set up on the platform */}
       <p className="hint-text text-center">{t('offline')}</p>
       <span className="hidden" data-card={code} />
     </div>

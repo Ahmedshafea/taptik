@@ -42,7 +42,7 @@
   },
   "nav": {
     "dashboard": "Home",
-    "cashier": "Cashier",
+    "cashier": "Record points",
     "customers": "Customers",
     "programs": "Loyalty programs",
     "menu": "Menu",
@@ -54,7 +54,7 @@
     "admin": "Platform admin",
     "adminLinks": "Hosting links",
     "adminMerchants": "Shops",
-    "log": "Activity log",
+    "log": "Points log",
     "alerts": "Alerts",
     "messages": "Wallet messages",
     "digest": "Daily digest",
@@ -71,7 +71,7 @@
     "qrCodes": "QR codes",
     "loyaltyAddon": "Loyalty",
     "menuSettings": "Menu settings",
-    "cashierSettings": "Cashier settings",
+    "cashierSettings": "Order settings",
     "sessions": "Security & password",
     "adminPlans": "Plans"
   },
@@ -106,7 +106,8 @@
     "resetInvalid": "This reset link is invalid or has expired. Ask for a new one.",
     "resetDone": "Password changed. Sign in with the new one.",
     "backToLogin": "Back to sign in",
-    "commonPassword": "That password is common or easy to guess. Pick a stronger one."
+    "commonPassword": "That password is common or easy to guess. Pick a stronger one.",
+    "lockedWait": "Too many wrong attempts. Wait {n} minutes and try again."
   },
   "onboarding": {
     "title": "Set up your merchant",
@@ -221,7 +222,8 @@
     "resetLinkNote": "Works once, for one hour. Send it to them yourself.",
     "copyLink": "Copy",
     "copied": "Copied",
-    "linkNotAllowed": "Not available for this account."
+    "linkNotAllowed": "Not available for this account.",
+    "rolesSaved": "Roles saved."
   },
   "customers": {
     "title": "Customers",
@@ -238,7 +240,7 @@
     "emptyAction": "Set up a loyalty program"
   },
   "cashier": {
-    "title": "Cashier",
+    "title": "Record points",
     "searchTitle": "Find a customer",
     "searchPlaceholder": "Mobile number or card code",
     "search": "Search",
@@ -434,8 +436,8 @@
     "invalid_amount": "Invalid amount",
     "plan_branch_limit": "You reached the branch limit of your plan. Upgrade to add another branch (your existing branches are kept).",
     "plan_feature": "This feature is not in your current plan. Upgrade on the Billing page.",
-    "subscription_blocked": "The subscription has expired and the cashier is stopped until it is renewed. Customer data and balances are kept.",
-    "subscription_blocked_title": "Cashier stopped",
+    "subscription_blocked": "The subscription has ended, so recording points is paused until renewal. Customers and balances are kept.",
+    "subscription_blocked_title": "Recording points is paused",
     "subscription_blocked_cta": "Renew subscription",
     "subscription_blocked_ask": "Ask the owner or a manager to renew the subscription.",
     "branch_required": "Pick a branch before recording the operation",
@@ -549,7 +551,22 @@
     "ownerResetNote": "Works once, for one hour. Send it to the owner yourself.",
     "copyLink": "Copy",
     "copied": "Copied",
-    "noOwnerAccount": "No owner with an active account."
+    "noOwnerAccount": "No owner with an active account.",
+    "activated": "Subscription activated.",
+    "activateFailed": "Activation failed. Check the plan.",
+    "subscription": "Subscription",
+    "subTrial": "trial until",
+    "subPaid": "paid until",
+    "plan": "Plan",
+    "months": "Period",
+    "monthsN": "{n} mo",
+    "amountPaid": "Amount",
+    "activate": "Activate",
+    "whatsappTitle": "Plans WhatsApp number",
+    "whatsappHelp": "The number shops message to subscribe or change plan until online payment is on. Include the country code, e.g. 201001234567.",
+    "whatsappSaved": "Saved.",
+    "whatsappBad": "That number is not valid. Digits only, with the country code.",
+    "save": "Save"
   },
   "programs": {
     "title": "Loyalty programs",
@@ -652,7 +669,9 @@
     "rewards": "Rewards",
     "googleWalletOff": "Google Wallet is not enabled on this system yet.",
     "googleWalletLocal": "Google Wallet needs the app to run on a public https domain.",
-    "googleWalletAlt": "Add to Google Wallet"
+    "googleWalletAlt": "Add to Google Wallet",
+    "rewardReady": "You have a reward ready: {reward}. Tell the cashier.",
+    "rewardGeneric": "a reward"
   },
   "insights": {
     "period": "Period",
@@ -688,7 +707,9 @@
     "sortBalance": "Balance",
     "balance": "Balance",
     "count": "{n} customers",
-    "never_visited": "Not yet"
+    "never_visited": "Not yet",
+    "showInactive30": "Show those who have not come back in 30 days",
+    "allCustomers": "All customers"
   },
   "log": {
     "title": "Operations log",
@@ -720,7 +741,10 @@
     },
     "summary": "{rows} rows · {ok} done · {rejected} rejected · amount {amount} · stamps {stamps} · points {points}",
     "showing": "Showing the first {n} rows; the export has all of them",
-    "branch": "Branch"
+    "branch": "Branch",
+    "applyFilters": "Show",
+    "exportPlan": "Export is not in your current plan.",
+    "exportBlocked": "Your subscription ended; export is paused until renewal."
   },
   "alertsPage": {
     "title": "Alerts",
@@ -733,10 +757,10 @@
   },
   "digest": {
     "title": "Daily digest",
-    "subtitle": "Yesterday's summary for the shop owner: operations, total per cashier, and alerts",
+    "subtitle": "Yesterday's summary by email every day: orders, sales and loyalty.",
     "noKey": "Email sending is off because there is no Resend key. The digest is written as a file on this machine in data/outbox and you can read it here.",
     "hasKey": "A Resend key exists: the digest is emailed and also saved here.",
-    "run": "Build yesterday's digest now",
+    "run": "Make yesterday's summary now",
     "command": "From the command line:",
     "cronNote": "After a Vercel deploy it runs by itself every day around 6 AM Cairo time (the config is ready in vercel.json).",
     "history": "Previous digests",
@@ -750,7 +774,10 @@
     "empty": "No digests yet. Press the button.",
     "ownerOnlyEmail": "The email goes to the shop owner ({email}).",
     "noOwner": "The shop owner has no email.",
-    "planFeature": "The daily digest is not in your current plan (or the subscription expired). Upgrade or renew on the Billing page."
+    "planFeature": "The daily report comes with the Menu & Orders plan and the Full plan.",
+    "schedule": "The summary is emailed to you every day at 6 am, and a copy stays here.",
+    "mailOff": "The summary is made every day at 6 am and kept here. Email sending is not switched on yet.",
+    "failedNote": "The email did not go out. The summary is kept here."
   },
   "messages": {
     "title": "Wallet messages",
@@ -779,7 +806,7 @@
   },
   "billing": {
     "title": "Plan & billing",
-    "subtitle": "Your plan covers the menu and orders. Loyalty is an optional add-on you can switch on any time.",
+    "subtitle": "Your plan, renewal date and payment history.",
     "testMode": "Online payment is not enabled yet. Plan changes apply immediately and payment is collected in store.",
     "liveMode": "Paymob is connected. Renewal: {mode}.",
     "renewal": {
@@ -798,8 +825,8 @@
     "daysLeft": "{n} days left",
     "price": "Price",
     "month": "month",
-    "graceNote": "The subscription ended. {n} grace days left, then the cashier stops (customer data and balances stay as they are).",
-    "blockedNote": "The grace period is over: the cashier is stopped. Customers and balances are kept, and the cashier returns as soon as payment is confirmed.",
+    "graceNote": "Your subscription ended. {n} grace days left, then orders and loyalty pause (all data is kept).",
+    "blockedNote": "The grace period is over: orders and loyalty are paused; the menu still works. Everything comes back as soon as you renew.",
     "savedCard": "Saved card",
     "payNow": "Pay the subscription now",
     "payPending": "Continue payment ({amount})",
@@ -807,12 +834,13 @@
     "changePlan": "Choose this plan",
     "branchesUnlimited": "Unlimited branches",
     "branchesUpTo": "Up to {n} branches",
-    "noExtras": "Everything for the menu and orders",
+    "noExtras": "Digital menu and QR code",
     "features": {
-      "csv_export": "CSV export of the activity log",
-      "wallet_messages": "Wallet messages for every card",
-      "daily_digest": "Daily digest by email",
-      "loyalty": "Loyalty programs and wallet cards"
+      "csv_export": "Points log export to Excel",
+      "wallet_messages": "Messages to loyalty customers",
+      "daily_digest": "Daily email report",
+      "loyalty": "Loyalty cards, points and rewards",
+      "orders": "Table, takeaway and delivery orders"
     },
     "history": "Payment history",
     "noPayments": "No payments yet.",
@@ -838,13 +866,14 @@
       "not_test_mode": "The test checkout only exists in test mode.",
       "payment_not_found": "Payment not found.",
       "pay_pending": "Continue with the payment button above.",
-      "unknown": "Something went wrong."
+      "unknown": "Something went wrong.",
+      "contact_to_upgrade": "To move to a higher plan, message us on WhatsApp and we will switch it after the transfer."
     },
     "banner": {
       "trial": "The free trial ends in {n} days.",
       "renewSoon": "The subscription renews in {n} days.",
-      "grace": "The subscription ended. {n} grace days left before the cashier stops.",
-      "blocked": "The subscription has expired and the cashier is stopped. Renew it.",
+      "grace": "Your subscription ended. {n} grace days left.",
+      "blocked": "Subscription ended: orders and loyalty are paused. Renew to continue.",
       "cta": "Billing"
     },
     "testPayNote": "This is not a real payment: a stand-in for Paymob's page that sends the same signed callback to the webhook.",
@@ -855,32 +884,35 @@
     "loyaltyAddon": "Loyalty is a paid add-on",
     "planNames": {
       "menu": "Menu",
-      "orders": "Menu + orders",
-      "loyalty": "Menu + orders + loyalty"
+      "orders": "Menu & Orders",
+      "loyalty": "Full plan"
     },
     "yourPrice": "Your current price",
     "planPriceNow": "This plan now costs {price} per month, which applies at the next renewal or if you switch.",
-    "priceSoon": "Price coming soon"
+    "priceSoon": "Price coming soon",
+    "manualMode": "Subscriptions are paid by transfer for now (InstaPay or Vodafone Cash).",
+    "whatsappCta": "Message us on WhatsApp",
+    "whatsappText": "I want to subscribe or change the plan for {shop}",
+    "whatsappSoon": "Contact us and we will activate your plan."
   },
   "landing": {
-    "metaTitle": "Sufra | Digital menu, ordering and loyalty cards for restaurants and cafés",
-    "metaDescription": "A QR menu for every table, dine-in, pickup and delivery orders, one orders screen for your team, and a loyalty card that brings guests back. No devices, no app.",
+    "metaTitle": "Sufra | Digital menu, orders and delivery for restaurants, no commission",
+    "metaDescription": "A QR menu, table, takeaway and delivery orders, and a loyalty card. A fixed monthly subscription from 99 EGP, with no commission on orders.",
     "nav": {
-      "orders": "Orders",
-      "loyalty": "Loyalty",
-      "pricing": "Pricing",
+      "how": "How it works",
+      "pricing": "Prices",
       "faq": "FAQ",
-      "login": "Sign in",
+      "login": "Log in",
       "start": "Start free"
     },
     "hero": {
-      "eyebrow": "For restaurants and cafés",
-      "title": "Menu, ordering and a loyalty card, all from your guest's phone",
-      "subtitle": "Guests scan the table code, browse your menu with photos, order, and follow their order until it arrives. You get every order on one screen, and a loyalty card brings them back.",
-      "ctaPrimary": "Start a 14-day trial",
-      "ctaSecondary": "See pricing",
-      "note": "No bank card, and nobody installs an app.",
-      "phonesAlt": "One restaurant's menu in three designs"
+      "eyebrow": "For restaurants and cafés in Egypt",
+      "title": "A digital menu, orders and delivery for your restaurant, with no commission",
+      "subtitle": "Guests scan the code, see the menu with photos, and order from their phone at the table, for takeaway or for delivery. The order reaches you right away, and you pay a fixed subscription, not a cut of every order.",
+      "ctaPrimary": "Try it free for 14 days",
+      "ctaSecondary": "See prices",
+      "note": "No card needed, and guests never install an app.",
+      "phonesAlt": "A restaurant menu on a phone"
     },
     "alt": {
       "menuClassic": "Menu in the Classic design",
@@ -889,141 +921,92 @@
       "cashier": "Cashier screen adding a stamp",
       "card": "Loyalty card on the guest's phone"
     },
-    "journey": {
-      "title": "From the first scan to the order on the table",
-      "subtitle": "No waiting for a waiter to take the order, and no mistakes writing it down.",
-      "pick": {
-        "title": "Pick and customise",
-        "text": "Sizes and extras with their prices; the total adds up as they choose."
-      },
-      "cart": {
-        "title": "Review and send",
-        "text": "At the table, for pickup, or delivered with a fee you set."
-      },
-      "track": {
-        "title": "Follow it from their phone",
-        "text": "New, preparing, ready. The same page can call a waiter."
-      }
-    },
-    "board": {
-      "title": "And you get every order on one screen",
-      "text": "Orders reach the kitchen and the cashier at once, with every item, extra and note, plus the table number or delivery address.",
-      "points": [
-        "A sound for every new order",
-        "Move an order to the next stage with one tap",
-        "Waiter calls by table number, closed automatically once the order is served",
-        "Order numbers never repeat, even at rush hour, and can restart at 1 every day"
-      ]
-    },
-    "templates": {
-      "title": "10 menu designs. Pick the one that looks like you",
-      "text": "Add your logo, a cover photo and your colours, and preview any design before choosing it. Switch any time without redoing anything.",
-      "names": {
-        "classic": "Classic",
-        "visual": "Visual",
-        "bistro": "Bistro",
-        "night": "Night",
-        "coastal": "Coastal",
-        "bakery": "Bakery",
-        "fastfood": "Fast food",
-        "asian": "Asian",
-        "finedining": "Fine dining",
-        "table": "Table"
-      }
-    },
-    "loyalty": {
-      "eyebrow": "Loyalty",
-      "title": "A loyalty card that brings guests back",
-      "text": "Guests create the card while ordering, with one tick, no form, no account. The cashier adds stamps or points by phone number or by scanning the code.",
-      "points": [
-        "Points, stamps (\"buy 9, the 10th is on us\") or cashback, with rewards you choose",
-        "A digital card with a QR code on the guest's phone",
-        "Large operations need a manager's approval with their own password"
-      ],
-      "plan": "Included in the full plan, or as a 150 EGP/month add-on to any plan."
-    },
-    "protect": {
-      "title": "Keep an eye on your money while you're away",
-      "text": "Every operation is watched, and you get an alert the moment something looks off.",
-      "points": [
-        "An alert when one card collects many stamps in a single day",
-        "An alert when a cashier has many rejected attempts, or far more activity than colleagues",
-        "Every operation is logged: who, when, and from which branch"
-      ]
-    },
-    "numbers": {
-      "title": "Today's numbers in front of you",
-      "text": "No waiting for month end, no paperwork.",
-      "points": [
-        "Orders, sales, average order and best-selling items",
-        "New guests, points added and rewards redeemed",
-        "A menu, link and QR per branch; cashiers see only their branch",
-        "Everything in your currency and your time zone"
-      ]
-    },
-    "setup": {
-      "title": "Up and running the same day",
-      "step1": {
-        "title": "Sign up",
-        "text": "Name, currency and an English menu link. One minute."
-      },
-      "step2": {
-        "title": "Add the menu and pick a design",
-        "text": "Sections, items, photos, prices and extras."
-      },
-      "step3": {
-        "title": "Print the QR codes for your tables",
-        "text": "One code per table; orders arrive with the table number."
-      }
-    },
     "pricing": {
-      "title": "Straightforward plans",
-      "subtitle": "Subscribe for the menu and orders. Loyalty is an optional add-on any time.",
-      "trialNote": "Every plan starts with a 14-day trial.",
-      "perMonth": "month",
-      "cta": "Start the trial",
-      "currencyNote": "Prices in EGP, cancel whenever you like.",
+      "title": "Simple prices",
+      "subtitle": "Pick what you need now, and move up whenever you like.",
+      "perMonth": "EGP / month",
+      "cta": "Try it free for 14 days",
+      "note": "Every plan starts with a 14-day trial with everything included. No commission on orders, no contract, cancel any time.",
       "taglines": {
-        "menu": "Digital menu only",
-        "orders": "Menu plus order taking",
-        "loyalty": "Everything plus loyalty"
+        "menu": "Just the menu",
+        "orders": "Menu + orders and delivery",
+        "loyalty": "Everything + loyalty card"
       },
-      "loyaltyNote": "Loyalty on its own is a 150 EGP/month add-on on any plan."
+      "points": {
+        "menu": [
+          "Digital menu with photos and prices",
+          "A QR code to print for your tables",
+          "Change a price or pause a sold-out item in a second",
+          "Arabic and English",
+          "One branch"
+        ],
+        "orders": [
+          "Everything in the Menu plan",
+          "Guests order at the table, for takeaway or delivery",
+          "All orders on one screen, and guests follow theirs",
+          "Waiter call button",
+          "Daily orders report by email",
+          "Up to 3 branches"
+        ],
+        "loyalty": [
+          "Everything in the Orders plan",
+          "Loyalty card with points or stamps and rewards",
+          "Guests join by scanning a code, no app",
+          "Know your regulars and who stopped coming",
+          "Unlimited branches"
+        ]
+      }
     },
     "faq": {
-      "title": "Common questions",
+      "title": "Frequently asked questions",
       "q1": {
-        "q": "Do I need devices or a machine?",
-        "a": "No. Guests use their own phone; you and your team use any phone, tablet or computer with a browser."
-      },
-      "q2": {
         "q": "Do guests need to install an app?",
         "a": "No. They scan the code and the menu opens in the browser, in Arabic or English."
       },
+      "q2": {
+        "q": "Is there a commission on orders?",
+        "a": "No. You pay a fixed monthly subscription only, and every pound of the order is yours."
+      },
       "q3": {
-        "q": "Can I edit the menu myself?",
-        "a": "Yes: items, prices, photos and the design. Changes show to guests immediately, so no more reprinting menus."
+        "q": "How do guests pay?",
+        "a": "Cash at the counter, or on delivery, as usual. The system takes the order and works out the total and the delivery fee."
       },
       "q4": {
-        "q": "How do guests pay?",
-        "a": "At your place, as they always do. The system takes the order and totals it; payment stays with you."
+        "q": "Can I change prices and items myself?",
+        "a": "Yes, from your phone any time, and guests see the change at once. No more printing menus."
       },
       "q5": {
-        "q": "I have more than one branch.",
-        "a": "Each branch gets its own menu, link, QR codes and tables, and staff see only their branch. The number of branches depends on the plan."
+        "q": "How does delivery work?",
+        "a": "You set the delivery fee, the minimum order and the areas you cover. Guests type their address, and the order reaches you with the address and phone number; your own driver delivers it."
       },
       "q6": {
-        "q": "Is my guests' data safe?",
-        "a": "Each restaurant sees only its own data, sign-in is protected, and guests' phone numbers never appear on a public page."
+        "q": "What is in the free trial?",
+        "a": "14 days with every feature, no card needed. Then you pick the plan that suits you."
       }
     },
     "closing": {
-      "title": "Try Sufra in your restaurant for 14 days",
-      "text": "Set up the menu today, take your first order tomorrow."
+      "title": "Try Sufra at your restaurant free for 14 days",
+      "text": "Set up the menu today, and take your first order tomorrow."
     },
     "footer": {
       "madeFor": "Built for restaurants and cafés in Egypt",
       "rights": "All rights reserved"
+    },
+    "how": {
+      "title": "Just 3 steps",
+      "subtitle": "No devices and no app: everything runs on phones.",
+      "scan": {
+        "title": "The guest scans the code",
+        "text": "A QR code on the table or in your post, and the menu opens with photos and prices in a second."
+      },
+      "order": {
+        "title": "Orders from their phone",
+        "text": "Picks items and extras, and orders at the table, for takeaway or for delivery to their address."
+      },
+      "receive": {
+        "title": "The order reaches you",
+        "text": "It shows up on your orders screen at once, and the guest follows it until it is ready or delivered."
+      }
     }
   },
   "menu": {
@@ -1192,7 +1175,9 @@
     "printHint": "{n} cards. Six per A4 page.",
     "printNow": "Print",
     "scanToOrder": "Scan to order",
-    "printMenuWord": "Menu"
+    "printMenuWord": "Menu",
+    "tableQrLocked": "Table codes are used for taking orders and are not in your current plan. The menu code above works as usual.",
+    "tableQrLockedCta": "See plans"
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -1280,7 +1265,18 @@
     "rateTitle": "How was your order?",
     "rateHint": "Rate it from 1 to 5 stars.",
     "rateThanks": "Thanks for rating!",
-    "rateStar": "{n} of 5"
+    "rateStar": "{n} of 5",
+    "soldOutRemoved": "An item sold out, so we took it out of your order.",
+    "deliveryAreaLabel": "We deliver to",
+    "addrArea": "Area",
+    "addrAreaPh": "e.g. Smouha",
+    "addrStreet": "Street and building number",
+    "addrStreetPh": "e.g. 12 Fawzy Moaz St.",
+    "addrFloor": "Floor and flat",
+    "addrFloorPh": "e.g. 3rd floor, flat 7",
+    "addrLandmark": "Landmark (optional)",
+    "addrLandmarkPh": "e.g. next to the pharmacy",
+    "deliveryMinNote": "Minimum delivery order {amount}"
   },
   "orders": {
     "title": "Orders",
@@ -1301,7 +1297,9 @@
       "preparing": "Preparing",
       "ready": "Ready",
       "served": "Served",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "outForDelivery": "Out for delivery",
+      "delivered": "Delivered"
     },
     "branchMissing": "That branch no longer exists.",
     "tooMany": "That order is too large.",
@@ -1324,10 +1322,15 @@
     "deliveryFee": "Delivery fee",
     "nameRequired": "Enter your name.",
     "phoneRequired": "Invalid mobile number. Use this format: {example}",
-    "addressRequired": "Enter the full delivery address.",
+    "addressRequired": "Enter the area, street and building number.",
     "deliveryOff": "Delivery is not available right now.",
     "ordersOff": "This place isn't taking online orders right now. Please order from the staff.",
-    "tooManyOpen": "There are already several orders in progress for this table or number. Wait until one is done, or ask a waiter."
+    "tooManyOpen": "There are already several orders in progress for this table or number. Wait until one is done, or ask a waiter.",
+    "cartEmpty": "Your cart is empty. Add an item first.",
+    "itemGone": "An item in your order sold out. Go back to the menu and pick another.",
+    "deliveryMin": "The minimum delivery order is {amount}. Add a few more items.",
+    "markOutForDelivery": "Out for delivery",
+    "markDelivered": "Delivered"
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -1338,8 +1341,8 @@
     "welcome": "Welcome message",
     "welcomePlaceholder": "Welcome to…",
     "currency": "Price display",
-    "currencySymbol": "Symbol (SAR 84)",
-    "currencyCode": "Code (SAR 84)",
+    "currencySymbol": "Symbol ({example})",
+    "currencyCode": "Code ({example})",
     "showCalories": "Show calories",
     "showPrepTime": "Show prep time",
     "ordersEnabled": "Accept orders from the menu",
@@ -1381,10 +1384,18 @@
     "coverUpload": "Upload",
     "coverRemove": "Remove picture",
     "coverType": "Use a PNG or JPG picture.",
-    "coverSize": "The picture is larger than 4 MB."
+    "coverSize": "The picture is larger than 4 MB.",
+    "ordersTitle": "Orders and delivery",
+    "deliveryMin": "Minimum delivery order",
+    "deliveryMinHint": "Before the delivery fee. Leave empty for no minimum.",
+    "deliveryArea": "Delivery areas",
+    "deliveryAreaPlaceholder": "e.g. Smouha, Gleem and Sidi Gaber",
+    "deliveryAreaHint": "Shown to the customer while typing the address.",
+    "ordersLocked": "Orders, delivery and the waiter button are not in your current plan.",
+    "ordersLockedCta": "See plans"
   },
   "cashierSettings": {
-    "title": "Cashier settings",
+    "title": "Order settings",
     "subtitle": "Sound, printing and order numbering",
     "sound": "Order sound alert",
     "autoAccept": "Auto-accept new orders",
@@ -1396,8 +1407,8 @@
     "printing80": "80 mm printer",
     "printing58": "58 mm printer",
     "currency": "Price display",
-    "currencySymbol": "Symbol (SAR 84)",
-    "currencyCode": "Code (SAR 84)",
+    "currencySymbol": "Symbol ({example})",
+    "currencyCode": "Code ({example})",
     "save": "Save",
     "saved": "Saved"
   },
@@ -1473,5 +1484,18 @@
     "title": "This page doesn't exist",
     "body": "The link may be mistyped, or the page was removed.",
     "home": "Home"
+  },
+  "planLock": {
+    "orders": {
+      "title": "Orders are not in your plan",
+      "text": "Table, takeaway and delivery orders, the waiter button and the orders screen come with the Menu & Orders plan and the Full plan."
+    },
+    "loyalty": {
+      "title": "Loyalty is not in your plan",
+      "text": "Points or stamp cards, recording points and the customer list come with the Full plan."
+    },
+    "blockedTitle": "Your subscription has ended",
+    "blockedText": "This screen is paused until you renew. All your data is kept.",
+    "cta": "See plans"
   }
 }

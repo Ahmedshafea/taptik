@@ -2,6 +2,7 @@
 
 import { vercelBaseUrl } from '@/lib/app-url';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { sendInviteEmail } from '@/lib/email';
@@ -147,6 +148,7 @@ export async function saveStaffRolesAction(formData: FormData): Promise<void> {
     await updateStaffRole(staff.merchant_id, id, role);
   }
   revalidatePath('/staff');
+  redirect('/staff?saved=1');
 }
 
 /**

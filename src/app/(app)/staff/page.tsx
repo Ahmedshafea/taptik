@@ -15,8 +15,9 @@ export const dynamic = 'force-dynamic';
 const selectClass =
   'flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
-export default async function StaffPage() {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const { staff } = await requireRole(['owner', 'manager']);
+  const { saved } = await searchParams;
   const t = await getTranslations('staff');
   const tCommon = await getTranslations('common');
   const tRoles = await getTranslations('roles');
@@ -38,6 +39,7 @@ export default async function StaffPage() {
           </form>
           <InviteDialog branches={branches.filter((branch) => branch.is_active)} canInviteOwner={staff.role === 'owner'} />
         </div>
+        {saved ? <p role="status" className="w-full text-sm text-emerald-700">{t('rolesSaved')}</p> : null}
       </div>
 
       <Card>
@@ -70,10 +72,11 @@ export default async function StaffPage() {
                       {row.email}
                     </TableCell>
                     <TableCell>
-                      {isSelf ? (
+                      {isSelf || (row.role === 'owner' && staff.role !== 'owner') ? (
                         <Badge variant="outline">{tRoles(row.role)}</Badge>
                       ) : (
                         <select
+                          key={`${row.id}-${row.role}`}
                           name={`role_${row.id}`}
                           form="staff-roles-form"
                           defaultValue={row.role}
@@ -113,7 +116,7 @@ export default async function StaffPage() {
                             copiedLabel={t('copied')}
                           />
                         ) : null}
-                        {!isSelf && row.status !== 'invited' ? (
+                        {!isSelf && row.status !== 'invited' && (row.role !== 'owner' || staff.role === 'owner') ? (
                           <form action={setStaffStatusAction}>
                             <input type="hidden" name="id" value={row.id} />
                             <input type="hidden" name="status" value={row.status === 'active' ? 'disabled' : 'active'} />

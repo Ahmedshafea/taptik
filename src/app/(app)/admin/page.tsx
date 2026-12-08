@@ -7,19 +7,22 @@ import { WalletPanel } from './wallet-panel';
 import { AddSettingForm, SettingRow } from './setting-row';
 import { mailProvider } from '@/lib/email';
 import { getPlatformSetting } from '@/lib/repo';
-import { saveMailAction, testMailAction } from './actions';
+import { saveMailAction, saveSupportWhatsappAction, testMailAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ mail?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ mail?: string; whatsapp?: string }> }) {
   await requirePlatformAdmin();
-  const mailStatus = (await searchParams).mail ?? '';
+  const sp = await searchParams;
+  const mailStatus = sp.mail ?? '';
   const t = await getTranslations('admin');
 
   // the mail keys have their own card below
-  const settings = (await listPlatformSettings()).filter((setting) => !['smtp_user', 'smtp_pass'].includes(setting.key));
+  const settings = (await listPlatformSettings()).filter((setting) => !['smtp_user', 'smtp_pass', 'support_whatsapp'].includes(setting.key));
   const provider = await mailProvider();
   const smtpUser = (await getPlatformSetting('smtp_user')) ?? '';
+  const supportWhatsapp = (await getPlatformSetting('support_whatsapp')) ?? '';
+  const whatsappStatus = String(sp.whatsapp ?? '');
   const mailMessage = mailStatus.startsWith('test_failed')
     ? t('mailTestFailed')
     : ['saved', 'test_ok', 'bad_address', 'no_pass'].includes(mailStatus)
@@ -56,6 +59,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ))
           )}
           <p className="hint-text py-2">{t('maskedNote')}</p>
+        </CardContent>
+      </Card>
+
+      <Card id="whatsapp">
+        <CardHeader>
+          <CardTitle className="text-base">{t('whatsappTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p className="hint-text">{t('whatsappHelp')}</p>
+          {whatsappStatus === 'saved' ? <p className="text-emerald-700">{t('whatsappSaved')}</p> : null}
+          {whatsappStatus === 'bad' ? <p className="error-text">{t('whatsappBad')}</p> : null}
+          <form action={saveSupportWhatsappAction} className="flex flex-wrap items-end gap-2">
+            <input name="support_whatsapp" dir="ltr" defaultValue={supportWhatsapp} placeholder="201001234567" inputMode="tel" className="h-9 w-56 rounded-md border bg-background px-3 text-sm" />
+            <button type="submit" className="h-9 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t('save')}</button>
+          </form>
         </CardContent>
       </Card>
 

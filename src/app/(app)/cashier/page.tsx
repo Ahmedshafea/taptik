@@ -27,14 +27,16 @@ import {
 } from './actions';
 import { CardScanner } from './scanner';
 import { InstallPrompt } from './install-prompt';
+import { PlanLocked } from '@/components/plan-locked';
+import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Cashier',
+  title: 'تسجيل النقاط',
   manifest: '/cashier/manifest.webmanifest',
   icons: { apple: '/api/icon?size=192&bg=0f172a' },
-  appleWebApp: { capable: true, title: 'Cashier', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'سفرة', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {
@@ -89,6 +91,12 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
         )}
       </div>
     );
+  }
+
+  if (!entitlement.features.includes('loyalty')) {
+    // a plan without loyalty: staff land on the orders board instead
+    if (staff.role === 'cashier' && entitlement.features.includes('orders')) redirect('/orders');
+    return <PlanLocked feature="loyalty" />;
   }
 
   const allPrograms = await listPrograms(merchant.id);

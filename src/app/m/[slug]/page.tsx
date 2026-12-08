@@ -12,6 +12,7 @@ import { isMenuTemplateId, menuTemplateById, menuTemplateCss } from '@/lib/menu-
 import { joinPath } from '@/lib/slug';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { MenuOrder } from './menu-order';
+import { getEntitlement } from '@/lib/billing/entitlements';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,10 @@ export default async function PublicMenuPage({
 
   const theme = themeById(await getMerchantTheme(menu.merchant.id));
   const { menu: menuSettings } = await getAppSettings(menu.merchant.id);
+  // what the shop's plan includes: ordering (with delivery) and loyalty are paid extras
+  const plan = await getEntitlement(menu.merchant.id);
+  const canOrder = plan.features.includes('orders') && menuSettings.ordersEnabled;
+  const canJoin = plan.features.includes('loyalty');
   const tables = await listBranchTables(menu.merchant.id, menu.branch.id);
   const hours = openState(menuSettings.opensAt, menuSettings.closesAt, menu.merchant.timezone);
   // The owner's chosen template; ?preview=<id> shows another one without saving it.
@@ -65,16 +70,18 @@ export default async function PublicMenuPage({
       <style dangerouslySetInnerHTML={{ __html: `:root{${menuTemplateCss(template)}}` }} />
       <main className="w-full pb-12">
         <MenuOrder
-          menu={menu}
+          menu={canJoin ? menu : { ...menu, loyalty_slug: null }}
           brand={brand}
           dark={dark}
           onBrandText={brandText}
           locale={locale}
           showCalories={menuSettings.showCalories}
           showPrepTime={menuSettings.showPrepTime}
-          ordersEnabled={menuSettings.ordersEnabled}
-          deliveryEnabled={menuSettings.deliveryEnabled}
+          ordersEnabled={canOrder}
+          deliveryEnabled={canOrder && menuSettings.deliveryEnabled}
           deliveryFee={menuSettings.deliveryFee}
+          deliveryMin={menuSettings.deliveryMin}
+          deliveryArea={menuSettings.deliveryArea}
           tables={tables}
           initialTable={tableParam}
           welcome={menuSettings.welcome}
@@ -89,11 +96,11 @@ export default async function PublicMenuPage({
           template={template}
           cover={menuSettings.coverUrl || null}
         />
-        {menu.sections.length === 0 ? (
+        {menu.sections.every((section) => section.items.length === 0) ? (
           <p className={`px-5 py-16 text-center text-sm ${skin.muted}`}>{t('empty')}</p>
         ) : null}
 
-        {menu.loyalty_slug ? (
+        {menu.loyalty_slug && canJoin ? (
           <div className="mx-auto mt-10 w-full max-w-6xl px-4 sm:px-8">
           <section className={`flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between ${skin.divider}`}
             style={{ backgroundColor: `${brand}14` }}

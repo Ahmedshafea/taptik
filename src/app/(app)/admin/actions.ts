@@ -11,6 +11,7 @@ import { getTranslations } from 'next-intl/server';
 import { one } from '@/lib/db';
 import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
+import { activateManually } from '@/lib/billing/service';
 import {
   createPlatformLink,
   getStaffByUserId,
@@ -313,4 +314,36 @@ export async function ownerResetLinkAction(_prev: LinkState, formData: FormData)
   if (!owner) return { error: t('noOwnerAccount') };
   const token = await createPasswordReset(owner.user_id);
   return { link: `${(await getAppBaseUrl()).replace(/\/$/, '')}/reset-password/${token}` };
+}
+
+/** The WhatsApp number shops are told to message to start or change a plan. */
+export async function saveSupportWhatsappAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin();
+  const digits = String(formData.get('support_whatsapp') ?? '').replace(/[^\d+]/g, '');
+  if (!digits) await deletePlatformSetting('support_whatsapp');
+  else if (!/^\+?\d{8,15}$/.test(digits)) redirect('/admin?whatsapp=bad#whatsapp');
+  else await savePlatformSetting({ key: 'support_whatsapp', label: 'WhatsApp (plans)', value: digits, isSecret: false, userId: user.id });
+  revalidatePath('/admin');
+  revalidatePath('/billing');
+  redirect('/admin?whatsapp=saved#whatsapp');
+}
+
+/**
+ * Records a payment taken by hand and runs the shop's plan for the months
+ * paid. The amount is what was received; empty means the list price.
+ */
+export async function activateMerchantAction(formData: FormData): Promise<void> {
+  await requirePlatformAdmin();
+  const merchantId = String(formData.get('merchant_id') ?? '');
+  const planId = String(formData.get('plan_id') ?? '');
+  const months = Number(formData.get('months') ?? 1);
+  const rawAmount = String(formData.get('amount') ?? '').trim();
+  const amount = rawAmount === '' ? Number.NaN : Number(rawAmount.replace(',', '.'));
+  try {
+    await activateManually(merchantId, planId, months, amount);
+  } catch {
+    redirect('/admin/merchants?activated=failed');
+  }
+  revalidatePath('/admin/merchants');
+  redirect('/admin/merchants?activated=1');
 }

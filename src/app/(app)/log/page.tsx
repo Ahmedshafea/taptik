@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { featureBlockReason } from '@/lib/billing/entitlements';
+import { PlanLocked } from '@/components/plan-locked';
 
 export const dynamic = 'force-dynamic';
 const SHOW = 200;
@@ -13,6 +15,8 @@ const SHOW = 200;
 export default async function LogPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { merchant } = await requireRole(['owner', 'manager']);
+  const planLock = await featureBlockReason(merchant.id, 'loyalty');
+  if (planLock) return <PlanLocked feature="loyalty" blocked={planLock === 'subscription_blocked'} />;
   const t = await getTranslations('log');
   const tErrors = await getTranslations('errors');
   const locale = await getLocale();
@@ -45,6 +49,8 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
         <h1 className="page-title">{t('title')}</h1>
         <p className="page-subtitle">{t('subtitle')}</p>
       </div>
+      {sp.msg === 'plan_feature' ? <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t('exportPlan')}</p> : null}
+      {sp.msg === 'subscription_blocked' ? <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">{t('exportBlocked')}</p> : null}
 
       <form action="/log" className="flex flex-wrap items-end gap-3" data-testid="log-filters">
         <label className="text-xs text-muted-foreground">
@@ -86,7 +92,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
           </select>
         </label>
         <Button type="submit" size="sm" variant="outline">
-          OK
+          {t('applyFilters')}
         </Button>
         <Button asChild size="sm">
           <a href={exportHref} data-testid="csv-export">

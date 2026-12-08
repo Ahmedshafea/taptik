@@ -10,6 +10,7 @@ import { NavLinks, type NavItem, type NavSection } from '@/components/nav-links'
 import { ProductMark } from '@/components/product-mark';
 import { productName } from '@/lib/product';
 import type { Merchant, Staff } from '@/lib/types';
+import { getWalletState } from '@/lib/wallet/config';
 
 type RoleItem = NavItem & { roles: string[] };
 
@@ -51,8 +52,11 @@ export default async function AppShell({
     { href: '/settings/cashier', label: t('cashierSettings'), icon: 'cashier', roles: ['owner'] },
   ];
 
+  // wallet messages make sense only once Google Wallet is set up on the platform
+  const walletReady = (await getWalletState()).configured;
   const pick = (hrefs: string[]): NavItem[] =>
     hrefs
+      .filter((href) => href !== '/messages' || walletReady)
       .map((href) => all.find((item) => item.href === href))
       .filter((item): item is RoleItem => Boolean(item) && item!.roles.includes(staff.role))
       .map(({ href, label, icon }) => ({ href, label, icon }));
@@ -61,7 +65,7 @@ export default async function AppShell({
   const sections: NavSection[] = (
     [
       { key: 'home', label: t('dashboard'), icon: 'dashboard', href: '/dashboard', hrefs: ['/dashboard'] },
-      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/cashier', '/log'] },
+      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders'] },
       { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/qr'] },
       { key: 'branches', label: t('branches'), icon: 'branches', href: '/branches', hrefs: ['/branches'] },
       { key: 'team', label: t('staff'), icon: 'staff', href: '/staff', hrefs: ['/staff'] },
@@ -69,8 +73,8 @@ export default async function AppShell({
         key: 'loyalty',
         label: t('loyaltyAddon'),
         icon: 'programs',
-        href: '/programs',
-        hrefs: ['/programs', '/customers'],
+        href: '/cashier',
+        hrefs: ['/cashier', '/customers', '/programs', '/log'],
       },
       {
         key: 'settings',
