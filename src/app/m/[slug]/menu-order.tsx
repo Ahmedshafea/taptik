@@ -1,52 +1,31 @@
 'use client';
 
+import { isMenuIcon, menuIcon } from '@/lib/menu-icons';
 import { formatMoney } from '@/lib/format';
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { isValidPhone, phonePlaceholder } from '@/lib/phone';
 import { DEFAULT_MENU_TEMPLATE, menuTemplateById, ordinalAr, type MenuTemplate } from '@/lib/menu-templates';
 import { useTranslations } from 'next-intl';
 import {
-  CakeSlice,
   Clock,
-  Coffee,
-  CupSoda,
-  EggFried,
-  Flame,
   Gift,
   MapPin,
   Minus,
   Phone,
-  Pizza,
   Plus,
   Search,
   Sparkles,
   Star,
-  Salad,
-  Sandwich,
   ShoppingBag,
   Trash2,
   ChevronLeft,
   ChevronRight,
   Utensils,
-  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import type { MenuItem, MenuOptionGroup, PublicMenu } from '@/lib/types';
 import { placeOrderAction, type OrderState } from './order-actions';
 
-const ICONS: Record<string, typeof Coffee> = {
-  coffee: Coffee,
-  cold: CupSoda,
-  tea: CupSoda,
-  food: UtensilsCrossed,
-  sandwich: Sandwich,
-  dessert: CakeSlice,
-  salad: Salad,
-  grill: Flame,
-  pizza: Pizza,
-  breakfast: EggFried,
-  other: Utensils,
-};
 
 const EMPTY: OrderState = {};
 
@@ -259,8 +238,10 @@ export function MenuOrder({
   // the shop's colour, softened, for tiles and selected states
   const brandSoft = `${brand}1f`;
   const brandLine = `${brand}55`;
-  const sectionIcon = (section: PublicMenu['sections'][number]) => ICONS[section.icon ?? 'other'] ?? Utensils;
+  const sectionIcon = (section: PublicMenu['sections'][number]) => menuIcon(section.icon ?? 'other');
   const iconForItem = (item: MenuItem) => {
+    // the item's own icon first, then its section's
+    if (isMenuIcon(item.icon)) return menuIcon(item.icon);
     const section = menu.sections.find((entry) => entry.id === item.section_id);
     return section ? sectionIcon(section) : Utensils;
   };

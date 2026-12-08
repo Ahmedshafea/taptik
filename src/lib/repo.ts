@@ -1381,6 +1381,7 @@ function mapMenuItem(row: Record<string, unknown>): MenuItem {
     description_en: (row.description_en as string) ?? null,
     price: Number(row.price ?? 0),
     image_url: (row.image_url as string) ?? null,
+    icon: (row.icon as string) ?? null,
     badge: row.badge === 'new' || row.badge === 'featured' ? row.badge : null,
     prep_minutes: row.prep_minutes === null || row.prep_minutes === undefined ? null : Number(row.prep_minutes),
     calories: row.calories === null || row.calories === undefined ? null : Number(row.calories),
@@ -1522,6 +1523,8 @@ export interface MenuItemInput {
   badge?: 'new' | 'featured' | null;
   prep_minutes?: number | null;
   calories?: number | null;
+  /** A key from lib/menu-icons, or null to use the section's icon. */
+  icon?: string | null;
 }
 
 async function assertSection(merchantId: string, sectionId: string): Promise<void> {
@@ -1542,8 +1545,8 @@ export async function createMenuItem(merchantId: string, input: MenuItemInput): 
   const itemId = newId();
   await run(
     `insert into menu_items (id, merchant_id, section_id, name_ar, name_en, description_ar, description_en, price,
-                             image_url, badge, prep_minutes, calories, is_available, sort_order, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, ?, ?, ?)`,
+                             image_url, badge, prep_minutes, calories, is_available, sort_order, created_at, updated_at, icon)
+     values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       itemId,
       merchantId,
@@ -1560,6 +1563,7 @@ export async function createMenuItem(merchantId: string, input: MenuItemInput): 
       Number(last?.n ?? 0) + 1,
       time,
       time,
+      input.icon ?? null,
     ]
   );
   return itemId;
@@ -1573,7 +1577,7 @@ export async function updateMenuItem(
   await run(
     `update menu_items
         set name_ar = ?, name_en = ?, description_ar = ?, description_en = ?, price = ?, badge = ?,
-            prep_minutes = ?, calories = ?, is_available = ?, updated_at = ?
+            prep_minutes = ?, calories = ?, is_available = ?, icon = ?, updated_at = ?
       where id = ? and merchant_id = ?`,
     [
       input.name_ar,
@@ -1585,6 +1589,7 @@ export async function updateMenuItem(
       input.prep_minutes ?? null,
       input.calories ?? null,
       input.is_available ? 1 : 0,
+      input.icon ?? null,
       ts(),
       itemId,
       merchantId,

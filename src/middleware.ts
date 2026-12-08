@@ -23,6 +23,7 @@ const PROTECTED_PREFIXES = [
   '/staff',
   '/onboarding',
   '/receipt',
+  '/print',
 ];
 const SESSION_COOKIE = 'loyalty_session';
 

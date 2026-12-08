@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl';
 import { ImagePlus, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { IconPicker } from '@/components/icon-picker';
 import type { MenuItem } from '@/lib/types';
 import { saveItemAction, type MenuState } from '../actions';
 
@@ -167,6 +168,11 @@ export function ItemModal({
             </button>
           ) : null}
           {removePhoto ? <input type="hidden" name="remove_image" value="1" /> : null}
+
+          <div>
+            <IconPicker defaultValue={item?.icon ?? null} allowNone noneLabel={t('itemIconNone')} label={t('itemIcon')} />
+            <p className="hint-text mt-1">{t('itemIconHint')}</p>
+          </div>
 
           <div className="field">
             <Label htmlFor="section_id">{t('sectionFilter')}</Label>

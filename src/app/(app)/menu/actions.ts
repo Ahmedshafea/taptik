@@ -1,5 +1,6 @@
 'use server';
 
+import { isMenuIcon } from '@/lib/menu-icons';
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/auth';
 import { saveLogo } from '@/lib/uploads';
@@ -44,7 +45,7 @@ export async function addSectionAction(_prev: MenuState, formData: FormData): Pr
   const nameEn = str(formData, 'name_en');
   if (!nameAr) return { error: 'menu.sectionNameRequired' };
 
-  await createMenuSection(staff.merchant_id, { name_ar: nameAr, name_en: nameEn || null, icon: str(formData, 'icon') || null });
+  await createMenuSection(staff.merchant_id, { name_ar: nameAr, name_en: nameEn || null, icon: isMenuIcon(str(formData, 'icon')) ? str(formData, 'icon') : null });
   revalidatePath('/menu');
   revalidatePath('/menu/items');
   return { ok: true };
@@ -61,7 +62,7 @@ export async function renameSectionAction(_prev: MenuState, formData: FormData):
   await updateMenuSection(staff.merchant_id, id, {
     name_ar: nameAr,
     name_en: nameEn || null,
-    icon: str(formData, 'icon') || null,
+    icon: isMenuIcon(str(formData, 'icon')) ? str(formData, 'icon') : null,
   });
   revalidatePath('/menu');
   revalidatePath('/menu/items');
@@ -115,6 +116,7 @@ export async function saveItemAction(_prev: MenuState, formData: FormData): Prom
     badge,
     prep_minutes: intOf(str(formData, 'prep_minutes')),
     calories: intOf(str(formData, 'calories')),
+    icon: isMenuIcon(str(formData, 'icon')) ? str(formData, 'icon') : null,
   };
 
   let itemId = id;

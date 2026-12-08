@@ -219,6 +219,8 @@ export interface MenuItem {
   description_en: string | null;
   price: number;
   image_url: string | null;
+  /** Icon key from lib/menu-icons; null means the section's icon. */
+  icon: string | null;
   badge: 'new' | 'featured' | null;
   prep_minutes: number | null;
   calories: number | null;
