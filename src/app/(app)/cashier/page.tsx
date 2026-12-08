@@ -324,7 +324,7 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
             const rewards = (program?.rewards ?? []).filter((reward) => reward.is_active && reward.cost_points > 0);
             const stampAffordable = required > 0 && card.stamps >= required;
 
-            const rewardRows: { id: string | null; title: string; costText: string; disabled: boolean }[] = isStamps
+            const rewardRows: { id: string | null; title: string; costText: string; disabled: boolean; short: string | null }[] = isStamps
               ? required > 0
                 ? [
                     {
@@ -332,6 +332,7 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                       title: card.reward_title ?? t('reward'),
                       costText: t('rewardCostStamps', { stamps: required }),
                       disabled: !stampAffordable,
+                      short: stampAffordable ? null : t('needMoreStamps', { n: required - card.stamps }),
                     },
                   ]
                 : []
@@ -341,6 +342,7 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                     title: reward.title,
                     costText: t('rewardCostPoints', { points: reward.cost_points }),
                     disabled: card.points < reward.cost_points,
+                    short: card.points < reward.cost_points ? t('needMorePoints', { n: reward.cost_points - card.points }) : null,
                   }))
                 : card.reward_cost_points > 0
                   ? [
@@ -349,6 +351,7 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                         title: card.reward_title ?? t('reward'),
                         costText: t('rewardCostPoints', { points: card.reward_cost_points }),
                         disabled: card.points < card.reward_cost_points,
+                        short: card.points < card.reward_cost_points ? t('needMorePoints', { n: card.reward_cost_points - card.points }) : null,
                       },
                     ]
                   : [];
@@ -483,7 +486,12 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                               <p className="text-sm font-medium">{row.title}</p>
                               <p className="text-xs text-muted-foreground">{row.costText}</p>
                             </div>
-                            {confirming ? null : (
+                            {confirming ? null : row.short ? (
+                              // not reachable yet: say how far, instead of offering a reward that can't be given
+                              <span data-testid="reward-short" className="shrink-0 rounded-md bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
+                                {row.short}
+                              </span>
+                            ) : (
                               <form action="/cashier" method="get">
                                 <input type="hidden" name="q" value={query} />
                                 <input type="hidden" name="branch" value={branchChoice ?? ''} />

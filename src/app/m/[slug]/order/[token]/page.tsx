@@ -10,6 +10,7 @@ import { getAppSettings, getMerchantTheme } from '@/lib/repo';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { menuThemeCss, themeById } from '@/lib/themes';
 import { formatMoney } from '@/lib/format';
+import { merchantTimeZone } from '@/lib/timezone';
 import { LiveRefresh } from '@/components/live-refresh';
 
 export const dynamic = 'force-dynamic';
@@ -87,7 +88,8 @@ export default async function OrderStatusPage({
           </span>
           <span className="flex items-center gap-1 text-[11px]" style={{ color: theme.menu.muted }}>
             <Clock className="h-3.5 w-3.5" />
-            {new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', numberingSystem: 'latn' }).format(
+            {/* the shop's own clock: the server runs in UTC */}
+            {new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', numberingSystem: 'latn', timeZone: merchantTimeZone(menu?.merchant) }).format(
               new Date(order.created_at)
             )}
           </span>
@@ -132,7 +134,7 @@ export default async function OrderStatusPage({
                   </span>
                 ) : null}
               </span>
-              <span dir="ltr" className="font-semibold">{formatMoney(item.unit_price * item.qty, order.currency ?? "SAR", locale)}</span>
+              <span dir="ltr" className="font-semibold">{formatMoney(item.unit_price * item.qty, order.currency ?? 'EGP', locale)}</span>
             </li>
           ))}
         </ul>
@@ -140,12 +142,12 @@ export default async function OrderStatusPage({
         {order.delivery_fee > 0 ? (
           <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs" style={{ borderColor: theme.menu.border, color: theme.menu.muted }}>
             <span>{t('deliveryFee')}</span>
-            <span dir="ltr">{formatMoney(order.delivery_fee, order.currency ?? 'SAR', locale)}</span>
+            <span dir="ltr">{formatMoney(order.delivery_fee, order.currency ?? 'EGP', locale)}</span>
           </div>
         ) : null}
         <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm font-bold" style={{ borderColor: theme.menu.border }}>
           <span>{t('total')}</span>
-          <span dir="ltr">{formatMoney(order.total, order.currency ?? "SAR", locale)}</span>
+          <span dir="ltr">{formatMoney(order.total, order.currency ?? 'EGP', locale)}</span>
         </div>
         <p className="mt-2 text-[11px]" style={{ color: theme.menu.muted }}>
           {order.mode === 'delivery' ? t('payOnDelivery') : t('payAtCounter')}

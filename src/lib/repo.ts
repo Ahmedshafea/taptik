@@ -1230,14 +1230,23 @@ export async function getCardByCode(code: string): Promise<PublicCard | null> {
   };
 }
 
+/**
+ * Finds the customer from what the cashier typed or scanned: the card number
+ * printed on the card (LY-85F71B4E1FF1, with or without the dash or "LY",
+ * any letter case) or the long code inside the QR.
+ */
 export async function findCustomerByCardCode(merchantId: string, code: string): Promise<Customer | null> {
-  const clean = (code ?? '').trim().toLowerCase();
-  if (!/^[a-f0-9]{16,64}$/.test(clean)) return null;
+  const raw = (code ?? '').trim();
+  const compact = raw.replace(/[\s-]/g, '').toUpperCase();
+  const number = /^(LY)?[0-9A-F]{6,12}$/.test(compact) ? `LY${compact.replace(/^LY/, '')}` : null;
+  const qr = /^[a-f0-9]{16,64}$/i.test(raw) ? raw.toLowerCase() : null;
+  if (!number && !qr) return null;
 
   const row = await one<Record<string, unknown>>(
     `select cu.* from cards c join customers cu on cu.id = c.customer_id and cu.merchant_id = c.merchant_id
-     where c.merchant_id = ? and lower(c.card_code) = ?`,
-    [merchantId, clean]
+     where c.merchant_id = ? and (upper(replace(c.card_number, '-', '')) = ? or lower(c.card_code) = ?)
+     limit 1`,
+    [merchantId, number ?? '', qr ?? '']
   );
   return row ? mapCustomer(row) : null;
 }

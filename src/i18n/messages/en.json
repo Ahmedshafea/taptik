@@ -204,8 +204,8 @@
     "branch": "Branch",
     "branchHint": "A branch is required for the cashier role",
     "invited": "Invite created",
-    "sent": "Invite email sent",
-    "noEmail": "Resend is not configured, copy the link and send it yourself",
+    "sent": "The invite was emailed. If it doesn't arrive, copy the link and send it yourself.",
+    "noEmail": "Email isn't set up, so nothing was sent. Copy the link and send it yourself.",
     "link": "Invite link",
     "resendLink": "New link",
     "you": "You",
@@ -314,7 +314,9 @@
     "phoneOrCodeExample": "Mobile number or card code — e.g. {example}",
     "chooseBranch": "Choose branch",
     "chooseBranchAction": "Choose",
-    "chooseBranchHint": "You have more than one branch. Pick the branch you are working at."
+    "chooseBranchHint": "You have more than one branch. Pick the branch you are working at.",
+    "needMorePoints": "{n} more points needed",
+    "needMoreStamps": "{n} more stamps needed"
   },
   "settings": {
     "title": "Settings",
