@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createOrder, getAppSettings, getPublicMenu, joinProgram, normalizePhone, RepoError, setOrderLoyaltyCard } from '@/lib/repo';
+import { createOrder, getAppSettings, getPublicMenu, joinProgram, normalizePhone, RepoError, setOrderLoyaltyCard, tooManyOpenOrders } from '@/lib/repo';
 import { isValidPhone } from '@/lib/phone';
 import { EXISTING_CARD } from '@/lib/order-card';
 import { limitPublic } from '@/lib/guard';
@@ -31,7 +31,7 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
           .filter((line) => line && typeof line.item_id === 'string' && Number(line.qty) > 0)
           .map((line) => ({
             item_id: line.item_id,
-            qty: Math.min(50, Math.round(Number(line.qty))),
+            qty: Math.min(50, Math.max(1, Math.round(Number(line.qty)))),
             option_ids: Array.isArray(line.option_ids) ? line.option_ids.filter((id) => typeof id === 'string').slice(0, 12) : [],
           }))
       : [];
@@ -56,6 +56,15 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
     if (!isValidPhone(menu.merchant.country, normalizePhone(phone))) return { error: 'orders.phoneRequired' };
   }
   if (mode === 'delivery' && address.length < 5) return { error: 'orders.addressRequired' };
+
+  // a table, or a phone number, can't pile up orders the kitchen hasn't finished
+  if (
+    await tooManyOpenOrders(menu.merchant.id, menu.branch.id, {
+      table: mode === 'dine_in' ? table : null,
+      phone: phone ? normalizePhone(phone) : null,
+    })
+  )
+    return { error: 'orders.tooManyOpen' };
 
   let created: { id: string; order_number: number; tracking_token: string };
   try {

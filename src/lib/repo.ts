@@ -43,7 +43,7 @@ export class RepoError extends Error {
 import { branchBlockReason, DAY_MS, TRIAL_DAYS } from './billing/entitlements';
 import { decodeSlug, isLegacySlug, joinPath, makeSlug } from './slug';
 import { isValidPhone } from './phone';
-import { timeZoneForCountry } from './timezone';
+import { isValidTimeZone, timeZoneForCountry } from './timezone';
 import { parseSettings, type AppSettings } from './app-settings';
 import { zonedDayStart } from './day';
 import { releaseMedia } from './uploads';
@@ -313,7 +313,7 @@ export async function updateMerchant(
   const oldDefault = timeZoneForCountry(current?.country ?? null);
   const keptTheDefault = !current?.timezone || current.timezone === oldDefault;
   const timezone =
-    input.timezone && input.timezone.trim()
+    input.timezone && isValidTimeZone(input.timezone.trim())
       ? input.timezone.trim()
       : keptTheDefault && input.country !== current?.country
         ? timeZoneForCountry(input.country)
@@ -405,9 +405,13 @@ export async function deleteStaff(merchantId: string, staffId: string): Promise<
   await run('delete from staff where id = ? and merchant_id = ?', [staffId, merchantId]);
 }
 
+/** Days an invite link stays valid. */
+export const INVITE_DAYS = 7;
+
 export async function rotateInviteToken(merchantId: string, staffId: string): Promise<void> {
-  await run("update staff set invite_token = ?, updated_at = ? where id = ? and merchant_id = ? and status = 'invited'", [
+  await run("update staff set invite_token = ?, invited_at = ?, updated_at = ? where id = ? and merchant_id = ? and status = 'invited'", [
     newId(),
+    ts(),
     ts(),
     staffId,
     merchantId,
@@ -422,6 +426,8 @@ export async function getInviteByToken(token: string): Promise<(Staff & { mercha
     [token]
   );
   if (!row) return null;
+  // an invite link works for 7 days; the staff page can make a fresh one
+  if (row.status === 'invited' && Date.parse(String(row.invited_at)) < Date.now() - INVITE_DAYS * 86_400_000) return null;
   return { ...mapStaff(row), merchant_name: String(row.merchant_name) };
 }
 
@@ -757,6 +763,9 @@ export interface EarnResult {
   programType: 'points' | 'stamps' | 'cashback';
 }
 
+/** Largest manual points change in one go. */
+export const MAX_POINTS_ADJUSTMENT = 10_000;
+
 export async function adjustPoints(input: {
   merchantId: string;
   cardId: string;
@@ -765,8 +774,14 @@ export async function adjustPoints(input: {
   note: string | null;
   branchId?: string | null;
 }): Promise<void> {
-  if (!input.points) throw new RepoError('points_required');
+  // whole points only, and a sane amount per adjustment
+  if (!Number.isInteger(input.points) || input.points === 0) throw new RepoError('points_required');
+  if (Math.abs(input.points) > MAX_POINTS_ADJUSTMENT) throw new RepoError('points_too_many');
   await withTransaction(async (tx) => {
+    // a branch from the form is kept only if it belongs to this shop
+    const branch = input.branchId
+      ? await selectOne<{ id: string }>(tx, 'select id from branches where id = ? and merchant_id = ?', [input.branchId, input.merchantId])
+      : null;
     // the row stays locked until commit, so two adjustments can't both pass the check on the same balance
     const row = await selectOne<Record<string, unknown>>(tx, 'select * from cards where id = ? and merchant_id = ? for update', [
       input.cardId,
@@ -783,7 +798,7 @@ export async function adjustPoints(input: {
       `insert into transactions (id, merchant_id, card_id, branch_id, staff_id, type, amount, points, stamps,
                                  note, created_at, points_after, stamps_after)
        values (?, ?, ?, ?, ?, 'adjust', 0, ?, 0, ?, ?, ?, ?)`,
-      [newId(), input.merchantId, card.id, input.branchId ?? null, input.staffId, input.points, input.note, time,
+      [newId(), input.merchantId, card.id, branch?.id ?? null, input.staffId, input.points, input.note, time,
         card.points + input.points, card.stamps]
     );
     await mutate(tx, 'update cards set points = points + ?, updated_at = ? where id = ? and merchant_id = ?', [
@@ -2402,6 +2417,8 @@ export async function listBranchTables(merchantId: string, branchId: string): Pr
 
 /** Replaces the branch's table list with the labels the owner typed. */
 export async function saveBranchTables(merchantId: string, branchId: string, labels: string[]): Promise<void> {
+  // the branch comes from a form: it must be one of this shop's
+  if (!(await one('select id from branches where id = ? and merchant_id = ?', [branchId, merchantId]))) return;
   // replace the whole list at once: a failure halfway keeps the old tables
   const time = ts();
   await write([
@@ -2688,4 +2705,27 @@ export async function savePlansAdmin(plans: PlanAdminInput[], currencies: string
   }
 
   await write(statements);
+}
+
+/**
+ * Unfinished orders allowed at once: per phone number, and per table (a table
+ * of friends may order from several phones, so it gets a little more room).
+ */
+export const MAX_OPEN_ORDERS_PER_PHONE = 3;
+export const MAX_OPEN_ORDERS_PER_TABLE = 5;
+
+/** Whether one more order would go over either limit. */
+export async function tooManyOpenOrders(
+  merchantId: string,
+  branchId: string,
+  who: { table: string | null; phone: string | null }
+): Promise<boolean> {
+  const row = await one<{ by_table: number; by_phone: number }>(
+    `select count(*) filter (where ? <> '' and table_label = ?) as by_table,
+            count(*) filter (where ? <> '' and regexp_replace(coalesce(customer_phone, ''), '[\\s()-]', '', 'g') = ?) as by_phone
+       from orders
+      where merchant_id = ? and branch_id = ? and status in ('new', 'preparing', 'ready')`,
+    [who.table ?? '', who.table ?? '', who.phone ?? '', who.phone ?? '', merchantId, branchId]
+  );
+  return Number(row?.by_table ?? 0) >= MAX_OPEN_ORDERS_PER_TABLE || Number(row?.by_phone ?? 0) >= MAX_OPEN_ORDERS_PER_PHONE;
 }

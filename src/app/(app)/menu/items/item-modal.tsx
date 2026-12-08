@@ -114,6 +114,12 @@ export function ItemModal({
                 className="absolute inset-0 cursor-pointer opacity-0"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
+                  // checked here too: a file over the host's request limit never reaches the server
+                  if (file && file.size > 4_000_000) {
+                    window.alert(t('imageTooLarge'));
+                    event.target.value = '';
+                    return;
+                  }
                   if (file) {
                     setPreview(URL.createObjectURL(file));
                     setRemovePhoto(false);

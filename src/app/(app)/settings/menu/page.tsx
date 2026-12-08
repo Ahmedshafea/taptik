@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { getAppSettings, getMerchantTheme, listBranchTables, listBranches, listMenu } from '@/lib/repo';
 import { THEMES, themeById } from '@/lib/themes';
+import { ImageFileInput } from '@/components/image-file-input';
 import { saveCoverAction, saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setMenuTemplateAction, setThemeAction } from '../store-actions';
 import { MENU_TEMPLATES } from '@/lib/menu-templates';
 import { isLegacySlug } from '@/lib/slug';
@@ -106,7 +107,7 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <form action={saveCoverAction} className="flex flex-wrap items-center gap-2">
-              <input name="cover" type="file" accept="image/png,image/jpeg" required className="max-w-full text-xs file:me-2 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-xs" />
+              <ImageFileInput name="cover" maxBytes={4_000_000} tooLarge={t('coverSize')} className="max-w-full text-xs file:me-2 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-xs" />
               <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{t('coverUpload')}</button>
             </form>
             {menu.coverUrl ? (

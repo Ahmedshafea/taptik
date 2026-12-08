@@ -1,3 +1,5 @@
+import { hit } from '@/lib/rate-limit';
+import { clientIp } from '@/lib/security';
 import { qrPng } from '@/lib/png';
 
 export const runtime = 'nodejs';
@@ -10,6 +12,9 @@ function hex(value: string | null, fallback: string) {
 
 /** QR image generated inside the app: no external QR service is called. */
 export async function GET(request: Request) {
+  // each call draws an image: cap it per address (a print sheet of 60 tables stays well under)
+  const limit = await hit('qr', clientIp(request.headers), { windowMs: 60_000, max: 300 });
+  if (!limit.ok) return new Response('too many requests', { status: 429, headers: { 'retry-after': String(limit.retryAfter) } });
   const params = new URL(request.url).searchParams;
   const text = params.get('text') ?? '';
   if (!text || text.length > 800) return new Response('text required', { status: 400 });

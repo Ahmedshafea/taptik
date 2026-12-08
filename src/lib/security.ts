@@ -38,7 +38,7 @@ export function maskPhone(value: string | null | undefined): string | null {
 export function clientIp(headers: Headers): string {
   const behindTrustedProxy = process.env.VERCEL === '1' || process.env.TRUST_PROXY === '1';
   if (!behindTrustedProxy) return 'direct';
-  const real = headers.get('x-real-ip') ?? headers.get('x-vercel-forwarded-for') ?? headers.get('x-forwarded-for');
+  const real = headers.get('x-vercel-forwarded-for') ?? headers.get('x-real-ip') ?? headers.get('x-forwarded-for');
   if (real) return real.split(',')[0]!.trim();
   return 'unknown';
 }

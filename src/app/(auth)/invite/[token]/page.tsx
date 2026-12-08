@@ -22,7 +22,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         <CardContent className="space-y-4 pt-6 text-center">
           <p className="text-sm text-muted-foreground">{t('notFound')}</p>
           <Button asChild variant="outline">
-            <Link href="/login">{t('used')}</Link>
+            <Link href="/login">{t('goLogin')}</Link>
           </Button>
         </CardContent>
       </Card>

@@ -3,13 +3,15 @@ import { one, run } from './db';
 /**
  * Uploaded images (logos, menu item photos) are kept in the database table
  * `media_files` and served back through /api/media/<name>. Serverless hosts
- * such as Vercel have no lasting disk, and the images are small (1.5 MB cap),
- * so one table keeps every deployment self-contained with no extra keys.
+ * such as Vercel have no lasting disk. Uploads are resized and re-encoded as
+ * WebP before they are stored, so each picture takes a few hundred KB at most.
  */
 
-export const MAX_LOGO_BYTES = 1_500_000;
+// Uploads are compressed before they are stored, so the cap only has to stay
+// under Vercel's 4.5 MB request limit.
+export const MAX_LOGO_BYTES = 4_000_000;
 /** Header pictures are wide photos, so they get a little more room. */
-export const MAX_COVER_BYTES = 2_500_000;
+export const MAX_COVER_BYTES = 4_000_000;
 
 const EXTENSIONS: Record<string, 'png' | 'jpg'> = {
   'image/png': 'png',
@@ -32,9 +34,29 @@ export async function saveLogo(file: File, prefix: string, maxBytes = MAX_LOGO_B
   const real = sniffImageType(bytes);
   if (!real) throw new Error('logo_type');
 
-  const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${real}`;
-  await run('insert into media_files (name, content_type, bytes) values (?, ?, ?)', [name, uploadContentType(name), bytes]);
+  const stored = await compressImage(bytes, prefix === 'cover' ? 1600 : 1000);
+  const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.webp`;
+  await run('insert into media_files (name, content_type, bytes) values (?, ?, ?)', [name, uploadContentType(name), stored]);
   return `/api/media/${name}`;
+}
+
+/**
+ * Every upload is re-encoded before it is stored: at most `maxSide` pixels on
+ * its long side, WebP at quality 80 (transparency kept). A 2.5 MB phone photo
+ * comes out around 100-250 KB, so pictures can't fill the database. Images
+ * larger than 40 megapixels are refused rather than decoded.
+ */
+async function compressImage(bytes: Buffer, maxSide: number): Promise<Buffer> {
+  const sharp = (await import('sharp')).default;
+  try {
+    return await sharp(bytes, { limitInputPixels: 40_000_000 })
+      .rotate() // honour the phone's orientation flag before it is dropped
+      .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+  } catch {
+    throw new Error('logo_type');
+  }
 }
 
 /**

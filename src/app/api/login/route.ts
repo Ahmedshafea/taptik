@@ -14,8 +14,10 @@ const FAILURE_THRESHOLD = 5;
 const FAILURE_SPAN_MS = 10 * 60_000;
 const BLOCK_MS = 15 * 60_000;
 /** Per-account cap that does not depend on the caller's address. */
-const ACCOUNT_FAILURE_THRESHOLD = 10;
-const ACCOUNT_FAILURE_SPAN_MS = 15 * 60_000;
+// High on purpose: a low per-account limit lets anyone with two devices lock
+// an owner out. The per-address limit above (5) does the real work.
+const ACCOUNT_FAILURE_THRESHOLD = 50;
+const ACCOUNT_FAILURE_SPAN_MS = 60 * 60_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

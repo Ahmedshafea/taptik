@@ -57,7 +57,8 @@ export async function requestResetAction(_prev: ResetRequestState, formData: For
   // No email went out. The link is never shown to whoever typed the address:
   // that would let anyone reset anyone's password. It is written to the server
   // log for the operator, and shown on the page only by the local dev server.
-  console.warn(`[password-reset] no email provider configured; reset link for ${user.email}: ${link}`);
+  // the link itself is never logged: anyone reading the logs could use it
+  console.warn('[password-reset] email not sent; ask the platform admin for a password link');
   return { ok: true, link: process.env.NODE_ENV === 'development' ? link : null };
 }
 
@@ -81,6 +82,10 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   const fullName = String(formData.get('full_name') ?? '').trim();
   const email = String(formData.get('email') ?? '').trim();
   const password = String(formData.get('password') ?? '');
+
+  // new accounts are the door to the whole service: a few per hour from one address
+  const allowed = await limitPublic('signup', { windowMs: 60 * 60_000, max: 5, dayMax: 20 });
+  if (!allowed.ok) return { error: 'errors.rate_limited' };
 
   if (!email) return { error: 'common.email' };
   const problem = checkPassword(password, email);
