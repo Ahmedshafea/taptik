@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { currentUser } from '@/lib/auth';
-import { completeOnboarding, ensureDefaultBranch, getMerchant, getStaffByUserId } from '@/lib/repo';
+import { completeOnboarding, ensureDefaultBranch, getMerchant, getPlatformSetting, getStaffByUserId, listPlansAdmin } from '@/lib/repo';
+import { listPlans } from '@/lib/billing/entitlements';
+import { planPoints } from '@/lib/plan-points';
+import { CURRENCIES } from '@/lib/countries';
 import { MerchantForm } from './forms';
 
 export const dynamic = 'force-dynamic';
@@ -26,13 +29,26 @@ export default async function OnboardingPage() {
     redirect('/dashboard');
   }
 
+  // the plans to pick from, with prices in every currency and the same lists as the landing page
+  const plans = await listPlans();
+  const priced = await listPlansAdmin(CURRENCIES);
+  const choices = await Promise.all(
+    plans.map(async (plan) => ({
+      id: plan.id,
+      name: plan.name,
+      prices: priced.find((row) => row.id === plan.id)?.prices ?? {},
+      points: await planPoints(plan),
+    }))
+  );
+  const trialDays = Number((await getPlatformSetting('trial_days')) ?? 0) || 0;
+
   return (
     <div className="space-y-5">
       <div className="space-y-1 text-center">
         <h1 className="text-xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
-      <MerchantForm defaultName={user.full_name ?? ''} locale={locale} />
+      <MerchantForm defaultName={user.full_name ?? ''} locale={locale} plans={choices} trialDays={trialDays} />
     </div>
   );
 }

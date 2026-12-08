@@ -125,7 +125,12 @@
     "finish": "Save branch and start",
     "already": "Merchant already registered",
     "menuLink": "Menu link (English)",
-    "menuLinkHint": "Shown in your menu link and QR code, e.g. saber-cafe."
+    "menuLinkHint": "Shown in your menu link and QR code, e.g. saber-cafe.",
+    "choosePlan": "Choose your plan",
+    "month": "month",
+    "priceSoon": "Price soon",
+    "trialNote": "You start with a free {n}-day trial on this plan. You can change it later.",
+    "activationNote": "Set up your menu after signing up; it opens to guests once we activate your plan after the transfer."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -574,7 +579,19 @@
     "stopConfirm": "Stop the subscription of {name} now? Guests lose the menu; data stays.",
     "stopped": "Subscription stopped.",
     "branchCount": "Has {n, plural, =1 {one branch} other {# branches}},",
-    "branchTooMany": "over the limit of: {plans}."
+    "branchTooMany": "over the limit of: {plans}.",
+    "signupTitle": "Signup and free trial",
+    "trialDays": "Trial days",
+    "notifyEmail": "New signup email",
+    "notifyEmailPlaceholder": "Empty: the platform admin email",
+    "signupSaved": "Saved.",
+    "signupBadEmail": "An email address is not valid.",
+    "trialOn": "Trial on: every new shop gets {n} days on the plan it picks.",
+    "trialOff": "Trial off (0): every new shop waits for your activation.",
+    "notifyHelp": "You get an email for every new shop: its name, owner and chosen plan. Separate several addresses with commas.",
+    "startTrial": "Start trial",
+    "trialStarted": "Trial started.",
+    "wants": "wants {plan}"
   },
   "programs": {
     "title": "Loyalty programs",
@@ -904,7 +921,8 @@
     "whatsappCta": "Message us on WhatsApp",
     "whatsappText": "I want to subscribe or change the plan for {shop}",
     "whatsappSoon": "Contact us and we will activate your plan.",
-    "pendingNote": "Your account is ready to set up the menu and branches. The menu opens to guests once we activate your plan after the transfer."
+    "pendingNote": "Your account is ready to set up the menu and branches. The menu opens to guests once we activate your plan after the transfer.",
+    "requested": "{plan} (waiting for activation)"
   },
   "landing": {
     "metaTitle": "Sufra | Digital menu, orders and delivery for restaurants, no commission",
@@ -923,7 +941,9 @@
       "ctaPrimary": "Sign up your restaurant",
       "ctaSecondary": "See prices",
       "note": "Sign up and set up your menu; it opens to guests once you activate a plan.",
-      "phonesAlt": "A restaurant menu on a phone"
+      "phonesAlt": "A restaurant menu on a phone",
+      "ctaTrial": "Try {n} days free",
+      "noteTrial": "A {n}-day free trial on the plan you pick, no card needed."
     },
     "alt": {
       "menuClassic": "Menu in the Classic design",
@@ -942,7 +962,8 @@
         "menu": "Just the menu",
         "orders": "Menu + orders and delivery",
         "loyalty": "Everything + loyalty card"
-      }
+      },
+      "noteTrial": "Every plan starts with a free {n}-day trial. After that, pay by transfer (InstaPay or Vodafone Cash). No commission on orders, no contract."
     },
     "faq": {
       "title": "Frequently asked questions",

@@ -7,22 +7,24 @@ import { WalletPanel } from './wallet-panel';
 import { AddSettingForm, SettingRow } from './setting-row';
 import { mailProvider } from '@/lib/email';
 import { getPlatformSetting } from '@/lib/repo';
-import { saveMailAction, saveSupportWhatsappAction, testMailAction } from './actions';
+import { saveMailAction, saveSignupSettingsAction, saveSupportWhatsappAction, testMailAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ mail?: string; whatsapp?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ mail?: string; whatsapp?: string; signup?: string }> }) {
   await requirePlatformAdmin();
   const sp = await searchParams;
   const mailStatus = sp.mail ?? '';
   const t = await getTranslations('admin');
 
   // the mail keys have their own card below
-  const settings = (await listPlatformSettings()).filter((setting) => !['smtp_user', 'smtp_pass', 'support_whatsapp'].includes(setting.key));
+  const settings = (await listPlatformSettings()).filter((setting) => !['smtp_user', 'smtp_pass', 'support_whatsapp', 'trial_days', 'signup_notify_email'].includes(setting.key));
   const provider = await mailProvider();
   const smtpUser = (await getPlatformSetting('smtp_user')) ?? '';
   const supportWhatsapp = (await getPlatformSetting('support_whatsapp')) ?? '';
   const whatsappStatus = String(sp.whatsapp ?? '');
+  const trialDays = Number((await getPlatformSetting('trial_days')) ?? 0) || 0;
+  const notifyEmail = (await getPlatformSetting('signup_notify_email')) ?? '';
   const mailMessage = mailStatus.startsWith('test_failed')
     ? t('mailTestFailed')
     : ['saved', 'test_ok', 'bad_address', 'no_pass'].includes(mailStatus)
@@ -59,6 +61,29 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             ))
           )}
           <p className="hint-text py-2">{t('maskedNote')}</p>
+        </CardContent>
+      </Card>
+
+      <Card id="signup">
+        <CardHeader>
+          <CardTitle className="text-base">{t('signupTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {sp.signup === 'saved' ? <p className="text-emerald-700">{t('signupSaved')}</p> : null}
+          {sp.signup === 'bad_email' ? <p className="error-text">{t('signupBadEmail')}</p> : null}
+          <form action={saveSignupSettingsAction} className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
+            <label className="field">
+              <span className="text-xs font-medium">{t('trialDays')}</span>
+              <input name="trial_days" type="number" min={0} max={90} dir="ltr" defaultValue={trialDays} className="h-9 rounded-md border bg-background px-3 text-sm" />
+            </label>
+            <label className="field">
+              <span className="text-xs font-medium">{t('notifyEmail')}</span>
+              <input name="signup_notify_email" dir="ltr" defaultValue={notifyEmail} placeholder={t('notifyEmailPlaceholder')} className="h-9 rounded-md border bg-background px-3 text-sm" />
+            </label>
+            <button type="submit" className="h-9 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground">{t('save')}</button>
+          </form>
+          <p className="hint-text">{trialDays > 0 ? t('trialOn', { n: trialDays }) : t('trialOff')}</p>
+          <p className="hint-text">{t('notifyHelp')}</p>
         </CardContent>
       </Card>
 

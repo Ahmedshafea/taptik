@@ -202,6 +202,10 @@ export async function createMerchantForUser(input: {
   fullName: string | null;
   /** English menu link chosen at signup; also used for the loyalty join link. */
   slug?: string | null;
+  /** The plan the owner picked at signup (an active plan id; anything else means 'menu'). */
+  planId?: string | null;
+  /** Free trial length set by the platform admin; 0 = no trial, the shop waits for activation. */
+  trialDays?: number;
 }): Promise<string> {
   const existing = await getStaffByUserId(input.userId);
   if (existing) throw new RepoError('already_has_merchant');
@@ -211,6 +215,8 @@ export async function createMerchantForUser(input: {
   const subscriptionId = newId();
   const programId = newId();
   const time = ts();
+  const trialDays = Math.max(0, Math.min(90, Math.round(Number(input.trialDays) || 0)));
+  const trialEnds = trialDays > 0 ? new Date(Date.now() + trialDays * 86_400_000).toISOString() : null;
 
   // Platform admin comes from configuration only: PLATFORM_ADMIN_EMAIL or
   // `npm run admin:grant`. Being the first account to sign up grants nothing.
@@ -262,12 +268,25 @@ export async function createMerchantForUser(input: {
       ],
     },
     {
-      // no free trial: the shop waits for the platform admin to activate a plan
+      // the plan the owner picked; a trial when the admin has one switched on,
+      // otherwise the shop waits for the admin to activate it
       sql: `insert into subscriptions (id, merchant_id, plan_id, plan, status, price_per_month, currency, trial_ends_at,
                                       current_period_start, current_period_end, provider, created_at, updated_at)
-            select ?, ?, p.id, p.id, 'pending', 0, ?, null, ?, null, 'manual', ?, ?
-            from plans p where p.id = 'menu'`,
-      params: [subscriptionId, merchantId, input.currency.toUpperCase(), time, time, time],
+            select ?, ?, p.id, p.id, ?, 0, ?, ?, ?, ?, 'manual', ?, ?
+            from plans p
+            where p.id = coalesce((select id from plans where id = ? and is_active = 1), 'menu')`,
+      params: [
+        subscriptionId,
+        merchantId,
+        trialEnds ? 'trialing' : 'pending',
+        input.currency.toUpperCase(),
+        trialEnds,
+        time,
+        trialEnds,
+        time,
+        time,
+        input.planId ?? 'menu',
+      ],
     },
     {
       sql: `insert into programs (id, merchant_id, name, slug, description, type, currency_per_point, points_per_currency,

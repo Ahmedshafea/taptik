@@ -11,7 +11,7 @@ import { getTranslations } from 'next-intl/server';
 import { one } from '@/lib/db';
 import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
-import { activateManually, stopManually } from '@/lib/billing/service';
+import { activateManually, startTrial, stopManually } from '@/lib/billing/service';
 import {
   createPlatformLink,
   getStaffByUserId,
@@ -355,4 +355,33 @@ export async function stopMerchantAction(formData: FormData): Promise<void> {
   if (merchantId) await stopManually(merchantId);
   revalidatePath('/admin/merchants');
   redirect('/admin/merchants?stopped=1');
+}
+
+/** Free trial length for new signups (0 = off) and who gets the new-signup email. */
+export async function saveSignupSettingsAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin();
+  const days = Math.max(0, Math.min(90, Math.round(Number(formData.get('trial_days') ?? 0) || 0)));
+  await savePlatformSetting({ key: 'trial_days', label: 'Free trial days (0 = off)', value: String(days), isSecret: false, userId: user.id });
+  const emails = String(formData.get('signup_notify_email') ?? '')
+    .split(/[,\s]+/)
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (emails.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) redirect('/admin?signup=bad_email#signup');
+  if (emails.length === 0) await deletePlatformSetting('signup_notify_email');
+  else await savePlatformSetting({ key: 'signup_notify_email', label: 'New signup email to', value: emails.join(', '), isSecret: false, userId: user.id });
+  revalidatePath('/admin');
+  revalidatePath('/');
+  revalidatePath('/onboarding');
+  redirect('/admin?signup=saved#signup');
+}
+
+/** Gives one shop a free trial on the plan chosen in its row. */
+export async function startTrialAction(formData: FormData): Promise<void> {
+  await requirePlatformAdmin();
+  const merchantId = String(formData.get('merchant_id') ?? '');
+  const days = Number(formData.get('days') ?? 14);
+  const planId = String(formData.get('plan_id') ?? '') || null;
+  if (merchantId) await startTrial(merchantId, days, planId);
+  revalidatePath('/admin/merchants');
+  redirect('/admin/merchants?trial=1');
 }

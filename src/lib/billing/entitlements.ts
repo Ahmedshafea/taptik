@@ -23,7 +23,7 @@ export const DAY_MS = 86_400_000;
  *   orders  : ordering from the menu (table, pickup, delivery), per-table QR,
  *             waiter call, the orders board and its log
  *   loyalty : loyalty programmes, recording points, customers, join page
- * A trial unlocks everything.
+ * A trial gives the features of the plan the owner picked.
  */
 export const FEATURES = ['orders', 'loyalty', 'csv_export', 'wallet_messages', 'daily_digest'] as const;
 export type Feature = (typeof FEATURES)[number];
@@ -99,8 +99,8 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
     state,
     planId: row.plan_id,
     planName: row.plan_name,
-    // a trial tries everything; a blocked shop keeps its data but loses the paid extras
-    features: state === 'blocked' ? [] : state === 'trial' ? [...FEATURES] : parseFeatures(row.features),
+    // a trial runs on the plan the owner picked; a blocked shop keeps its data but loses the extras
+    features: state === 'blocked' ? [] : parseFeatures(row.features),
     branchLimit: row.branch_limit === null || row.branch_limit === undefined ? null : Number(row.branch_limit),
     endsAt,
     graceEndsAt: endsAt ? new Date(graceMs).toISOString() : null,

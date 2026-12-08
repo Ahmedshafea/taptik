@@ -86,7 +86,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <Card>
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-            {t('current')}: <span data-testid="plan-name">{ent.planId && ent.state !== 'pending' ? planLabel(ent.planId, ent.planName ?? '—') : '—'}</span>
+            {t('current')}: <span data-testid="plan-name">{ent.planId && ent.state === 'pending' ? t('requested', { plan: planLabel(ent.planId, ent.planName ?? '—') }) : ent.planId ? planLabel(ent.planId, ent.planName ?? '—') : '—'}</span>
             <Badge variant={stateTone} data-testid="access-state" data-state={ent.state}>{t(`state.${ent.state}` as never)}</Badge>
           </CardTitle>
         </CardHeader>

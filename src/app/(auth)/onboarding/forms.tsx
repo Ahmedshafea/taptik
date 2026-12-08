@@ -22,13 +22,31 @@ function ErrorBox({ code }: { code?: string | null }) {
   return <p className="error-text">{tBranches('name')}</p>;
 }
 
-export function MerchantForm({ defaultName, locale }: { defaultName: string; locale: string }) {
+export interface PlanChoice {
+  id: string;
+  name: string;
+  prices: Record<string, number | null>;
+  points: string[];
+}
+
+export function MerchantForm({
+  defaultName,
+  locale,
+  plans,
+  trialDays,
+}: {
+  defaultName: string;
+  locale: string;
+  plans: PlanChoice[];
+  trialDays: number;
+}) {
   const t = useTranslations('onboarding');
   const tAuth = useTranslations('auth');
   const [state, formAction] = useActionState<OnboardingState, FormData>(createMerchantAction, {});
-  const [country, setCountry] = useState('SA');
-  const [currency, setCurrency] = useState('SAR');
+  const [country, setCountry] = useState('EG');
+  const [currency, setCurrency] = useState('EGP');
   const [slug, setSlug] = useState('');
+  const [planId, setPlanId] = useState(plans.find((plan) => plan.id === 'orders')?.id ?? plans[0]?.id ?? 'menu');
 
   return (
     <Card>
@@ -106,6 +124,41 @@ export function MerchantForm({ defaultName, locale }: { defaultName: string; loc
               </select>
             </div>
           </div>
+
+          <fieldset className="field" data-testid="plan-picker">
+            <legend className="text-sm font-medium">{t('choosePlan')}</legend>
+            <div className="grid gap-2">
+              {plans.map((plan) => {
+                const price = plan.prices[currency];
+                const chosen = plan.id === planId;
+                return (
+                  <label
+                    key={plan.id}
+                    data-plan={plan.id}
+                    className={`cursor-pointer rounded-lg border p-3 text-sm transition ${chosen ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-accent'}`}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-semibold">
+                        <input type="radio" name="plan_id" value={plan.id} checked={chosen} onChange={() => setPlanId(plan.id)} className="h-4 w-4" />
+                        {plan.name}
+                      </span>
+                      <span className="text-xs font-semibold text-muted-foreground" dir="ltr">
+                        {price ? `${price} ${currency} / ${t('month')}` : t('priceSoon')}
+                      </span>
+                    </span>
+                    {chosen ? (
+                      <ul className="mt-2 list-disc space-y-0.5 ps-9 text-xs text-muted-foreground">
+                        {plan.points.map((point) => (
+                          <li key={point}>{point}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="hint-text">{trialDays > 0 ? t('trialNote', { n: trialDays }) : t('activationNote')}</p>
+          </fieldset>
 
           <div className="field">
             <Label htmlFor="full_name">{tAuth('yourName')}</Label>

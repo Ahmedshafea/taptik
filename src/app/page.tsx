@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Check } from 'lucide-react';
 import { currentUser, homeForStaff } from '@/lib/auth';
-import { getStaffByUserId } from '@/lib/repo';
+import { getPlatformSetting, getStaffByUserId } from '@/lib/repo';
 import { listPlans } from '@/lib/billing/entitlements';
 import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
@@ -53,6 +53,7 @@ export default async function LandingPage() {
   const tBilling = await getTranslations('billing');
   const locale = await getLocale();
   const plans = await listPlans();
+  const trialDays = Number((await getPlatformSetting('trial_days')) ?? 0) || 0;
   const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
   const appName = await productName(locale);
   const tagline = await productTagline(locale);
@@ -96,13 +97,13 @@ export default async function LandingPage() {
             <p className="max-w-xl text-lg leading-relaxed text-[#4a5b58]">{t('hero.subtitle')}</p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link href="/signup" className="rounded-xl bg-primary px-6 py-3.5 text-base font-bold text-primary-foreground shadow-sm hover:bg-primary/90">
-                {t('hero.ctaPrimary')}
+                {trialDays > 0 ? t('hero.ctaTrial', { n: trialDays }) : t('hero.ctaPrimary')}
               </Link>
               <a href="#pricing" className="rounded-xl border border-[#cfdcd9] bg-white px-6 py-3.5 text-base font-bold hover:bg-[#f4f8f7]">
                 {t('hero.ctaSecondary')}
               </a>
             </div>
-            <p className="text-sm text-[#5b6b68]">{t('hero.note')}</p>
+            <p className="text-sm text-[#5b6b68]">{trialDays > 0 ? t('hero.noteTrial', { n: trialDays }) : t('hero.note')}</p>
           </div>
 
           <div className="relative mx-auto h-[470px] w-full max-w-[520px] sm:h-[560px]" aria-label={t('hero.phonesAlt')}>
@@ -174,13 +175,13 @@ export default async function LandingPage() {
                     href="/signup"
                     className={`mt-6 rounded-xl px-4 py-3 text-center text-sm font-bold ${featured ? 'bg-[#f2b632] text-[#0b2e2b] hover:bg-[#f5c552]' : 'border border-primary text-primary hover:bg-primary/5'}`}
                   >
-                    {t('pricing.cta')}
+                    {trialDays > 0 ? t('hero.ctaTrial', { n: trialDays }) : t('pricing.cta')}
                   </Link>
                 </div>
               );
             })}
           </div>
-          <p className="mt-5 text-sm text-[#5b6b68]">{t('pricing.note')}</p>
+          <p className="mt-5 text-sm text-[#5b6b68]">{trialDays > 0 ? t('pricing.noteTrial', { n: trialDays }) : t('pricing.note')}</p>
         </div>
       </section>
 
@@ -212,7 +213,7 @@ export default async function LandingPage() {
             <p className="mt-2 text-base opacity-85">{t('closing.text')}</p>
           </div>
           <Link href="/signup" className="shrink-0 rounded-xl bg-white px-6 py-3.5 text-base font-bold text-[#0b2e2b] hover:bg-[#f3f8f7]">
-            {t('hero.ctaPrimary')}
+            {trialDays > 0 ? t('hero.ctaTrial', { n: trialDays }) : t('hero.ctaPrimary')}
           </Link>
         </div>
       </section>

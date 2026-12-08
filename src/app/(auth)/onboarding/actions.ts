@@ -3,7 +3,8 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, isMenuSlugFree, RepoError } from '@/lib/repo';
+import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, getPlatformSetting, isMenuSlugFree, RepoError } from '@/lib/repo';
+import { notifyNewSignup } from '@/lib/signup-notice';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 
 export type OnboardingState = { error?: string | null };
@@ -34,6 +35,9 @@ export async function createMerchantAction(
       currency,
       fullName: fullName ?? null,
       slug,
+      planId: String(formData.get('plan_id') ?? 'menu'),
+      // the admin's trial setting; 0 or empty = no trial
+      trialDays: Number((await getPlatformSetting('trial_days')) ?? 0) || 0,
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: `errors.${error.code}` };
@@ -44,6 +48,7 @@ export async function createMerchantAction(
   // More branches (paid plans) are added later from the Branches page.
   await ensureDefaultBranch(merchantId, slug);
   await completeOnboarding(merchantId);
+  await notifyNewSignup(merchantId);
 
   revalidatePath('/', 'layout');
   redirect('/dashboard');

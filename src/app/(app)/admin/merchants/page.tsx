@@ -4,14 +4,15 @@ import { formatDate, formatNumber } from '@/lib/format';
 import { listMerchantsOverview } from '@/lib/repo';
 import { Card, CardContent } from '@/components/ui/card';
 import { LinkMaker } from '@/components/link-maker';
-import { activateMerchantAction, ownerResetLinkAction, stopMerchantAction } from '../actions';
+import { activateMerchantAction, ownerResetLinkAction, startTrialAction, stopMerchantAction } from '../actions';
+import { getPlatformSetting } from '@/lib/repo';
 import { ConfirmSubmit } from '@/components/confirm-submit';
 import { listPlans } from '@/lib/billing/entitlements';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminMerchantsPage({ searchParams }: { searchParams: Promise<{ activated?: string; stopped?: string }> }) {
+export default async function AdminMerchantsPage({ searchParams }: { searchParams: Promise<{ activated?: string; stopped?: string; trial?: string }> }) {
   await requirePlatformAdmin();
   const t = await getTranslations('admin');
   const locale = await getLocale();
@@ -21,6 +22,7 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
   const plans = await listPlans();
   const planName = (id: string | null) => plans.find((plan) => plan.id === id)?.name ?? id ?? '—';
   const now = Date.now();
+  const defaultTrial = Number((await getPlatformSetting('trial_days')) ?? 0) || 14;
 
   return (
     <div className="space-y-5">
@@ -31,6 +33,7 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
       {sp.activated === '1' ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{t('activated')}</p> : null}
       {sp.activated === 'failed' ? <p className="error-text">{t('activateFailed')}</p> : null}
       {sp.stopped ? <p className="rounded-lg border p-3 text-sm">{t('stopped')}</p> : null}
+      {sp.trial ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{t('trialStarted')}</p> : null}
 
       <Card>
         <CardContent className="px-0 pt-2">
@@ -71,7 +74,7 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
                       const tone = status === 'pending' ? 'text-amber-700' : status === 'canceled' || over ? 'text-red-700' : 'text-emerald-700';
                       return (
                         <p className={tone} data-testid="sub-state" data-status={status ?? ''}>
-                          {status === 'pending' ? label : `${planName(merchant.sub_plan_id)} · ${label}`}{' '}
+                          {status === 'pending' ? `${label} · ${t('wants', { plan: planName(merchant.sub_plan_id) })}` : `${planName(merchant.sub_plan_id)} · ${label}`}{' '}
                           {end && status !== 'pending' && status !== 'canceled' ? <span dir="ltr" className="num">{formatDate(end, locale)}</span> : null}
                         </p>
                       );
@@ -104,6 +107,14 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
                       <input name="amount" inputMode="decimal" dir="ltr" placeholder={t('amountPaid')} className="h-8 w-24 rounded-md border bg-background px-2 text-xs" />
                       <button type="submit" className="h-8 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground">{t('activate')}</button>
                     </form>
+                    {merchant.sub_status !== 'active' ? (
+                      <form action={startTrialAction} className="mt-1 flex items-center gap-1.5">
+                        <input type="hidden" name="merchant_id" value={merchant.id} />
+                        <input type="hidden" name="plan_id" value={merchant.sub_plan_id ?? ''} />
+                        <input name="days" type="number" min={1} max={90} dir="ltr" defaultValue={defaultTrial} aria-label={t('trialDays')} className="h-7 w-14 rounded-md border bg-background px-1.5 text-xs" />
+                        <button type="submit" className="text-[11px] font-semibold text-primary hover:underline">{t('startTrial')}</button>
+                      </form>
+                    ) : null}
                     {merchant.sub_status === 'active' || merchant.sub_status === 'trialing' ? (
                       <form action={stopMerchantAction} className="mt-1">
                         <input type="hidden" name="merchant_id" value={merchant.id} />

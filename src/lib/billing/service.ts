@@ -265,6 +265,27 @@ export async function activateManually(
   return { periodEnd: newEnd };
 }
 
+/** The admin gives a shop a free trial of `days` on its chosen plan (or a different one), starting now. */
+export async function startTrial(merchantId: string, days: number, planId?: string | null): Promise<void> {
+  const length = Math.max(1, Math.min(90, Math.round(days)));
+  const plan = planId ? await getPlan(planId) : null;
+  const end = new Date(Date.now() + length * DAY_MS).toISOString();
+  const time = nowIso();
+  if (plan) {
+    await run(
+      `update subscriptions set plan_id = ?, plan = ?, status = 'trialing', trial_ends_at = ?, current_period_start = ?,
+              current_period_end = ?, renewal_notice_for = null, updated_at = ? where merchant_id = ?`,
+      [plan.id, plan.id, end, time, end, time, merchantId]
+    );
+  } else {
+    await run(
+      `update subscriptions set status = 'trialing', trial_ends_at = ?, current_period_start = ?, current_period_end = ?,
+              renewal_notice_for = null, updated_at = ? where merchant_id = ?`,
+      [end, time, end, time, merchantId]
+    );
+  }
+}
+
 /** The admin stops a shop's subscription now: guests see no menu, orders and loyalty stop. Data stays. */
 export async function stopManually(merchantId: string): Promise<void> {
   await run("update subscriptions set status = 'canceled', renewal_notice_for = null, updated_at = ? where merchant_id = ?", [nowIso(), merchantId]);
