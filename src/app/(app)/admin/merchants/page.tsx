@@ -113,6 +113,9 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
                     <TableCell className="font-medium">
                       <Link href={`/admin/merchants/${merchant.id}`} className="hover:underline">{merchant.name}</Link>
                       <span className="block text-xs font-normal text-muted-foreground" dir="ltr">{merchant.owner_email ?? merchant.email ?? ''}</span>
+                      {merchant.phone ? (
+                        <span className="block text-xs font-normal text-muted-foreground" dir="ltr">{merchant.phone}</span>
+                      ) : null}
                     </TableCell>
                     <TableCell className="text-xs">
                       <span className={`rounded-full px-2 py-0.5 font-semibold ${TONE[state]}`} data-testid="sub-state" data-state={state}>

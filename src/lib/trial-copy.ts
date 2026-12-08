@@ -1,15 +1,17 @@
-import type { PlanRow } from './billing/entitlements';
+import { effectiveTrialDays, type PlanRow } from './billing/entitlements';
 
 /**
  * What the public pages say about the free trial, worked out from the plans'
  * own trial days. The home page and the admin's preview use the same words.
  */
 export function trialSummary(plans: Pick<PlanRow, 'trial_days'>[]) {
-  const trialPlans = plans.filter((plan) => plan.trial_days > 0);
-  const lengths = new Set(trialPlans.map((plan) => plan.trial_days));
-  const sameTrial = lengths.size === 1 ? trialPlans[0].trial_days : 0;
-  const everyPlanTrial = trialPlans.length > 0 && trialPlans.length === plans.length && sameTrial > 0;
-  return { trialPlans, sameTrial, everyPlanTrial, any: trialPlans.length > 0 };
+  // a plan with no trial days of its own still starts on the default trial, so
+  // the public pages must count it as a trial plan or they promise the wrong thing
+  const days = plans.map((plan) => effectiveTrialDays(plan.trial_days));
+  const lengths = new Set(days);
+  const sameTrial = lengths.size === 1 ? days[0] : 0;
+  const everyPlanTrial = plans.length > 0 && sameTrial > 0;
+  return { trialPlans: plans.filter((_, index) => days[index] > 0), sameTrial, everyPlanTrial, any: days.some((n) => n > 0) };
 }
 
 type T = (key: string, values?: Record<string, number>) => string;

@@ -1,15 +1,14 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getLandingTexts } from '@/lib/landing-content';
+import { defaultLegalText } from '@/lib/legal-defaults';
 import { productName } from '@/lib/product';
 
-/** Terms or privacy text written by the platform admin; 404 until it is filled. */
+/** The platform admin's own text, or the built-in draft until they write one. */
 export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
   const locale = await getLocale();
   const texts = await getLandingTexts(locale);
-  const body = texts[kind];
-  if (!body) notFound();
+  const body = texts[kind] || (await defaultLegalText(kind, locale));
   const t = await getTranslations('landing.footer');
   const appName = await productName(locale);
   const paragraphs = body.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);

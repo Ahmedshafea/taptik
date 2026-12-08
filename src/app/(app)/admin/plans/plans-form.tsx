@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SubmitButton } from '@/components/submit-button';
 import { savePlansAction, type PlansState } from '../actions';
 import type { PlanAdminRow } from '@/lib/repo';
+import { effectiveTrialDays } from '@/lib/billing/trial';
 
 const EMPTY: PlansState = {};
 /** Same keys as FEATURES in lib/billing/entitlements (that module is server-only). */
@@ -74,7 +75,7 @@ function PlanFields({ prefix, plan, currencies, featuredValue }: { prefix: strin
           {/* the trial is set on its own page; kept here as it is */}
           <input type="hidden" name={id('trial')} value={plan.trial_days ?? 0} />
           <p className="flex h-9 items-center text-sm">
-            {(plan.trial_days ?? 0) > 0 ? t('trialDaysN', { n: plan.trial_days ?? 0 }) : t('trialNoneShort')}
+            {t('trialDaysN', { n: effectiveTrialDays(plan.trial_days) })}
             <a href="/admin/trial" className="ms-2 text-xs text-primary hover:underline">{t('trialChange')}</a>
           </p>
         </div>
@@ -181,7 +182,7 @@ export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; curren
                   </span>
                 ))}
                 <span className="text-xs text-muted-foreground">
-                  {(plan.trial_days ?? 0) > 0 ? t('trialDaysN', { n: plan.trial_days }) : t('trialNoneShort')}
+                  {t('trialDaysN', { n: effectiveTrialDays(plan.trial_days) })}
                 </span>
               </div>
               <p className="flex flex-wrap gap-1">

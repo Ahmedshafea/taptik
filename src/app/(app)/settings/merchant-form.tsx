@@ -6,6 +6,7 @@ import { TIME_ZONES, timezoneLabel } from '@/lib/timezone';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Merchant } from '@/lib/types';
+import { phonePlaceholder } from '@/lib/phone';
 
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
@@ -42,6 +43,22 @@ export function MerchantFields({ merchant, locale }: { merchant: Merchant; local
             ))}
           </select>
         </div>
+      </div>
+
+      <div className="field">
+        <Label htmlFor="merchant-phone">{t('phone')}</Label>
+        <Input
+          id="merchant-phone"
+          name="phone"
+          type="tel"
+          dir="ltr"
+          inputMode="tel"
+          autoComplete="tel"
+          required
+          defaultValue={merchant.phone ?? ''}
+          placeholder={phonePlaceholder(merchant.country)}
+        />
+        <p className="hint-text">{t('phoneHint')}</p>
       </div>
 
       <div className="field">

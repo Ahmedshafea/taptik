@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import { getAppSettings } from '@/lib/repo';
 import { saveCashierSettingsAction } from '../store-actions';
+import { CashierTestTools } from './test-tools';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,12 @@ export default async function CashierSettingsPage({ searchParams }: { searchPara
           <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">{t('save')}</button>
         </div>
       </form>
+
+      <div className="rounded-xl border bg-card p-4" data-testid="cashier-test">
+        <p className="text-sm font-medium">{t('testTitle')}</p>
+        <p className="hint-text">{t('testHint')}</p>
+        <CashierTestTools labels={{ sound: t('testSound'), print: t('testPrint') }} />
+      </div>
     </div>
   );
 }

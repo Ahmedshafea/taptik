@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { currentUser } from '@/lib/auth';
 import { completeOnboarding, ensureDefaultBranch, getMerchant, getStaffByUserId, listPlansAdmin } from '@/lib/repo';
-import { listPlans, planLabel } from '@/lib/billing/entitlements';
+import { effectiveTrialDays, listPlans, planLabel } from '@/lib/billing/entitlements';
 import { planPoints } from '@/lib/plan-points';
 import { CURRENCIES } from '@/lib/countries';
 import { MerchantForm } from './forms';
@@ -36,7 +36,7 @@ export default async function OnboardingPage() {
     plans.map(async (plan) => ({
       id: plan.id,
       name: planLabel(plan, locale),
-      trialDays: plan.trial_days,
+      trialDays: effectiveTrialDays(plan.trial_days),
       featured: plan.is_featured,
       prices: priced.find((row) => row.id === plan.id)?.prices ?? {},
       points: await planPoints(plan),

@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Banknote, Bike, Clock, MapPin, Phone, Receipt, Utensils } from 'lucide-react';
+import { Banknote, Bike, Clock, Download, MapPin, Phone, Receipt, Utensils } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import { merchantTimeZone } from '@/lib/timezone';
@@ -89,6 +89,14 @@ export default async function OrdersPage() {
           <p className="page-subtitle">{t('subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
+          <a
+            href="/orders/export"
+            data-testid="orders-export"
+            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {t('exportCsv')}
+          </a>
           <OrderSound
             newCount={live.filter((order) => order.status === 'new').length}
             labels={{ enable: t('enableSound'), enabled: t('soundOn') }}

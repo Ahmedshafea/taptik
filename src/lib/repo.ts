@@ -200,6 +200,8 @@ export async function createMerchantForUser(input: {
   country: string;
   currency: string;
   fullName: string | null;
+  /** The owner's mobile, so the platform can reach a shop before it is activated. */
+  phone?: string | null;
   /** English menu link chosen at signup; also used for the loyalty join link. */
   slug?: string | null;
   /** The plan the owner picked at signup (an active plan id; anything else means 'menu'). */
@@ -235,15 +237,16 @@ export async function createMerchantForUser(input: {
 
   await write([
     {
-      sql: `insert into merchants (id, name, slug, country, currency, email, timezone, onboarding_completed,
+      sql: `insert into merchants (id, name, slug, country, currency, phone, email, timezone, onboarding_completed,
                                    created_at, updated_at)
-            values (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+            values (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
       params: [
         merchantId,
         input.name.trim(),
         slug,
         input.country.toUpperCase(),
         input.currency.toUpperCase(),
+        input.phone?.trim() || null,
         input.email,
         timeZoneForCountry(input.country),
         time,
@@ -251,15 +254,16 @@ export async function createMerchantForUser(input: {
       ],
     },
     {
-      sql: `insert into staff (id, merchant_id, user_id, email, full_name, role, status, is_platform_admin,
+      sql: `insert into staff (id, merchant_id, user_id, email, full_name, phone, role, status, is_platform_admin,
                                invite_token, accepted_at, created_at, updated_at)
-            values (?, ?, ?, ?, ?, 'owner', 'active', ?, ?, ?, ?, ?)`,
+            values (?, ?, ?, ?, ?, ?, 'owner', 'active', ?, ?, ?, ?, ?)`,
       params: [
         staffId,
         merchantId,
         input.userId,
         input.email,
         input.fullName,
+        input.phone?.trim() || null,
         isPlatformAdmin ? 1 : 0,
         newId(),
         time,
@@ -310,7 +314,7 @@ export async function createMerchantForUser(input: {
 
 export async function updateMerchant(
   merchantId: string,
-  input: { name: string; country: string; currency: string; timezone?: string | null }
+  input: { name: string; country: string; currency: string; timezone?: string | null; phone?: string | null }
 ): Promise<void> {
   const current = await one<{ country: string | null; timezone: string | null }>(
     'select country, timezone from merchants where id = ?',
@@ -325,11 +329,12 @@ export async function updateMerchant(
         ? timeZoneForCountry(input.country)
         : (current?.timezone ?? timeZoneForCountry(input.country));
 
-  await run('update merchants set name = ?, country = ?, currency = ?, timezone = ?, updated_at = ? where id = ?', [
+  await run('update merchants set name = ?, country = ?, currency = ?, timezone = ?, phone = ?, updated_at = ? where id = ?', [
     input.name,
     input.country,
     input.currency,
     timezone,
+    input.phone?.trim() || null,
     ts(),
     merchantId,
   ]);
@@ -2105,6 +2110,16 @@ export async function listRecentOrders(merchantId: string, limit = 20): Promise<
     `select o.*, b.name as branch_name, m.currency from orders o join branches b on b.id = o.branch_id join merchants m on m.id = o.merchant_id
       where o.merchant_id = ? order by o.created_at desc limit ?`,
     [merchantId, limit]
+  );
+  return attachItems(rows);
+}
+
+/** The whole order history for the CSV export, newest first. */
+export async function listOrdersForExport(merchantId: string, limit = 20000): Promise<Order[]> {
+  const rows = await all<Record<string, unknown>>(
+    `select o.*, b.name as branch_name, m.currency from orders o join branches b on b.id = o.branch_id join merchants m on m.id = o.merchant_id
+      where o.merchant_id = ? order by o.created_at desc limit ?`,
+    [merchantId, Math.max(1, Math.min(20000, Math.round(limit)))]
   );
   return attachItems(rows);
 }

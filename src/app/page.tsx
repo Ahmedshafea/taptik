@@ -251,8 +251,8 @@ export default async function LandingPage() {
           <div className="flex items-center gap-4">
             <Link href="/login" className="hover:text-[#10201e]">{t('nav.login')}</Link>
             <Link href="/signup" className="hover:text-[#10201e]">{t('nav.start')}</Link>
-            {texts.terms ? <Link href="/terms" className="hover:text-[#10201e]">{t('footer.terms')}</Link> : null}
-            {texts.privacy ? <Link href="/privacy" className="hover:text-[#10201e]">{t('footer.privacy')}</Link> : null}
+            <Link href="/terms" className="hover:text-[#10201e]">{t('footer.terms')}</Link>
+            <Link href="/privacy" className="hover:text-[#10201e]">{t('footer.privacy')}</Link>
             <span>
               © {new Date().getFullYear()} {t('footer.rights')}
             </span>

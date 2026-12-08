@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/auth';
 import { RepoError, updateMenuAppearance, updateMerchant } from '@/lib/repo';
 import { isBrandColor, normaliseHex } from '@/lib/brand';
+import { isValidPhone } from '@/lib/phone';
 
 export type SettingsState = { ok?: boolean; error?: string | null };
 
@@ -23,8 +24,11 @@ export async function updateMerchantAction(_prev: SettingsState, formData: FormD
   const country = String(formData.get('country') ?? '').trim();
   const currency = String(formData.get('currency') ?? '').trim();
   const timezone = String(formData.get('timezone') ?? '').trim();
+  const phone = String(formData.get('phone') ?? '').trim();
 
   if (!name) return { error: 'errors.name_required' };
+  if (!phone) return { error: 'errors.phone_required' };
+  if (!isValidPhone(country || merchant.country, phone)) return { error: 'errors.phone_invalid' };
 
   try {
     await updateMerchant(merchant.id, {
@@ -32,6 +36,7 @@ export async function updateMerchantAction(_prev: SettingsState, formData: FormD
       country: country || merchant.country,
       currency: currency || merchant.currency,
       timezone: timezone || merchant.timezone,
+      phone,
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: `errors.${error.code}` };

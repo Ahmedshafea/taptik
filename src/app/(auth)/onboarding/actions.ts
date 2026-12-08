@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, isMenuSlugFree, RepoError } from '@/lib/repo';
-import { listPlans } from '@/lib/billing/entitlements';
+import { effectiveTrialDays, listPlans } from '@/lib/billing/entitlements';
+import { isValidPhone } from '@/lib/phone';
 import { notifyNewSignup } from '@/lib/signup-notice';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 
@@ -20,8 +21,12 @@ export async function createMerchantAction(
   const country = String(formData.get('country') ?? 'SA').trim();
   const currency = String(formData.get('currency') ?? 'SAR').trim();
   const fullName = String(formData.get('full_name') ?? '').trim() || user.full_name;
+  // the owner's mobile: the only way to reach a new restaurant before activation
+  const phone = String(formData.get('phone') ?? '').trim();
 
   if (!name) return { error: 'errors.name_required' };
+  if (!phone) return { error: 'errors.phone_required' };
+  if (!isValidPhone(country, phone)) return { error: 'errors.phone_invalid' };
   const slug = cleanMenuSlug(String(formData.get('slug') ?? ''));
   if (!isMenuSlug(slug)) return { error: 'errors.slug_invalid' };
   if (!(await isMenuSlugFree(slug))) return { error: 'errors.slug_taken' };
@@ -40,8 +45,10 @@ export async function createMerchantAction(
       currency,
       fullName: fullName ?? null,
       slug,
+      phone,
       planId: chosen?.id ?? 'menu',
-      trialDays: chosen?.trial_days ?? 0,
+      // every new shop starts on a trial: a plan with no trial days falls back to the default
+      trialDays: effectiveTrialDays(chosen?.trial_days),
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: `errors.${error.code}` };
