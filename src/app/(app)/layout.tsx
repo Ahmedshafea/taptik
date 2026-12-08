@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     const days = Math.max(0, Math.ceil(ent.msLeft / 86_400_000));
     const graceDays = Math.max(0, Math.ceil(ent.graceMsLeft / 86_400_000));
     if (ent.state === 'pending') notice = { tone: 'warn', text: t('pending') };
-    else if (ent.state === 'blocked') notice = { tone: 'bad', text: t('blocked') };
+    else if (ent.state === 'blocked') notice = { tone: 'bad', text: ent.menuOpen ? t('blockedMenu') : t('blocked') };
     else if (ent.state === 'grace') notice = { tone: 'warn', text: t('grace', { n: graceDays }) };
     else if (ent.state === 'trial') notice = { tone: 'info', text: t('trial', { n: days }) };
     else if (ent.state === 'active' && days <= 3) notice = { tone: 'info', text: t('renewSoon', { n: days }) };

@@ -6,6 +6,7 @@ import { all, newId, nowIso, one, run, write } from '../db';
 import { deliverMail } from '../email';
 import { getPlatformSetting } from '../repo';
 import { DAY_MS, getEntitlement, PERIOD_DAYS, RENEW_NOTICE_DAYS } from './entitlements';
+import { getBillingConfig, type BillingConfig } from '../platform-config';
 import {
   activeHmacSecret,
   chargeSavedCard,
@@ -500,10 +501,19 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
      where s.status not in ('canceled', 'pending')`
   );
   const out: RenewalRun[] = [];
+  const rules = await getBillingConfig();
 
   for (const sub of subs) {
     const end = sub.status === 'trialing' ? sub.trial_ends_at ?? sub.current_period_end : sub.current_period_end;
     if (!end) continue;
+
+    if (cfg.mode === 'test' && !(cfg.billingMode === 'saved_card' && sub.card_token)) {
+      // payment by transfer: a reminder on each of the admin's reminder days, and one once it has ended
+      const run = await manualReminder(sub, end, now, rules);
+      if (run) out.push(run);
+      continue;
+    }
+
     if (new Date(end).getTime() > now.getTime() + RENEW_NOTICE_DAYS * DAY_MS) continue;
     if (sub.renewal_notice_for === end) continue;
 
@@ -553,27 +563,6 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
 
     let amount = 0;
     let currency = sub.currency;
-    if (cfg.mode === 'test') {
-      // no online payment yet: the owner renews through WhatsApp, the admin records it
-      const whatsapp = ((await getPlatformSetting('support_whatsapp')) ?? '').replace(/[^\d]/g, '');
-      const price = (await planPriceFor(plan.id, sub.currency)) ?? sub.price_per_month;
-      const endDay = new Date(end).toISOString().slice(0, 10);
-      const subject = `تجديد الاشتراك - ${sub.merchant_name}`;
-      const bodyText = [
-        `اشتراك ${sub.merchant_name} (${plan.name}) بينتهي يوم ${endDay}.`,
-        `قيمة التجديد: ${price} ${sub.currency} في الشهر.`,
-        whatsapp ? `للتجديد كلّمنا على واتساب: https://wa.me/${whatsapp}` : 'للتجديد رد على الإيميل ده.',
-        `بعد انتهاء الاشتراك فيه 7 أيام سماح. بياناتك كلها بتفضل محفوظة.`,
-      ].join('\n');
-      try {
-        if (owner?.email) await deliverMail({ to: owner.email, subject, text: bodyText });
-      } catch {
-        // the notice is best effort; the banner in the dashboard says the same
-      }
-      await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [end, nowIso(), sub.id]);
-      out.push({ merchantId: sub.merchant_id, action: 'link', note: 'whatsapp' });
-      continue;
-    }
     try {
       const payment = await createCheckout(sub.merchant_id, plan.id, 'renewal_link');
       amount = payment.amount_cents / 100;
@@ -591,7 +580,7 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
       `اشتراك ${sub.merchant_name} (باقة ${plan.name}) بينتهي يوم ${endDate}.`,
       `المبلغ: ${amount} ${currency}`,
       `لينك الدفع: ${url}`,
-      `بعد انتهاء الاشتراك فيه ${7} أيام سماح، وبعدها شاشة الكاشير بتقف. بيانات العملاء والأرصدة بتفضل زي ما هي.`,
+      `بعد انتهاء الاشتراك فيه ${rules.graceDays} يوم سماح. بيانات العملاء والأرصدة بتفضل زي ما هي.`,
     ].join('\n');
 
     const file = path.join(outboxDir(), `billing-${sub.merchant_id.slice(0, 8)}-${now.toISOString().slice(0, 10)}.txt`);
@@ -612,6 +601,70 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
     out.push({ merchantId: sub.merchant_id, action, url, outbox: file, emailed, note });
   }
   return out;
+}
+
+/**
+ * One reminder per stage while payment is by transfer: on each reminder day
+ * (7, 3 and 1 by default) and once after the end. The stage sent is kept in
+ * renewal_notice_for as "<end>|<stage>", so a stage is never sent twice and a
+ * renewed period starts over.
+ */
+async function manualReminder(
+  sub: SubscriptionRow & { merchant_name: string },
+  end: string,
+  now: Date,
+  rules: BillingConfig
+): Promise<RenewalRun | null> {
+  if (rules.reminderDays.length === 0) return null;
+  const daysLeft = Math.ceil((new Date(end).getTime() - now.getTime()) / DAY_MS);
+  if (daysLeft > rules.reminderDays[0]) return null;
+  // past the grace days there is nothing left to remind about
+  if (daysLeft <= 0 && -daysLeft >= rules.graceDays) return null;
+  const stage = daysLeft <= 0 ? 'ended' : String([...rules.reminderDays].reverse().find((day) => day >= daysLeft) ?? rules.reminderDays[0]);
+  const key = `${end}|${stage}`;
+  if (sub.renewal_notice_for === key) return null;
+  // the earlier stage of a run that started before this one existed: count it as sent
+  if (sub.renewal_notice_for === end && stage !== 'ended' && daysLeft > 1) {
+    await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [key, nowIso(), sub.id]);
+    return null;
+  }
+
+  const plan = await getPlan(sub.plan_id);
+  if (!plan) return null;
+  const owner = await ownerContact(sub.merchant_id);
+  const whatsapp = ((await getPlatformSetting('support_whatsapp')) ?? '').replace(/[^\d]/g, '');
+  const price = (await planPriceFor(plan.id, sub.currency)) ?? sub.price_per_month;
+  const endDay = new Date(end).toISOString().slice(0, 10);
+  const trial = sub.status === 'trialing';
+  const what = trial ? `التجربة المجانية لـ ${sub.merchant_name}` : `اشتراك ${sub.merchant_name}`;
+  const subject = daysLeft <= 0
+    ? `${trial ? 'التجربة المجانية خلصت' : 'الاشتراك خلص'} - ${sub.merchant_name}`
+    : `${trial ? 'التجربة المجانية' : 'الاشتراك'} بيخلص بعد ${daysLeft === 1 ? 'يوم' : `${daysLeft} أيام`} - ${sub.merchant_name}`;
+  const afterGrace = rules.afterGrace === 'menu'
+    ? 'بعدها المنيو هيفضل ظاهر للعملاء، لكن الطلبات والولاء هيقفوا.'
+    : 'بعدها المنيو هيقفل للعملاء.';
+  const pay: string[] = [];
+  if (rules.payInstapay) pay.push(`إنستاباي: ${rules.payInstapay}`);
+  if (rules.payVodafone) pay.push(`فودافون كاش: ${rules.payVodafone}`);
+  if (rules.payBank) pay.push(`تحويل بنكي: ${rules.payBank}`);
+  const bodyText = [
+    daysLeft <= 0 ? `${what} (${plan.name}) خلص يوم ${endDay}.` : `${what} (${plan.name}) بيخلص يوم ${endDay}.`,
+    `قيمة الاشتراك: ${price} ${sub.currency} في الشهر.`,
+    ...(pay.length > 0 ? ['تقدر تحوّل على:', ...pay] : []),
+    whatsapp ? `بعد التحويل ابعتلنا على واتساب: https://wa.me/${whatsapp}` : 'بعد التحويل رد على الإيميل ده.',
+    rules.graceDays > 0
+      ? `بعد ما ${trial ? 'التجربة تخلص' : 'الاشتراك يخلص'} فيه ${rules.graceDays} يوم سماح. ${afterGrace}`
+      : afterGrace,
+    'بياناتك كلها بتفضل محفوظة.',
+  ].join('\n');
+  let emailed = false;
+  try {
+    if (owner?.email) emailed = (await deliverMail({ to: owner.email, subject, text: bodyText })).sent;
+  } catch {
+    // the notice is best effort; the banner in the dashboard says the same
+  }
+  await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [key, nowIso(), sub.id]);
+  return { merchantId: sub.merchant_id, action: 'link', emailed, note: `whatsapp:${stage}` };
 }
 
 export async function billingSummary(merchantId: string) {

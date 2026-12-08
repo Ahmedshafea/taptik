@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
-import { listPlans } from '@/lib/billing/entitlements';
+import { listPlans, planLabel as planName } from '@/lib/billing/entitlements';
+import { getBillingConfig } from '@/lib/platform-config';
 import { planPoints } from '@/lib/plan-points';
 import { getPlatformSetting, planPriceMap } from '@/lib/repo';
 import { billingSummary } from '@/lib/billing/service';
@@ -16,13 +17,16 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const { staff, merchant } = await requireRole(['owner', 'manager']);
   const t = await getTranslations('billing');
-  const planNames = t.raw('planNames') as Record<string, string>;
-  const planLabel = (id: string, fallback: string) => planNames[id] ?? fallback;
   const locale = await getLocale();
   const isOwner = staff.role === 'owner';
 
   const { sub, ent, payments, pending, cfg } = await billingSummary(merchant.id);
   const plans = await listPlans();
+  const planLabel = (id: string, fallback: string) => {
+    const plan = plans.find((row) => row.id === id);
+    return plan ? planName(plan, locale) : fallback;
+  };
+  const rules = await getBillingConfig();
   const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
   const planPrices = await planPriceMap(merchant.currency);
   const priceOf = (planId: string) => planPrices.get(planId) ?? null;
@@ -75,6 +79,25 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         ) : (
           t('liveMode', { mode: t(`renewal.${cfg.billingMode}` as never) })
         )}
+        {cfg.mode === 'test' && (rules.payInstapay || rules.payVodafone || rules.payBank) ? (
+          <ul data-testid="pay-details" className="mt-2 space-y-1 border-t border-amber-200 pt-2">
+            {rules.payInstapay ? (
+              <li>
+                {t('payInstapay')}: <span dir="ltr" className="num font-semibold select-all">{rules.payInstapay}</span>
+              </li>
+            ) : null}
+            {rules.payVodafone ? (
+              <li>
+                {t('payVodafone')}: <span dir="ltr" className="num font-semibold select-all">{rules.payVodafone}</span>
+              </li>
+            ) : null}
+            {rules.payBank ? (
+              <li className="whitespace-pre-line">
+                {t('payBank')}: <span className="font-semibold select-all">{rules.payBank}</span>
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
       </div>
 
       {banner ? (
@@ -123,7 +146,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             <p data-testid="grace-note" className="rounded-md bg-amber-50 p-2 text-amber-900">{t('graceNote', { n: graceDays })}</p>
           ) : null}
           {ent.state === 'blocked' ? (
-            <p data-testid="blocked-note" className="rounded-md bg-red-50 p-2 text-red-900">{t('blockedNote')}</p>
+            <p data-testid="blocked-note" className="rounded-md bg-red-50 p-2 text-red-900">{ent.menuOpen ? t('blockedNoteMenu') : t('blockedNote')}</p>
           ) : null}
           {sub?.card_masked ? (
             <p className="text-xs text-muted-foreground">{t('savedCard')}: <span dir="ltr">{sub.card_brand} {sub.card_masked}</span></p>
@@ -207,7 +230,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   {payments.map((p) => (
                     <tr key={p.id} data-payment={p.status} className="border-b last:border-0">
                       <td className="num py-1.5">{formatDateTime(p.paid_at ?? p.created_at, locale, merchant.timezone)}</td>
-                      <td className="py-1.5">{p.plan_id}</td>
+                      <td className="py-1.5">{planLabel(p.plan_id, p.plan_id)}</td>
                       <td className="num py-1.5">{formatMoney(p.amount_cents / 100, p.currency)}</td>
                       <td className="py-1.5">
                         <Badge variant={p.status === 'paid' ? 'success' : p.status === 'failed' ? 'destructive' : 'secondary'}>{t(`pay.${p.status}` as never)}</Badge>

@@ -12,7 +12,7 @@ import { isLegacySlug } from '@/lib/slug';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MenuSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; slugError?: string; coverError?: string }> }) {
+export default async function MenuSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; slugError?: string; coverError?: string; tablesError?: string }> }) {
   const { merchant } = await requireRole(['owner']);
   const t = await getTranslations('menuSettings');
   const locale = await getLocale();
@@ -39,6 +39,7 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
         </div>
         {saved ? <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{t('saved')}</span> : null}
       </div>
+      {query.tablesError === 'limit' ? <p className="error-text">{(await getTranslations('errors'))('plan_table_limit')}</p> : null}
 
       <section id="templates" className="rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

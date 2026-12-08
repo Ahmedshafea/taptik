@@ -5,7 +5,6 @@ import { listMerchantsOverview } from '@/lib/repo';
 import { Card, CardContent } from '@/components/ui/card';
 import { LinkMaker } from '@/components/link-maker';
 import { activateMerchantAction, ownerResetLinkAction, startTrialAction, stopMerchantAction } from '../actions';
-import { getPlatformSetting } from '@/lib/repo';
 import { ConfirmSubmit } from '@/components/confirm-submit';
 import { listPlans } from '@/lib/billing/entitlements';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -22,7 +21,7 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
   const plans = await listPlans();
   const planName = (id: string | null) => plans.find((plan) => plan.id === id)?.name ?? id ?? '—';
   const now = Date.now();
-  const defaultTrial = Number((await getPlatformSetting('trial_days')) ?? 0) || 14;
+  const defaultTrial = plans.find((plan) => plan.trial_days > 0)?.trial_days ?? 14;
 
   return (
     <div className="space-y-5">

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { getAppSettings, isMenuSlugFree, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantTheme } from '@/lib/repo';
+import { getAppSettings, isMenuSlugFree, RepoError, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantTheme } from '@/lib/repo';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 import { isMenuTemplateId } from '@/lib/menu-templates';
 import { MAX_COVER_BYTES, releaseMedia, saveLogo } from '@/lib/uploads';
@@ -95,7 +95,14 @@ export async function saveTablesAction(formData: FormData): Promise<void> {
     .map((label) => label.trim())
     .filter(Boolean)
     .slice(0, 60);
-  if (branchId) await saveBranchTables(merchant.id, branchId, labels);
+  if (branchId) {
+    try {
+      await saveBranchTables(merchant.id, branchId, labels);
+    } catch (error) {
+      if (error instanceof RepoError && error.code === 'plan_table_limit') redirect('/settings/menu?tablesError=limit');
+      throw error;
+    }
+  }
   revalidatePath('/', 'layout');
   redirect('/settings/menu?saved=1');
 }

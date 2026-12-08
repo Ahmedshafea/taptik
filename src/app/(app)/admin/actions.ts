@@ -12,11 +12,14 @@ import { one } from '@/lib/db';
 import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import { activateManually, startTrial, stopManually } from '@/lib/billing/service';
+import { BILLING_KEYS, parseReminderDays } from '@/lib/platform-config';
+import { cleanTexts, getLandingContent, LANDING_KEY, LANDING_TEXT_FIELDS } from '@/lib/landing-content';
 import {
   createPlatformLink,
   getStaffByUserId,
   listPlansAdmin,
   savePlansAdmin,
+  type PlanAdminInput,
   deletePlatformLink,
   deletePlatformSetting,
   savePlatformSetting,
@@ -160,10 +163,80 @@ function parsePrice(raw: string): { ok: true; value: number | null } | { ok: fal
   return { ok: true, value: Math.round(value * 100) / 100 };
 }
 
+type ReadPlan = { ok: true; plan: Omit<PlanAdminInput, 'id' | 'is_featured'> } | { ok: false; error: string };
+
+function readLimit(raw: FormDataEntryValue | null): number | null | 'bad' {
+  const text = String(raw ?? '').trim();
+  if (!text) return null;
+  const parsed = Number(text);
+  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 'bad';
+}
+
+/** Reads one plan's fields; existing plans use the prefix plan_<id>_, the new one new_. */
+function readPlan(formData: FormData, prefix: string, isNew: boolean): ReadPlan {
+  const field = (name: string) => String(formData.get(`${prefix}${name}`) ?? '').trim();
+  const name = field('name');
+  if (!name) return { ok: false, error: 'admin.planErrName' };
+
+  const limits: Record<string, number | null> = {};
+  for (const [key, input] of [
+    ['branch_limit', 'branch'],
+    ['item_limit', 'items'],
+    ['staff_limit', 'staff'],
+    ['table_limit', 'tables'],
+    ['customer_limit', 'customers'],
+  ] as const) {
+    const value = readLimit(formData.get(`${prefix}${input}`));
+    if (value === 'bad') return { ok: false, error: key === 'branch_limit' ? 'admin.planErrBranch' : 'admin.planErrLimit' };
+    limits[key] = value;
+  }
+
+  const sort = Number(field('sort') || '0');
+  if (!Number.isInteger(sort) || sort < 0) return { ok: false, error: 'admin.planErrSort' };
+
+  const trialText = field('trial') || '0';
+  const trial = Number(trialText);
+  if (!Number.isInteger(trial) || trial < 0 || trial > 90) return { ok: false, error: 'admin.planErrTrial' };
+
+  // ticked boxes arrive as several values; an older form sent one comma list
+  const features = [...new Set(formData.getAll(`${prefix}features`).flatMap((value) => String(value).split(',')))]
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (features.some((item) => !/^[a-z0-9_]+$/.test(item))) return { ok: false, error: 'admin.planErrFeatures' };
+
+  const prices: Record<string, number | null> = {};
+  for (const currency of PLAN_CURRENCIES) {
+    const parsed = parsePrice(field(`price_${currency}`));
+    if (!parsed.ok) return { ok: false, error: 'admin.planErrPrice' };
+    prices[currency] = parsed.value;
+  }
+
+  return {
+    ok: true,
+    plan: {
+      name,
+      name_en: field('name_en') || null,
+      tagline: field('tagline') || null,
+      tagline_en: field('tagline_en') || null,
+      branch_limit: limits.branch_limit,
+      item_limit: limits.item_limit,
+      staff_limit: limits.staff_limit,
+      table_limit: limits.table_limit,
+      customer_limit: limits.customer_limit,
+      trial_days: trial,
+      features,
+      sort_order: sort,
+      // a new plan starts shown
+      is_active: isNew || formData.get(`${prefix}active`) !== null,
+      prices,
+    },
+  };
+}
+
 /**
- * One save for the whole plans screen. Every plan keeps its name, branch limit,
- * feature keys, order, on/off switch and a price per currency; an empty price
- * clears that currency so the shop sees "priced soon" instead of a zero.
+ * One save for the whole plans screen: every plan's names, description,
+ * prices per currency, features, limits, trial days, order and on/off switch,
+ * the "most popular" choice, and an optional new plan.
  */
 export async function savePlansAction(_prev: PlansState, formData: FormData): Promise<PlansState> {
   const user = await currentUser();
@@ -176,46 +249,13 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
     if (match) ids.add(match[1]);
   }
   if (ids.size === 0) return { error: 'errors.unknown' };
+  const featured = String(formData.get('featured') ?? '');
 
-  const plans = [];
+  const plans: PlanAdminInput[] = [];
   for (const id of ids) {
-    const name = String(formData.get(`plan_${id}_name`) ?? '').trim();
-    if (!name) return { error: 'admin.planErrName' };
-
-    const branchRaw = String(formData.get(`plan_${id}_branch`) ?? '').trim();
-    let branchLimit: number | null = null;
-    if (branchRaw) {
-      const parsed = Number(branchRaw);
-      if (!Number.isInteger(parsed) || parsed < 1) return { error: 'admin.planErrBranch' };
-      branchLimit = parsed;
-    }
-
-    const sortRaw = String(formData.get(`plan_${id}_sort`) ?? '0').trim() || '0';
-    const sort = Number(sortRaw);
-    if (!Number.isInteger(sort) || sort < 0) return { error: 'admin.planErrSort' };
-
-    // ticked boxes arrive as several values; an older form sent one comma list
-    const features = [...new Set(formData.getAll(`plan_${id}_features`).flatMap((value) => String(value).split(',')))]
-      .map((item) => item.trim())
-      .filter(Boolean);
-    if (features.some((item) => !/^[a-z0-9_]+$/.test(item))) return { error: 'admin.planErrFeatures' };
-
-    const prices: Record<string, number | null> = {};
-    for (const currency of PLAN_CURRENCIES) {
-      const parsed = parsePrice(String(formData.get(`plan_${id}_price_${currency}`) ?? ''));
-      if (!parsed.ok) return { error: 'admin.planErrPrice' };
-      prices[currency] = parsed.value;
-    }
-
-    plans.push({
-      id,
-      name,
-      branch_limit: branchLimit,
-      features,
-      sort_order: sort,
-      is_active: formData.get(`plan_${id}_active`) !== null,
-      prices,
-    });
+    const read = readPlan(formData, `plan_${id}_`, false);
+    if (!read.ok) return { error: read.error };
+    plans.push({ id, ...read.plan, is_featured: featured === id });
   }
 
   const newId = String(formData.get('new_id') ?? '').trim().toLowerCase();
@@ -223,50 +263,17 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
     if (!/^[a-z][a-z0-9_]{1,31}$/.test(newId)) return { error: 'admin.planErrId' };
     const current = await listPlansAdmin([...PLAN_CURRENCIES]);
     if (current.some((plan) => plan.id === newId)) return { error: 'admin.planErrDup' };
-
-    const name = String(formData.get('new_name') ?? '').trim();
-    if (!name) return { error: 'admin.planErrName' };
-
-    const branchRaw = String(formData.get('new_branch') ?? '').trim();
-    let branchLimit: number | null = null;
-    if (branchRaw) {
-      const parsed = Number(branchRaw);
-      if (!Number.isInteger(parsed) || parsed < 1) return { error: 'admin.planErrBranch' };
-      branchLimit = parsed;
-    }
-
-    const sortRaw = String(formData.get('new_sort') ?? '0').trim() || '0';
-    const sort = Number(sortRaw);
-    if (!Number.isInteger(sort) || sort < 0) return { error: 'admin.planErrSort' };
-
-    const features = String(formData.get('new_features') ?? '')
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-    if (features.some((item) => !/^[a-z0-9_]+$/.test(item))) return { error: 'admin.planErrFeatures' };
-
-    const prices: Record<string, number | null> = {};
-    for (const currency of PLAN_CURRENCIES) {
-      const parsed = parsePrice(String(formData.get(`new_price_${currency}`) ?? ''));
-      if (!parsed.ok) return { error: 'admin.planErrPrice' };
-      prices[currency] = parsed.value;
-    }
-
-    plans.push({
-      id: newId,
-      name,
-      branch_limit: branchLimit,
-      features,
-      sort_order: sort,
-      is_active: true,
-      prices,
-    });
+    const read = readPlan(formData, 'new_', true);
+    if (!read.ok) return { error: read.error };
+    plans.push({ id: newId, ...read.plan, is_featured: featured === '__new' });
   }
 
   await savePlansAdmin(plans, [...PLAN_CURRENCIES]);
   revalidatePath('/admin/plans');
   revalidatePath('/billing');
   revalidatePath('/settings');
+  revalidatePath('/');
+  revalidatePath('/onboarding');
   return { ok: true };
 }
 
@@ -316,18 +323,6 @@ export async function ownerResetLinkAction(_prev: LinkState, formData: FormData)
   return { link: `${(await getAppBaseUrl()).replace(/\/$/, '')}/reset-password/${token}` };
 }
 
-/** The WhatsApp number shops are told to message to start or change a plan. */
-export async function saveSupportWhatsappAction(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
-  const digits = String(formData.get('support_whatsapp') ?? '').replace(/[^\d+]/g, '');
-  if (!digits) await deletePlatformSetting('support_whatsapp');
-  else if (!/^\+?\d{8,15}$/.test(digits)) redirect('/admin?whatsapp=bad#whatsapp');
-  else await savePlatformSetting({ key: 'support_whatsapp', label: 'WhatsApp (plans)', value: digits, isSecret: false, userId: user.id });
-  revalidatePath('/admin');
-  revalidatePath('/billing');
-  redirect('/admin?whatsapp=saved#whatsapp');
-}
-
 /**
  * Records a payment taken by hand and runs the shop's plan for the months
  * paid. The amount is what was received; empty means the list price.
@@ -357,22 +352,60 @@ export async function stopMerchantAction(formData: FormData): Promise<void> {
   redirect('/admin/merchants?stopped=1');
 }
 
-/** Free trial length for new signups (0 = off) and who gets the new-signup email. */
-export async function saveSignupSettingsAction(formData: FormData): Promise<void> {
+/**
+ * Subscription rules: trial scope and limits, grace days, what an ended shop
+ * shows, reminder days, and who gets the new-signup email. Trial length is set
+ * per plan on the plans screen.
+ */
+export async function saveSubscriptionRulesAction(formData: FormData): Promise<void> {
   const { user } = await requirePlatformAdmin();
-  const days = Math.max(0, Math.min(90, Math.round(Number(formData.get('trial_days') ?? 0) || 0)));
-  await savePlatformSetting({ key: 'trial_days', label: 'Free trial days (0 = off)', value: String(days), isSecret: false, userId: user.id });
+  const pick = (name: string, allowed: string[], fallback: string) => {
+    const value = String(formData.get(name) ?? '');
+    return allowed.includes(value) ? value : fallback;
+  };
+  const grace = Math.max(0, Math.min(60, Math.round(Number(formData.get('grace_days') ?? 7) || 0)));
+  const reminderRaw = String(formData.get('reminder_days') ?? '').trim();
+  const reminders = parseReminderDays(reminderRaw);
+  if (reminderRaw && reminders.length === 0) redirect('/admin?rules=bad_days#rules');
+
+  const values: [string, string, string][] = [
+    [BILLING_KEYS.trialScope, 'Trial opens (plan | all)', pick('trial_scope', ['plan', 'all'], 'plan')],
+    [BILLING_KEYS.trialLimits, 'Trial limits (plan | none)', pick('trial_limits', ['plan', 'none'], 'plan')],
+    [BILLING_KEYS.graceDays, 'Grace days after a plan ends', String(grace)],
+    [BILLING_KEYS.afterGrace, 'After the grace days (closed | menu)', pick('after_grace', ['closed', 'menu'], 'closed')],
+    [BILLING_KEYS.reminderDays, 'Renewal reminder days', reminders.join(',')],
+  ];
+  for (const [key, label, value] of values) {
+    await savePlatformSetting({ key, label, value, isSecret: false, userId: user.id });
+  }
+
   const emails = String(formData.get('signup_notify_email') ?? '')
     .split(/[,\s]+/)
     .map((value) => value.trim())
     .filter(Boolean);
-  if (emails.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) redirect('/admin?signup=bad_email#signup');
+  if (emails.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) redirect('/admin?rules=bad_email#rules');
   if (emails.length === 0) await deletePlatformSetting('signup_notify_email');
   else await savePlatformSetting({ key: 'signup_notify_email', label: 'New signup email to', value: emails.join(', '), isSecret: false, userId: user.id });
+  revalidatePath('/', 'layout');
+  redirect('/admin?rules=saved#rules');
+}
+
+/** WhatsApp and the transfer details shops see on their subscription page. */
+export async function savePaymentDetailsAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin();
+  const digits = String(formData.get('support_whatsapp') ?? '').replace(/[^\d+]/g, '');
+  if (digits && !/^\+?\d{8,15}$/.test(digits)) redirect('/admin?pay=bad_whatsapp#pay');
+  const save = async (key: string, label: string, value: string) => {
+    if (!value) await deletePlatformSetting(key);
+    else await savePlatformSetting({ key, label, value, isSecret: false, userId: user.id });
+  };
+  await save('support_whatsapp', 'WhatsApp (plans)', digits);
+  await save(BILLING_KEYS.payInstapay, 'InstaPay', String(formData.get('pay_instapay') ?? '').trim().slice(0, 120));
+  await save(BILLING_KEYS.payVodafone, 'Vodafone Cash', String(formData.get('pay_vodafone') ?? '').replace(/[^\d+]/g, '').slice(0, 20));
+  await save(BILLING_KEYS.payBank, 'Bank transfer', String(formData.get('pay_bank') ?? '').trim().slice(0, 500));
   revalidatePath('/admin');
-  revalidatePath('/');
-  revalidatePath('/onboarding');
-  redirect('/admin?signup=saved#signup');
+  revalidatePath('/billing');
+  redirect('/admin?pay=saved#pay');
 }
 
 /** Gives one shop a free trial on the plan chosen in its row. */
@@ -384,4 +417,24 @@ export async function startTrialAction(formData: FormData): Promise<void> {
   if (merchantId) await startTrial(merchantId, days, planId);
   revalidatePath('/admin/merchants');
   redirect('/admin/merchants?trial=1');
+}
+
+/** Saves the home page texts for one language; empty fields fall back to the built-in text. */
+export async function saveLandingAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin();
+  const lang = String(formData.get('lang') ?? '') === 'en' ? 'en' : 'ar';
+  const raw: Record<string, unknown> = {};
+  for (const field of LANDING_TEXT_FIELDS) raw[field] = formData.get(field) ?? '';
+  const questions = formData.getAll('faq_q').map(String);
+  const answers = formData.getAll('faq_a').map(String);
+  raw.faq = questions.map((q, index) => ({ q, a: answers[index] ?? '' }));
+
+  const content = await getLandingContent();
+  const next = { ...content, [lang]: cleanTexts(raw) };
+  await savePlatformSetting({ key: LANDING_KEY, label: 'Home page texts', value: JSON.stringify(next), isSecret: false, userId: user.id });
+  revalidatePath('/');
+  revalidatePath('/terms');
+  revalidatePath('/privacy');
+  revalidatePath('/admin/landing');
+  redirect(`/admin/landing?lang=${lang}&saved=1`);
 }

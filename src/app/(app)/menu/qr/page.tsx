@@ -45,7 +45,7 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
         ) : null}
       </div>
       {query.saved ? <p className="text-sm text-primary">{t('saved')}</p> : null}
-      {query.tablesError ? <p className="error-text">{t('tableCountError')}</p> : null}
+      {query.tablesError ? <p className="error-text">{query.tablesError === 'limit' ? (await getTranslations('errors'))('plan_table_limit') : t('tableCountError')}</p> : null}
 
       {branches.length === 0 ? <p className="text-sm text-muted-foreground">{t('noBranches')}</p> : null}
 

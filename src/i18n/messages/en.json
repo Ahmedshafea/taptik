@@ -73,7 +73,8 @@
     "menuSettings": "Menu settings",
     "cashierSettings": "Order settings",
     "sessions": "Security & password",
-    "adminPlans": "Plans"
+    "adminPlans": "Plans",
+    "adminLanding": "Home page"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -130,7 +131,8 @@
     "month": "month",
     "priceSoon": "Price soon",
     "trialNote": "You start with a free {n}-day trial on this plan. You can change it later.",
-    "activationNote": "Set up your menu after signing up; it opens to guests once we activate your plan after the transfer."
+    "activationNote": "Set up your menu after signing up; it opens to guests once we activate your plan after the transfer.",
+    "trialBadge": "{n}-day trial"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -456,7 +458,10 @@
     "slug_invalid": "The menu link must use lowercase English letters, digits and dashes (3-40).",
     "slug_taken": "That menu link is taken; try another.",
     "rate_limited": "Too many attempts in a short time. Please wait and try again.",
-    "points_too_many": "Adjust by whole points, at most 10,000 at a time."
+    "points_too_many": "Adjust by whole points, at most 10,000 at a time.",
+    "plan_staff_limit": "You reached the team account limit of your plan. Upgrade to add someone new.",
+    "plan_table_limit": "That is more tables than your plan allows. Use fewer or upgrade your plan.",
+    "plan_customer_limit": "You reached the loyalty customer limit of your plan. Upgrade to add new customers."
   },
   "admin": {
     "title": "Platform admin",
@@ -591,7 +596,82 @@
     "notifyHelp": "You get an email for every new shop: its name, owner and chosen plan. Separate several addresses with commas.",
     "startTrial": "Start trial",
     "trialStarted": "Trial started.",
-    "wants": "wants {plan}"
+    "wants": "wants {plan}",
+    "planNameEn": "Name in English",
+    "planTagline": "Short description",
+    "planTaglineHint": "e.g. Just the menu",
+    "planTaglineEn": "Description in English",
+    "planTrial": "Free trial days",
+    "planTrialHint": "0 = no trial: the shop waits for you to activate it.",
+    "planLimits": "Limits",
+    "planItems": "Menu items",
+    "planTables": "Tables",
+    "planStaff": "Team accounts",
+    "planCustomers": "Loyalty customers",
+    "planLimitsHint": "Empty = no limit. At the limit a shop keeps working but cannot add more. Item, table and loyalty customer limits show in the plan list.",
+    "planFeatured": "Most popular",
+    "planNoFeatured": "No \"most popular\" plan",
+    "planSubscribers": "{n, plural, =0 {No shops} =1 {1 shop} other {# shops}}",
+    "planErrLimit": "Limits must be whole numbers from 1, or empty.",
+    "planErrTrial": "Trial days go from 0 to 90.",
+    "rulesTitle": "Subscription and trial rules",
+    "rulesSaved": "Rules saved.",
+    "rulesBadDays": "Reminder days must be numbers from 1 to 60 separated by commas, e.g. 7, 3, 1.",
+    "rulesHelp": "These apply to every shop. The trial length itself is set per plan on the plans page.",
+    "trialScope": "A trial opens",
+    "trialScopePlan": "The chosen plan’s features only",
+    "trialScopeAll": "Every feature",
+    "trialLimits": "Plan limits during a trial",
+    "trialLimitsPlan": "Apply (branches, items...)",
+    "trialLimitsNone": "Don’t apply",
+    "graceDays": "Grace days after a plan ends",
+    "afterGrace": "After the grace days",
+    "afterGraceClosed": "The menu closes to guests",
+    "afterGraceMenu": "The menu stays up; orders and loyalty stop",
+    "reminderDays": "Email the owner this many days before the end",
+    "reminderDaysHelp": "Plus one email on the day it ends.",
+    "trialPerPlan": "Trial days are set per plan on the plans page.",
+    "payTitle": "Payment and contact",
+    "payHelp": "Shops see these on their subscription page and in reminder emails. Leave anything you don’t use empty.",
+    "paySaved": "Saved.",
+    "payInstapay": "InstaPay (address or number)",
+    "payVodafone": "Vodafone Cash number",
+    "payBank": "Bank transfer",
+    "payBankPlaceholder": "Bank, account name, account number or IBAN",
+    "landingTitle": "Home page",
+    "landingSubtitle": "What visitors read on the home page.",
+    "landingSaved": "Saved. The home page is updated.",
+    "landingHelp": "Any field left empty shows the original text (greyed out inside it). Plans, prices and features are edited on the plans page.",
+    "landingHero": "Top of the page",
+    "landingHeroTitle": "Headline",
+    "landingHeroSubtitle": "Text under the headline",
+    "landingCta": "Sign-up button text",
+    "landingHeroNote": "Small line under the button",
+    "landingCtaHelp": "Leave the button text empty and it follows the plans’ free trials.",
+    "landingBanner": "Announcement banner",
+    "landingBannerText": "Banner text",
+    "landingBannerLink": "Link (optional)",
+    "landingBannerPlaceholder": "e.g. 20% off the first month until the end of the month",
+    "landingBannerHelp": "A strip above the home page. Clear the text to hide it.",
+    "landingPricingClosing": "Pricing and page end",
+    "landingPricingNote": "Note under the prices",
+    "landingClosingTitle": "Closing headline",
+    "landingClosingText": "Closing text",
+    "landingFaq": "Questions",
+    "landingSeo": "Google and sharing (SEO)",
+    "landingSeoTitle": "Page title in Google",
+    "landingSeoDescription": "Page description in Google",
+    "landingLegal": "Terms and privacy",
+    "landingLegalHelp": "Write plain text with an empty line between paragraphs. The page and its footer link appear only once the text is filled.",
+    "landingTerms": "Terms and conditions",
+    "landingPrivacy": "Privacy policy",
+    "landingSave": "Save home page",
+    "faqQuestion": "Question",
+    "faqAnswer": "Answer",
+    "faqUp": "Move up",
+    "faqDown": "Move down",
+    "faqRemove": "Delete question",
+    "faqAdd": "Add question"
   },
   "programs": {
     "title": "Loyalty programs",
@@ -901,7 +981,8 @@
       "grace": "Your subscription ended. {n} grace days left.",
       "blocked": "Subscription ended: menu, orders and loyalty are paused. Renew to continue.",
       "cta": "Billing",
-      "pending": "Waiting for activation: set up your menu; it opens to guests once your plan is active."
+      "pending": "Waiting for activation: set up your menu; it opens to guests once your plan is active.",
+      "blockedMenu": "Your plan has ended: only the menu shows to guests; orders and loyalty are stopped. Renew your plan."
     },
     "testPayNote": "This is not a real payment: a stand-in for Paymob's page that sends the same signed callback to the webhook.",
     "testPayAmount": "Amount: {amount}",
@@ -922,7 +1003,11 @@
     "whatsappText": "I want to subscribe or change the plan for {shop}",
     "whatsappSoon": "Contact us and we will activate your plan.",
     "pendingNote": "Your account is ready to set up the menu and branches. The menu opens to guests once we activate your plan after the transfer.",
-    "requested": "{plan} (waiting for activation)"
+    "requested": "{plan} (waiting for activation)",
+    "payInstapay": "InstaPay",
+    "payVodafone": "Vodafone Cash",
+    "payBank": "Bank transfer",
+    "blockedNoteMenu": "Your plan has ended: guests still see the menu, but orders and loyalty are stopped. All your data is kept and comes back when you renew."
   },
   "landing": {
     "metaTitle": "Sufra | Digital menu, orders and delivery for restaurants, no commission",
@@ -943,7 +1028,9 @@
       "note": "Sign up and set up your menu; it opens to guests once you activate a plan.",
       "phonesAlt": "A restaurant menu on a phone",
       "ctaTrial": "Try {n} days free",
-      "noteTrial": "A {n}-day free trial on the plan you pick, no card needed."
+      "noteTrial": "A {n}-day free trial on the plan you pick, no card needed.",
+      "ctaTrialAny": "Start your free trial",
+      "noteTrialSome": "Some plans come with a free trial, shown under each plan."
     },
     "alt": {
       "menuClassic": "Menu in the Classic design",
@@ -963,7 +1050,8 @@
         "orders": "Menu + orders and delivery",
         "loyalty": "Everything + loyalty card"
       },
-      "noteTrial": "Every plan starts with a free {n}-day trial. After that, pay by transfer (InstaPay or Vodafone Cash). No commission on orders, no contract."
+      "noteTrial": "Every plan starts with a free {n}-day trial. After that, pay by transfer (InstaPay or Vodafone Cash). No commission on orders, no contract.",
+      "popular": "Most popular"
     },
     "faq": {
       "title": "Frequently asked questions",
@@ -998,7 +1086,10 @@
     },
     "footer": {
       "madeFor": "Built for restaurants and cafés in Egypt",
-      "rights": "All rights reserved"
+      "rights": "All rights reserved",
+      "terms": "Terms and conditions",
+      "privacy": "Privacy policy",
+      "home": "Home"
     },
     "how": {
       "title": "Just 3 steps",
@@ -1185,7 +1276,8 @@
     "scanToOrder": "Scan to order",
     "printMenuWord": "Menu",
     "tableQrLocked": "Table codes are used for taking orders and are not in your current plan. The menu code above works as usual.",
-    "tableQrLockedCta": "See plans"
+    "tableQrLockedCta": "See plans",
+    "plan_item_limit": "You reached the item limit of your plan. Upgrade or delete an item you no longer use."
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -1523,6 +1615,9 @@
     "export": "Points log export to Excel",
     "walletMessages": "Messages to loyalty customers",
     "branches": "{n, plural, =1 {One branch} other {Up to # branches}}",
-    "branchesUnlimited": "Unlimited branches"
+    "branchesUnlimited": "Unlimited branches",
+    "itemsLimit": "{n, plural, =1 {1 menu item} other {Up to # menu items}}",
+    "tablesLimit": "{n, plural, =1 {1 table with a QR code} other {Up to # tables with QR codes}}",
+    "customersLimit": "{n, plural, =1 {1 loyalty customer} other {Up to # loyalty customers}}"
   }
 }

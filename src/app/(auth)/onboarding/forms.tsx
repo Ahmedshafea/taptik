@@ -27,18 +27,18 @@ export interface PlanChoice {
   name: string;
   prices: Record<string, number | null>;
   points: string[];
+  trialDays: number;
+  featured: boolean;
 }
 
 export function MerchantForm({
   defaultName,
   locale,
   plans,
-  trialDays,
 }: {
   defaultName: string;
   locale: string;
   plans: PlanChoice[];
-  trialDays: number;
 }) {
   const t = useTranslations('onboarding');
   const tAuth = useTranslations('auth');
@@ -46,7 +46,8 @@ export function MerchantForm({
   const [country, setCountry] = useState('EG');
   const [currency, setCurrency] = useState('EGP');
   const [slug, setSlug] = useState('');
-  const [planId, setPlanId] = useState(plans.find((plan) => plan.id === 'orders')?.id ?? plans[0]?.id ?? 'menu');
+  const [planId, setPlanId] = useState(plans.find((plan) => plan.featured)?.id ?? plans[0]?.id ?? 'menu');
+  const trialDays = plans.find((plan) => plan.id === planId)?.trialDays ?? 0;
 
   return (
     <Card>
@@ -141,6 +142,9 @@ export function MerchantForm({
                       <span className="flex items-center gap-2 font-semibold">
                         <input type="radio" name="plan_id" value={plan.id} checked={chosen} onChange={() => setPlanId(plan.id)} className="h-4 w-4" />
                         {plan.name}
+                        {plan.trialDays > 0 ? (
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{t('trialBadge', { n: plan.trialDays })}</span>
+                        ) : null}
                       </span>
                       <span className="text-xs font-semibold text-muted-foreground" dir="ltr">
                         {price ? `${price} ${currency} / ${t('month')}` : t('priceSoon')}

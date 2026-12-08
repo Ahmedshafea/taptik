@@ -3,7 +3,8 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, getPlatformSetting, isMenuSlugFree, RepoError } from '@/lib/repo';
+import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, isMenuSlugFree, RepoError } from '@/lib/repo';
+import { listPlans } from '@/lib/billing/entitlements';
 import { notifyNewSignup } from '@/lib/signup-notice';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 
@@ -25,6 +26,10 @@ export async function createMerchantAction(
   if (!isMenuSlug(slug)) return { error: 'errors.slug_invalid' };
   if (!(await isMenuSlugFree(slug))) return { error: 'errors.slug_taken' };
 
+  // the trial comes from the chosen plan (0 = none: the shop waits for activation)
+  const plans = await listPlans();
+  const chosen = plans.find((plan) => plan.id === String(formData.get('plan_id') ?? '')) ?? plans.find((plan) => plan.id === 'menu') ?? plans[0];
+
   let merchantId: string;
   try {
     merchantId = await createMerchantForUser({
@@ -35,9 +40,8 @@ export async function createMerchantAction(
       currency,
       fullName: fullName ?? null,
       slug,
-      planId: String(formData.get('plan_id') ?? 'menu'),
-      // the admin's trial setting; 0 or empty = no trial
-      trialDays: Number((await getPlatformSetting('trial_days')) ?? 0) || 0,
+      planId: chosen?.id ?? 'menu',
+      trialDays: chosen?.trial_days ?? 0,
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: `errors.${error.code}` };

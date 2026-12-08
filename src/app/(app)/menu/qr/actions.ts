@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { listBranchTables, listBranches, saveBranchTables } from '@/lib/repo';
+import { listBranchTables, listBranches, RepoError, saveBranchTables } from '@/lib/repo';
 
 /**
  * Quick tables from the QR screen: "12" makes tables 1 to 12 for that branch.
@@ -20,7 +20,12 @@ export async function setTableCountAction(formData: FormData): Promise<void> {
   const current = await listBranchTables(merchant.id, branchId);
   const named = current.map((table) => table.label).filter((label) => !/^\d+$/.test(label));
   const numbered = Array.from({ length: count }, (_, index) => String(index + 1));
-  await saveBranchTables(merchant.id, branchId, [...numbered, ...named].slice(0, 60));
+  try {
+    await saveBranchTables(merchant.id, branchId, [...numbered, ...named].slice(0, 60));
+  } catch (error) {
+    if (error instanceof RepoError && error.code === 'plan_table_limit') redirect('/menu/qr?tablesError=limit');
+    throw error;
+  }
   revalidatePath('/menu/qr');
   revalidatePath('/settings/menu');
   redirect(`/menu/qr?saved=1#branch-${branchId}`);

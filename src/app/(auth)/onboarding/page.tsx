@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { currentUser } from '@/lib/auth';
-import { completeOnboarding, ensureDefaultBranch, getMerchant, getPlatformSetting, getStaffByUserId, listPlansAdmin } from '@/lib/repo';
-import { listPlans } from '@/lib/billing/entitlements';
+import { completeOnboarding, ensureDefaultBranch, getMerchant, getStaffByUserId, listPlansAdmin } from '@/lib/repo';
+import { listPlans, planLabel } from '@/lib/billing/entitlements';
 import { planPoints } from '@/lib/plan-points';
 import { CURRENCIES } from '@/lib/countries';
 import { MerchantForm } from './forms';
@@ -35,12 +35,13 @@ export default async function OnboardingPage() {
   const choices = await Promise.all(
     plans.map(async (plan) => ({
       id: plan.id,
-      name: plan.name,
+      name: planLabel(plan, locale),
+      trialDays: plan.trial_days,
+      featured: plan.is_featured,
       prices: priced.find((row) => row.id === plan.id)?.prices ?? {},
       points: await planPoints(plan),
     }))
   );
-  const trialDays = Number((await getPlatformSetting('trial_days')) ?? 0) || 0;
 
   return (
     <div className="space-y-5">
@@ -48,7 +49,7 @@ export default async function OnboardingPage() {
         <h1 className="text-xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
-      <MerchantForm defaultName={user.full_name ?? ''} locale={locale} plans={choices} trialDays={trialDays} />
+      <MerchantForm defaultName={user.full_name ?? ''} locale={locale} plans={choices} />
     </div>
   );
 }

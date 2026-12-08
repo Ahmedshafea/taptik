@@ -3,8 +3,9 @@ import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Check } from 'lucide-react';
 import { currentUser, homeForStaff } from '@/lib/auth';
-import { getPlatformSetting, getStaffByUserId } from '@/lib/repo';
-import { listPlans } from '@/lib/billing/entitlements';
+import { getStaffByUserId } from '@/lib/repo';
+import { listPlans, planLabel, planTagline } from '@/lib/billing/entitlements';
+import { getLandingTexts } from '@/lib/landing-content';
 import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { ProductMark } from '@/components/product-mark';
@@ -14,7 +15,10 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata() {
   const t = await getTranslations('landing');
-  return { title: t('metaTitle'), description: t('metaDescription') };
+  const texts = await getLandingTexts(await getLocale());
+  const title = texts.seoTitle || t('metaTitle');
+  const description = texts.seoDescription || t('metaDescription');
+  return { title, description, openGraph: { title, description, type: 'website' } };
 }
 
 const STEPS = [
@@ -50,18 +54,37 @@ export default async function LandingPage() {
   }
 
   const t = await getTranslations('landing');
-  const tBilling = await getTranslations('billing');
   const locale = await getLocale();
   const plans = await listPlans();
-  const trialDays = Number((await getPlatformSetting('trial_days')) ?? 0) || 0;
+  const texts = await getLandingTexts(locale);
   const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
   const appName = await productName(locale);
   const tagline = await productTagline(locale);
-  const taglines = t.raw('pricing.taglines') as Record<string, string>;
-  const planNames = tBilling.raw('planNames') as Record<string, string>;
+
+  // trials are set per plan; the wording follows what the plans actually offer
+  const trialPlans = plans.filter((plan) => plan.trial_days > 0);
+  const trialSet = new Set(trialPlans.map((plan) => plan.trial_days));
+  const sameTrial = trialSet.size === 1 ? trialPlans[0].trial_days : 0;
+  const everyPlanTrial = trialPlans.length > 0 && trialPlans.length === plans.length && sameTrial > 0;
+  const cta = texts.cta || (trialPlans.length === 0 ? t('hero.ctaPrimary') : sameTrial ? t('hero.ctaTrial', { n: sameTrial }) : t('hero.ctaTrialAny'));
+  const heroNote = texts.heroNote || (everyPlanTrial ? t('hero.noteTrial', { n: sameTrial }) : trialPlans.length > 0 ? t('hero.noteTrialSome') : t('hero.note'));
+  const pricingNote = texts.pricingNote || (everyPlanTrial ? t('pricing.noteTrial', { n: sameTrial }) : t('pricing.note'));
+  const faq = texts.faq.length > 0 ? texts.faq : FAQS.map((key) => ({ q: t(`faq.${key}.q`), a: t(`faq.${key}.a`) }));
+  const bannerExternal = /^https?:/i.test(texts.bannerLink);
 
   return (
     <div className="min-h-screen bg-white text-[#10201e]">
+      {texts.bannerText ? (
+        <div data-testid="landing-banner" className="bg-[#0b2e2b] px-5 py-2 text-center text-sm font-semibold text-white">
+          {texts.bannerLink ? (
+            <a href={texts.bannerLink} className="underline-offset-4 hover:underline" {...(bannerExternal ? { target: '_blank', rel: 'noreferrer' } : {})}>
+              {texts.bannerText}
+            </a>
+          ) : (
+            texts.bannerText
+          )}
+        </div>
+      ) : null}
       <header className="sticky top-0 z-30 border-b border-[#e3ecea] bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
           <Link href="/" className="flex items-center gap-2">
@@ -93,17 +116,17 @@ export default async function LandingPage() {
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:pb-24">
           <div className="space-y-6">
             <p className="text-sm font-bold text-primary">{t('hero.eyebrow')}</p>
-            <h1 className="text-[2.35rem] font-black leading-[1.15] tracking-tight md:text-[3.25rem]">{t('hero.title')}</h1>
-            <p className="max-w-xl text-lg leading-relaxed text-[#4a5b58]">{t('hero.subtitle')}</p>
+            <h1 className="text-[2.35rem] font-black leading-[1.15] tracking-tight md:text-[3.25rem]">{texts.heroTitle || t('hero.title')}</h1>
+            <p className="max-w-xl text-lg leading-relaxed text-[#4a5b58]">{texts.heroSubtitle || t('hero.subtitle')}</p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link href="/signup" className="rounded-xl bg-primary px-6 py-3.5 text-base font-bold text-primary-foreground shadow-sm hover:bg-primary/90">
-                {trialDays > 0 ? t('hero.ctaTrial', { n: trialDays }) : t('hero.ctaPrimary')}
+              <Link href="/signup" data-testid="hero-cta" className="rounded-xl bg-primary px-6 py-3.5 text-base font-bold text-primary-foreground shadow-sm hover:bg-primary/90">
+                {cta}
               </Link>
               <a href="#pricing" className="rounded-xl border border-[#cfdcd9] bg-white px-6 py-3.5 text-base font-bold hover:bg-[#f4f8f7]">
                 {t('hero.ctaSecondary')}
               </a>
             </div>
-            <p className="text-sm text-[#5b6b68]">{trialDays > 0 ? t('hero.noteTrial', { n: trialDays }) : t('hero.note')}</p>
+            <p className="text-sm text-[#5b6b68]">{heroNote}</p>
           </div>
 
           <div className="relative mx-auto h-[470px] w-full max-w-[520px] sm:h-[560px]" aria-label={t('hero.phonesAlt')}>
@@ -148,17 +171,21 @@ export default async function LandingPage() {
             <p className="mt-3 text-lg leading-relaxed text-[#4a5b58]">{t('pricing.subtitle')}</p>
           </div>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {plans.map((plan, index) => {
-              const featured = index === plans.length - 1;
+            {plans.map((plan) => {
+              const featured = plan.is_featured;
               const points = pointsByPlan.get(plan.id) ?? [];
               return (
                 <div
                   key={plan.id}
                   data-plan={plan.id}
-                  className={`flex flex-col rounded-2xl p-6 ${featured ? 'bg-[#0b2e2b] text-white' : 'border border-[#d5e1de] bg-white'}`}
+                  data-featured={featured ? '1' : undefined}
+                  className={`relative flex flex-col rounded-2xl p-6 ${featured ? 'bg-[#0b2e2b] text-white' : 'border border-[#d5e1de] bg-white'}`}
                 >
-                  <p className="text-base font-extrabold">{planNames[plan.id] ?? plan.name}</p>
-                  <p className={`text-sm ${featured ? 'text-[#9dbcb6]' : 'text-[#5b6b68]'}`}>{taglines[plan.id] ?? ''}</p>
+                  {featured ? (
+                    <span className="absolute -top-3 start-6 rounded-full bg-[#f2b632] px-3 py-1 text-xs font-extrabold text-[#0b2e2b]">{t('pricing.popular')}</span>
+                  ) : null}
+                  <p className="text-base font-extrabold">{planLabel(plan, locale)}</p>
+                  <p className={`text-sm ${featured ? 'text-[#9dbcb6]' : 'text-[#5b6b68]'}`}>{planTagline(plan, locale)}</p>
                   <p className="mt-5 flex items-baseline gap-1.5">
                     <span className="text-4xl font-black" dir="ltr">{plan.price}</span>
                     <span className={`text-sm font-semibold ${featured ? 'text-[#9dbcb6]' : 'text-[#5b6b68]'}`}>{t('pricing.perMonth')}</span>
@@ -175,13 +202,13 @@ export default async function LandingPage() {
                     href="/signup"
                     className={`mt-6 rounded-xl px-4 py-3 text-center text-sm font-bold ${featured ? 'bg-[#f2b632] text-[#0b2e2b] hover:bg-[#f5c552]' : 'border border-primary text-primary hover:bg-primary/5'}`}
                   >
-                    {trialDays > 0 ? t('hero.ctaTrial', { n: trialDays }) : t('pricing.cta')}
+                    {plan.trial_days > 0 ? t('hero.ctaTrial', { n: plan.trial_days }) : t('pricing.cta')}
                   </Link>
                 </div>
               );
             })}
           </div>
-          <p className="mt-5 text-sm text-[#5b6b68]">{trialDays > 0 ? t('pricing.noteTrial', { n: trialDays }) : t('pricing.note')}</p>
+          <p className="mt-5 text-sm text-[#5b6b68]">{pricingNote}</p>
         </div>
       </section>
 
@@ -190,15 +217,15 @@ export default async function LandingPage() {
         <div className="mx-auto max-w-3xl px-5 py-20">
           <h2 className="text-3xl font-black md:text-4xl">{t('faq.title')}</h2>
           <div className="mt-8 divide-y divide-[#d5e1de] border-y border-[#d5e1de]">
-            {FAQS.map((item) => (
-              <details key={item} className="group py-5">
+            {faq.map((item, index) => (
+              <details key={index} className="group py-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-bold [&::-webkit-details-marker]:hidden">
-                  {t(`faq.${item}.q`)}
+                  {item.q}
                   <span className="text-xl leading-none text-primary transition-transform group-open:rotate-45" aria-hidden>
                     +
                   </span>
                 </summary>
-                <p className="mt-3 text-[15px] leading-relaxed text-[#4a5b58]">{t(`faq.${item}.a`)}</p>
+                <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-[#4a5b58]">{item.a}</p>
               </details>
             ))}
           </div>
@@ -209,11 +236,11 @@ export default async function LandingPage() {
       <section className="bg-primary text-primary-foreground">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 py-14 md:flex-row md:items-center">
           <div>
-            <h2 className="text-2xl font-black md:text-3xl">{t('closing.title')}</h2>
-            <p className="mt-2 text-base opacity-85">{t('closing.text')}</p>
+            <h2 className="text-2xl font-black md:text-3xl">{texts.closingTitle || t('closing.title')}</h2>
+            <p className="mt-2 text-base opacity-85">{texts.closingText || t('closing.text')}</p>
           </div>
           <Link href="/signup" className="shrink-0 rounded-xl bg-white px-6 py-3.5 text-base font-bold text-[#0b2e2b] hover:bg-[#f3f8f7]">
-            {trialDays > 0 ? t('hero.ctaTrial', { n: trialDays }) : t('hero.ctaPrimary')}
+            {cta}
           </Link>
         </div>
       </section>
@@ -226,6 +253,8 @@ export default async function LandingPage() {
           <div className="flex items-center gap-4">
             <Link href="/login" className="hover:text-[#10201e]">{t('nav.login')}</Link>
             <Link href="/signup" className="hover:text-[#10201e]">{t('nav.start')}</Link>
+            {texts.terms ? <Link href="/terms" className="hover:text-[#10201e]">{t('footer.terms')}</Link> : null}
+            {texts.privacy ? <Link href="/privacy" className="hover:text-[#10201e]">{t('footer.privacy')}</Link> : null}
             <span>
               © {new Date().getFullYear()} {t('footer.rights')}
             </span>

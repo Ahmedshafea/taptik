@@ -40,7 +40,7 @@ export class RepoError extends Error {
   }
 }
 
-import { branchBlockReason } from './billing/entitlements';
+import { branchBlockReason, overLimit } from './billing/entitlements';
 import { cleanMenuSlug, decodeSlug, isLegacySlug, isMenuSlug, joinPath, makeSlug } from './slug';
 import { isValidPhone } from './phone';
 import { isValidTimeZone, timeZoneForCountry } from './timezone';
@@ -365,6 +365,7 @@ export async function createInvite(input: {
   role: Role;
   branchId: string | null;
 }): Promise<{ id: string; token: string }> {
+  if (await overLimit(input.merchantId, 'staff')) throw new RepoError('plan_staff_limit');
   const id = newId();
   const token = newId();
   const time = ts();
@@ -639,6 +640,7 @@ export async function createCustomer(
 
   const existing = await findCustomerByPhone(merchantId, input.phone);
   if (existing) throw new RepoError('customer_exists');
+  if (await overLimit(merchantId, 'customers')) throw new RepoError('plan_customer_limit');
 
   const id = newId();
   const time = ts();
@@ -1337,6 +1339,7 @@ export async function joinProgram(input: {
     // left exactly as it is. The shop verifies in person.
     throw new RepoError('join.verify_required');
   }
+  if (await overLimit(merchantId, 'customers')) throw new RepoError('join_closed');
 
   // The customer and the card are created together: never a customer without a card.
   let cardId: string;
@@ -1586,6 +1589,7 @@ async function assertSection(merchantId: string, sectionId: string): Promise<voi
 
 export async function createMenuItem(merchantId: string, input: MenuItemInput): Promise<string> {
   await assertSection(merchantId, input.section_id);
+  if (await overLimit(merchantId, 'items')) throw new RepoError('menu.plan_item_limit');
   const last = await one<{ n: number }>(
     'select coalesce(max(sort_order), 0) as n from menu_items where merchant_id = ? and section_id = ?',
     [merchantId, input.section_id]
@@ -2458,6 +2462,15 @@ export async function listBranchTables(merchantId: string, branchId: string): Pr
 export async function saveBranchTables(merchantId: string, branchId: string, labels: string[]): Promise<void> {
   // the branch comes from a form: it must be one of this shop's
   if (!(await one('select id from branches where id = ? and merchant_id = ?', [branchId, merchantId]))) return;
+  // the plan's cap counts every branch's tables; this branch's list is replaced
+  const current = await one<{ total: number }>(
+    'select count(*) as total from branch_tables where merchant_id = ? and branch_id = ? and is_active = 1',
+    [merchantId, branchId]
+  );
+  // going down is always allowed; going up stops at the cap
+  if (labels.length > Number(current?.total ?? 0) && (await overLimit(merchantId, 'tables', labels.length - Number(current?.total ?? 0)))) {
+    throw new RepoError('plan_table_limit');
+  }
   // replace the whole list at once: a failure halfway keeps the old tables
   const time = ts();
   await write([
@@ -2640,29 +2653,36 @@ export async function setPlanPrice(planId: string, currency: string, price: numb
 
 /* ------------------------------------------------------- platform plans */
 
-export type PlanAdminRow = {
-  id: string;
-  name: string;
-  branch_limit: number | null;
-  features: string[];
-  sort_order: number;
-  is_active: boolean;
-  prices: Record<string, number | null>;
-};
-
 export type PlanAdminInput = {
   id: string;
   name: string;
+  name_en: string | null;
+  tagline: string | null;
+  tagline_en: string | null;
   branch_limit: number | null;
+  item_limit: number | null;
+  staff_limit: number | null;
+  table_limit: number | null;
+  customer_limit: number | null;
+  trial_days: number;
+  is_featured: boolean;
   features: string[];
   sort_order: number;
   is_active: boolean;
   prices: Record<string, number | null>;
 };
+export type PlanAdminRow = PlanAdminInput & { subscribers: number };
+
+function nullableInt(value: unknown): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
 
 /** Every plan, active or not, with its price in each currency the platform sells in. */
 export async function listPlansAdmin(currencies: string[]): Promise<PlanAdminRow[]> {
-  const rows = await all<Record<string, unknown>>('select * from plans order by sort_order asc, id asc');
+  const rows = await all<Record<string, unknown>>(
+    `select p.*, (select count(*) from subscriptions s where s.plan_id = p.id) as subscribers
+       from plans p order by p.sort_order asc, p.id asc`
+  );
   const priceRows = await all<Record<string, unknown>>('select plan_id, currency, price from plan_prices');
 
   const byPlan = new Map<string, Record<string, number | null>>();
@@ -2687,11 +2707,21 @@ export async function listPlansAdmin(currencies: string[]): Promise<PlanAdminRow
     return {
       id: String(row.id),
       name: String(row.name),
-      branch_limit: row.branch_limit === null || row.branch_limit === undefined ? null : Number(row.branch_limit),
+      name_en: (row.name_en as string | null) || null,
+      tagline: (row.tagline as string | null) || null,
+      tagline_en: (row.tagline_en as string | null) || null,
+      branch_limit: nullableInt(row.branch_limit),
+      item_limit: nullableInt(row.item_limit),
+      staff_limit: nullableInt(row.staff_limit),
+      table_limit: nullableInt(row.table_limit),
+      customer_limit: nullableInt(row.customer_limit),
+      trial_days: Number(row.trial_days ?? 0),
+      is_featured: bool(row.is_featured),
       features,
       sort_order: Number(row.sort_order ?? 0),
       is_active: bool(row.is_active),
       prices,
+      subscribers: Number(row.subscribers ?? 0),
     };
   });
 }
@@ -2706,22 +2736,41 @@ export async function savePlansAdmin(plans: PlanAdminInput[], currencies: string
     const first = priced.find((entry) => entry.value !== null) ?? null;
 
     statements.push({
-      sql: `insert into plans (id, name, price, currency, branch_limit, features, sort_order, is_active)
-            values (?, ?, ?, ?, ?, ?, ?, ?)
+      sql: `insert into plans (id, name, name_en, tagline, tagline_en, price, currency, branch_limit, item_limit, staff_limit,
+                               table_limit, customer_limit, trial_days, is_featured, features, sort_order, is_active)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict(id) do update set
               name = excluded.name,
+              name_en = excluded.name_en,
+              tagline = excluded.tagline,
+              tagline_en = excluded.tagline_en,
               price = excluded.price,
               currency = excluded.currency,
               branch_limit = excluded.branch_limit,
+              item_limit = excluded.item_limit,
+              staff_limit = excluded.staff_limit,
+              table_limit = excluded.table_limit,
+              customer_limit = excluded.customer_limit,
+              trial_days = excluded.trial_days,
+              is_featured = excluded.is_featured,
               features = excluded.features,
               sort_order = excluded.sort_order,
               is_active = excluded.is_active`,
       params: [
         plan.id,
         plan.name,
+        plan.name_en,
+        plan.tagline,
+        plan.tagline_en,
         first?.value ?? 0,
         (first?.code ?? codes[0] ?? 'EGP').toUpperCase(),
         plan.branch_limit,
+        plan.item_limit,
+        plan.staff_limit,
+        plan.table_limit,
+        plan.customer_limit,
+        plan.trial_days,
+        plan.is_featured ? 1 : 0,
         JSON.stringify(plan.features),
         plan.sort_order,
         plan.is_active ? 1 : 0,
