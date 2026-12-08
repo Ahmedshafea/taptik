@@ -10,6 +10,8 @@ import {
   ClipboardList,
   CreditCard,
   Gift,
+  Globe,
+  Hourglass,
   LayoutDashboard,
   Link2,
   Mail,
@@ -47,6 +49,8 @@ const ICONS = {
   messages: Megaphone,
   digest: Mail,
   billing: Wallet,
+  trial: Hourglass,
+  globe: Globe,
 } as const;
 
 export type NavIcon = keyof typeof ICONS;

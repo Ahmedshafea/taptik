@@ -1,198 +1,164 @@
-import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { requirePlatformAdmin } from '@/lib/auth';
-import { maskSecret } from '@/lib/format';
-import { listPlatformSettings } from '@/lib/repo';
+import { all } from '@/lib/db';
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { listMerchantsOverview, listPlansAdmin } from '@/lib/repo';
+import { planLabel } from '@/lib/billing/entitlements';
+import { getBillingConfig } from '@/lib/platform-config';
+import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
+import { shopState, type ShopState } from '@/lib/shop-state';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { WalletPanel } from './wallet-panel';
-import { AddSettingForm, SettingRow } from './setting-row';
-import { mailProvider } from '@/lib/email';
-import { getPlatformSetting } from '@/lib/repo';
-import { saveMailAction, savePaymentDetailsAction, saveSubscriptionRulesAction, testMailAction } from './actions';
-import { BILLING_KEYS, getBillingConfig } from '@/lib/platform-config';
+import { adminTrialAction } from './merchants/actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ mail?: string; rules?: string; pay?: string }> }) {
-  await requirePlatformAdmin();
-  const sp = await searchParams;
-  const mailStatus = sp.mail ?? '';
-  const t = await getTranslations('admin');
+const DAY = 86_400_000;
 
-  // the mail keys have their own card below
-  const ownCards: string[] = ['smtp_user', 'smtp_pass', 'support_whatsapp', 'signup_notify_email', 'landing_content', ...Object.values(BILLING_KEYS)];
-  const settings = (await listPlatformSettings()).filter((setting) => !ownCards.includes(setting.key));
-  const rules = await getBillingConfig();
-  const provider = await mailProvider();
-  const smtpUser = (await getPlatformSetting('smtp_user')) ?? '';
-  const supportWhatsapp = (await getPlatformSetting('support_whatsapp')) ?? '';
-  const notifyEmail = (await getPlatformSetting('signup_notify_email')) ?? '';
-  const mailMessage = mailStatus.startsWith('test_failed')
-    ? t('mailTestFailed')
-    : ['saved', 'test_ok', 'bad_address', 'no_pass'].includes(mailStatus)
-      ? t(`mail_${mailStatus}` as never)
-      : null;
+/** The console's home: the numbers that matter and the shops waiting on the admin. */
+export default async function AdminHomePage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const { staff } = await requirePlatformAdmin();
+  const sp = await searchParams;
+  const t = await getTranslations('admin');
+  const locale = await getLocale();
+  const now = Date.now();
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+
+  const [merchants, plans, rules, revenue] = await Promise.all([
+    listMerchantsOverview(),
+    listPlansAdmin([...PLAN_CURRENCIES]),
+    getBillingConfig(),
+    all<{ currency: string; total: number; n: number }>(
+      `select currency, sum(amount_cents) / 100.0 as total, count(*) as n from payments
+        where status = 'paid' and coalesce(paid_at, created_at) >= ? group by currency order by currency`,
+      [monthStart]
+    ),
+  ]);
+  const shops = merchants.map((merchant) => ({ merchant, state: shopState(merchant, rules.graceDays, now) }));
+  const count = (state: ShopState) => shops.filter((shop) => shop.state === state).length;
+  const newThisMonth = merchants.filter((merchant) => merchant.created_at >= monthStart).length;
+  const planName = (id: string | null) => {
+    const plan = plans.find((row) => row.id === id);
+    return plan ? planLabel(plan, locale) : id ?? '—';
+  };
+  const trialDefault = plans.find((plan) => plan.trial_days > 0)?.trial_days ?? 14;
+  const endOf = (shop: (typeof shops)[number]) =>
+    shop.merchant.sub_status === 'trialing' ? shop.merchant.sub_trial_ends_at : shop.merchant.sub_period_end;
+
+  const pending = shops.filter((shop) => shop.state === 'pending');
+  const endingSoon = shops.filter((shop) => {
+    const end = endOf(shop);
+    return (shop.state === 'trial' || shop.state === 'active') && end && new Date(end).getTime() - now <= 3 * DAY;
+  });
+  const overdue = shops.filter((shop) => shop.state === 'grace' || shop.state === 'ended');
+
+  const stats = [
+    { key: 'active', value: count('active'), href: '/admin/merchants?state=active', tone: 'text-emerald-700' },
+    { key: 'trial', value: count('trial'), href: '/admin/trial', tone: 'text-sky-700' },
+    { key: 'pending', value: count('pending'), href: '/admin/merchants?state=pending', tone: 'text-amber-700' },
+    { key: 'overdue', value: overdue.length, href: '/admin/merchants?state=grace', tone: 'text-red-700' },
+  ];
+
+  const Row = ({ shop, note, trial }: { shop: (typeof shops)[number]; note: string; trial?: boolean }) => (
+    <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5" data-todo={shop.merchant.id}>
+      <span className="min-w-0">
+        <Link href={`/admin/merchants/${shop.merchant.id}`} className="font-medium hover:underline">{shop.merchant.name}</Link>
+        <span className="block text-xs text-muted-foreground">{planName(shop.merchant.sub_plan_id)} · {note}</span>
+      </span>
+      <span className="flex gap-1.5">
+        {trial ? (
+          <form action={adminTrialAction}>
+            <input type="hidden" name="merchant_id" value={shop.merchant.id} />
+            <input type="hidden" name="days" value={trialDefault} />
+            <input type="hidden" name="plan_id" value={shop.merchant.sub_plan_id ?? ''} />
+            <button type="submit" className="h-8 rounded-md border px-2.5 text-xs font-medium hover:bg-muted">{t('quickTrial', { n: trialDefault })}</button>
+          </form>
+        ) : null}
+        <Link href={`/admin/merchants/${shop.merchant.id}`} className="grid h-8 place-items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">
+          {t('open')}
+        </Link>
+      </span>
+    </li>
+  );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-testid="admin-home">
       <div>
-        <h1 className="page-title">{t('title')}</h1>
-        <p className="page-subtitle">{t('subtitle')}</p>
+        <h1 className="page-title">{t('homeTitle')}</h1>
+        <p className="page-subtitle">{t('homeSubtitle')}</p>
+      </div>
+      {sp.denied ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t('fullOnly')}</p> : null}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((stat) => (
+          <Link key={stat.key} href={stat.href} className="rounded-xl border bg-card p-4 hover:border-primary/50" data-stat={stat.key}>
+            <p className="text-xs text-muted-foreground">{t(`stat.${stat.key}`)}</p>
+            <p className={`num mt-1 text-3xl font-bold ${stat.tone}`}>{formatNumber(stat.value)}</p>
+          </Link>
+        ))}
       </div>
 
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-        {t('envNote')}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border bg-card p-4" data-stat="revenue">
+          <p className="text-xs text-muted-foreground">{t('stat.revenue')}</p>
+          {revenue.length === 0 ? (
+            <p className="num mt-1 text-2xl font-bold">0</p>
+          ) : (
+            revenue.map((row) => (
+              <p key={row.currency} className="num mt-1 text-2xl font-bold">
+                {formatMoney(Number(row.total), row.currency)}{' '}
+                <span className="text-xs font-normal text-muted-foreground">{t('paymentsN', { n: Number(row.n) })}</span>
+              </p>
+            ))
+          )}
+        </div>
+        <div className="rounded-xl border bg-card p-4">
+          <p className="text-xs text-muted-foreground">{t('stat.new')}</p>
+          <p className="num mt-1 text-2xl font-bold">{formatNumber(newThisMonth)}</p>
+          <p className="text-xs text-muted-foreground">{t('stat.total', { n: merchants.length })}</p>
+        </div>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t('keys')}</CardTitle>
+          <CardTitle className="text-base">{t('todoTitle')}</CardTitle>
         </CardHeader>
-        <CardContent>
-          {settings.length === 0 ? (
-            <p className="pb-2 text-sm text-muted-foreground">{t('noSettings')}</p>
-          ) : (
-            settings.map((setting) => (
-              <SettingRow
-                key={setting.key}
-                settingKey={setting.key}
-                label={setting.label ?? setting.key}
-                shownValue={Number(setting.is_secret) === 1 ? maskSecret(setting.value) : setting.value}
-                isSecret={Number(setting.is_secret) === 1}
-              />
-            ))
-          )}
-          <p className="hint-text py-2">{t('maskedNote')}</p>
+        <CardContent className="space-y-4">
+          {pending.length + endingSoon.length + overdue.length === 0 ? <p className="text-sm text-muted-foreground">{t('todoEmpty')}</p> : null}
+          {pending.length > 0 ? (
+            <section>
+              <p className="mb-1.5 text-sm font-semibold text-amber-800">{t('todoPending', { n: pending.length })}</p>
+              <ul className="divide-y rounded-lg border" data-testid="todo-pending">
+                {pending.slice(0, 10).map((shop) => (
+                  <Row key={shop.merchant.id} shop={shop} note={t('signedUpOn', { date: formatDate(shop.merchant.created_at, locale) })} trial />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {endingSoon.length > 0 ? (
+            <section>
+              <p className="mb-1.5 text-sm font-semibold text-sky-800">{t('todoEnding', { n: endingSoon.length })}</p>
+              <ul className="divide-y rounded-lg border">
+                {endingSoon.map((shop) => (
+                  <Row key={shop.merchant.id} shop={shop} note={`${t(`shopState.${shop.state}`)} · ${formatDate(endOf(shop) ?? '', locale)}`} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {overdue.length > 0 ? (
+            <section>
+              <p className="mb-1.5 text-sm font-semibold text-red-800">{t('todoOverdue', { n: overdue.length })}</p>
+              <ul className="divide-y rounded-lg border">
+                {overdue.slice(0, 10).map((shop) => (
+                  <Row key={shop.merchant.id} shop={shop} note={`${t(`shopState.${shop.state}`)} · ${formatDate(endOf(shop) ?? '', locale)}`} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
         </CardContent>
       </Card>
 
-      <Card id="rules">
-        <CardHeader>
-          <CardTitle className="text-base">{t('rulesTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          {sp.rules === 'saved' ? <p className="text-emerald-700">{t('rulesSaved')}</p> : null}
-          {sp.rules === 'bad_email' ? <p className="error-text">{t('signupBadEmail')}</p> : null}
-          {sp.rules === 'bad_days' ? <p className="error-text">{t('rulesBadDays')}</p> : null}
-          <p className="hint-text">{t('rulesHelp')}</p>
-          <form action={saveSubscriptionRulesAction} className="grid gap-3 sm:grid-cols-2" data-testid="rules-form">
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('trialScope')}</span>
-              <select name="trial_scope" defaultValue={rules.trialScope} className="h-9 rounded-md border bg-background px-3 text-sm">
-                <option value="plan">{t('trialScopePlan')}</option>
-                <option value="all">{t('trialScopeAll')}</option>
-              </select>
-            </label>
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('trialLimits')}</span>
-              <select name="trial_limits" defaultValue={rules.trialLimits} className="h-9 rounded-md border bg-background px-3 text-sm">
-                <option value="plan">{t('trialLimitsPlan')}</option>
-                <option value="none">{t('trialLimitsNone')}</option>
-              </select>
-            </label>
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('graceDays')}</span>
-              <input name="grace_days" type="number" min={0} max={60} dir="ltr" defaultValue={rules.graceDays} className="h-9 rounded-md border bg-background px-3 text-sm" />
-            </label>
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('afterGrace')}</span>
-              <select name="after_grace" defaultValue={rules.afterGrace} className="h-9 rounded-md border bg-background px-3 text-sm">
-                <option value="closed">{t('afterGraceClosed')}</option>
-                <option value="menu">{t('afterGraceMenu')}</option>
-              </select>
-            </label>
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('reminderDays')}</span>
-              <input name="reminder_days" dir="ltr" defaultValue={rules.reminderDays.join(', ')} placeholder="7, 3, 1" className="h-9 rounded-md border bg-background px-3 text-sm" />
-              <span className="hint-text">{t('reminderDaysHelp')}</span>
-            </label>
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('notifyEmail')}</span>
-              <input name="signup_notify_email" dir="ltr" defaultValue={notifyEmail} placeholder={t('notifyEmailPlaceholder')} className="h-9 rounded-md border bg-background px-3 text-sm" />
-              <span className="hint-text">{t('notifyHelp')}</span>
-            </label>
-            <div className="sm:col-span-2">
-              <button type="submit" className="h-9 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t('save')}</button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card id="pay">
-        <CardHeader>
-          <CardTitle className="text-base">{t('payTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <p className="hint-text">{t('payHelp')}</p>
-          {sp.pay === 'saved' ? <p className="text-emerald-700">{t('paySaved')}</p> : null}
-          {sp.pay === 'bad_whatsapp' ? <p className="error-text">{t('whatsappBad')}</p> : null}
-          <form action={savePaymentDetailsAction} className="grid gap-3 sm:grid-cols-3" data-testid="pay-form">
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('whatsappTitle')}</span>
-              <input name="support_whatsapp" dir="ltr" defaultValue={supportWhatsapp} placeholder="201001234567" inputMode="tel" className="h-9 rounded-md border bg-background px-3 text-sm" />
-            </label>
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('payInstapay')}</span>
-              <input name="pay_instapay" dir="ltr" defaultValue={rules.payInstapay} placeholder="name@instapay" className="h-9 rounded-md border bg-background px-3 text-sm" />
-            </label>
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('payVodafone')}</span>
-              <input name="pay_vodafone" dir="ltr" defaultValue={rules.payVodafone} placeholder="01001234567" inputMode="tel" className="h-9 rounded-md border bg-background px-3 text-sm" />
-            </label>
-            <label className="field flex flex-col sm:col-span-3">
-              <span className="text-xs font-medium">{t('payBank')}</span>
-              <textarea name="pay_bank" rows={2} defaultValue={rules.payBank} placeholder={t('payBankPlaceholder')} className="rounded-md border bg-background px-3 py-2 text-sm" />
-            </label>
-            <div className="sm:col-span-3">
-              <button type="submit" className="h-9 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t('save')}</button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card id="mail">
-        <CardHeader>
-          <CardTitle className="text-base">{t('mailTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <p data-testid="mail-provider" className={provider ? 'text-emerald-700' : 'text-amber-700'}>
-            {provider?.kind === 'smtp'
-              ? t('mailViaSmtp', { address: provider.user })
-              : provider?.kind === 'resend'
-                ? t('mailViaResend', { address: provider.from })
-                : t('mailOff')}
-          </p>
-          {mailMessage ? <p className={mailStatus === 'saved' || mailStatus === 'test_ok' ? 'text-emerald-700' : 'error-text'}>{mailMessage}</p> : null}
-          <p className="hint-text">{t('mailHelp')}</p>
-          <form action={saveMailAction} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('mailAddress')}</span>
-              <input name="smtp_user" type="email" dir="ltr" defaultValue={smtpUser} required placeholder="name@gmail.com" className="h-9 rounded-md border bg-background px-3 text-sm" />
-            </label>
-            <label className="field flex flex-col">
-              <span className="text-xs font-medium">{t('mailPassword')}</span>
-              <input name="smtp_pass" type="password" dir="ltr" autoComplete="new-password" placeholder={smtpUser ? t('mailKeep') : 'xxxx xxxx xxxx xxxx'} className="h-9 rounded-md border bg-background px-3 text-sm" />
-            </label>
-            <button type="submit" className="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground">{t('mailSave')}</button>
-          </form>
-          <div className="flex flex-wrap gap-2">
-            {provider ? (
-              <form action={testMailAction}>
-                <button type="submit" className="h-8 rounded-md border px-3 text-xs font-medium hover:bg-muted">{t('mailTest')}</button>
-              </form>
-            ) : null}
-            {smtpUser ? (
-              <form action={saveMailAction}>
-                <input type="hidden" name="remove" value="1" />
-                <button type="submit" className="h-8 rounded-md border px-3 text-xs font-medium text-destructive hover:bg-destructive/10">{t('mailRemove')}</button>
-              </form>
-            ) : null}
-          </div>
-        </CardContent>
-      </Card>
-
-      <WalletPanel />
-
-      <AddSettingForm />
+      {staff.admin_role === 'full' ? null : <p className="hint-text">{t('supportNote')}</p>}
     </div>
   );
 }

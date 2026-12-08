@@ -86,12 +86,21 @@ export async function requireRole(roles: Role[]) {
   return context;
 }
 
-export async function requirePlatformAdmin() {
+/**
+ * A platform admin. `full` is needed for money, plans, settings, admins and
+ * deleting; support admins are sent back to the admin home with a notice.
+ */
+export async function requirePlatformAdmin(level: 'any' | 'full' = 'any') {
   const user = await requireUser();
   const staff = await getStaffByUserId(user.id);
   if (!staff) redirect('/onboarding');
-  if (!staff.is_platform_admin) redirect(homeForRole(staff.role));
+  if (!staff.is_platform_admin || staff.status !== 'active') redirect(homeForRole(staff.role));
+  if (level === 'full' && staff.admin_role !== 'full') redirect('/admin?denied=1');
   return { user, staff };
+}
+
+export function isFullAdmin(staff: Pick<Staff, 'is_platform_admin' | 'admin_role'>): boolean {
+  return staff.is_platform_admin && staff.admin_role === 'full';
 }
 
 export type AppContext = { user: UserRecord; staff: Staff; merchant: Merchant };

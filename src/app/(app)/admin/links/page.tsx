@@ -10,7 +10,7 @@ import { AddLinkForm } from './add-link-form';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLinksPage() {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin('full');
   const t = await getTranslations('admin');
   const tCommon = await getTranslations('common');
 

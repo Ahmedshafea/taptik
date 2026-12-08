@@ -13,7 +13,7 @@ const input = 'h-9 w-full rounded-md border bg-background px-3 text-sm';
 const area = 'w-full rounded-md border bg-background px-3 py-2 text-sm';
 
 export default async function AdminLandingPage({ searchParams }: { searchParams: Promise<{ lang?: string; saved?: string }> }) {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin('full');
   const sp = await searchParams;
   const lang: LandingLocale = sp.lang === 'en' ? 'en' : 'ar';
   const dir = lang === 'en' ? 'ltr' : 'rtl';

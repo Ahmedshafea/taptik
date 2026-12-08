@@ -6,6 +6,7 @@ import { currentUser, homeForStaff } from '@/lib/auth';
 import { getStaffByUserId } from '@/lib/repo';
 import { listPlans, planLabel, planTagline } from '@/lib/billing/entitlements';
 import { getLandingTexts } from '@/lib/landing-content';
+import { trialTexts } from '@/lib/trial-copy';
 import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { ProductMark } from '@/components/product-mark';
@@ -62,13 +63,10 @@ export default async function LandingPage() {
   const tagline = await productTagline(locale);
 
   // trials are set per plan; the wording follows what the plans actually offer
-  const trialPlans = plans.filter((plan) => plan.trial_days > 0);
-  const trialSet = new Set(trialPlans.map((plan) => plan.trial_days));
-  const sameTrial = trialSet.size === 1 ? trialPlans[0].trial_days : 0;
-  const everyPlanTrial = trialPlans.length > 0 && trialPlans.length === plans.length && sameTrial > 0;
-  const cta = texts.cta || (trialPlans.length === 0 ? t('hero.ctaPrimary') : sameTrial ? t('hero.ctaTrial', { n: sameTrial }) : t('hero.ctaTrialAny'));
-  const heroNote = texts.heroNote || (everyPlanTrial ? t('hero.noteTrial', { n: sameTrial }) : trialPlans.length > 0 ? t('hero.noteTrialSome') : t('hero.note'));
-  const pricingNote = texts.pricingNote || (everyPlanTrial ? t('pricing.noteTrial', { n: sameTrial }) : t('pricing.note'));
+  const auto = trialTexts(plans, t as never);
+  const cta = texts.cta || auto.cta;
+  const heroNote = texts.heroNote || auto.heroNote;
+  const pricingNote = texts.pricingNote || auto.pricingNote;
   const faq = texts.faq.length > 0 ? texts.faq : FAQS.map((key) => ({ q: t(`faq.${key}.q`), a: t(`faq.${key}.a`) }));
   const bannerExternal = /^https?:/i.test(texts.bannerLink);
 

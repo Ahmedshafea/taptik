@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyPassword } from '@/lib/password';
-import { createSession, findUserByEmail, getStaffByUserId } from '@/lib/repo';
+import { createLoginChallenge, createSession, findUserByEmail, getStaffByUserId } from '@/lib/repo';
 import { cookieSecure, homeForStaff, SESSION_COOKIE } from '@/lib/auth';
 import { blockedFor, clearFailures, hit, registerFailure } from '@/lib/rate-limit';
 import { clientIp, safeNextPath } from '@/lib/security';
@@ -76,6 +76,15 @@ export async function POST(request: Request) {
 
   await clearFailures('login', key);
   await clearFailures('login-account', accountKey);
+
+  // two-step sign-in: the password was right, now the code from the app
+  if (Number((user as { totp_enabled?: number }).totp_enabled ?? 0) === 1) {
+    const challenge = await createLoginChallenge(user.id, rawNext || null);
+    const response = NextResponse.redirect(`${origin}/login/verify?c=${encodeURIComponent(challenge)}`, 303);
+    response.headers.set('cache-control', 'no-store');
+    return response;
+  }
+
   const token = await createSession(user.id, SESSION_DAYS, {
     userAgent: request.headers.get('user-agent'),
     ip,

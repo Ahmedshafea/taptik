@@ -42,8 +42,9 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     );
   }
 
-  const roleLabel =
-    invite.role === 'owner' ? tRoles('owner') : invite.role === 'manager' ? tRoles('manager') : tRoles('cashier');
+  const roleLabel = invite.is_platform_admin
+    ? t(invite.admin_role === 'support' ? 'platformSupport' : 'platformAdmin')
+    : invite.role === 'owner' ? tRoles('owner') : invite.role === 'manager' ? tRoles('manager') : tRoles('cashier');
 
   return (
     <div className="space-y-5">

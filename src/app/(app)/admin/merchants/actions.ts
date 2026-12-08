@@ -47,8 +47,8 @@ function back(id: string, msg: string, anchor = ''): never {
   redirect(`/admin/merchants/${encodeURIComponent(id)}?msg=${msg}&at=${Date.now()}${anchor ? `#${anchor}` : ''}`);
 }
 
-async function context(formData: FormData) {
-  const { user } = await requirePlatformAdmin();
+async function context(formData: FormData, level: 'any' | 'full' = 'full') {
+  const { user } = await requirePlatformAdmin(level);
   const id = str(formData, 'merchant_id');
   const view = id ? await getMerchantAdmin(id) : null;
   if (!view) redirect('/admin/merchants');
@@ -116,7 +116,7 @@ export async function adminChangePlanAction(formData: FormData): Promise<void> {
 }
 
 export async function adminTrialAction(formData: FormData): Promise<void> {
-  const { admin, id } = await context(formData);
+  const { admin, id } = await context(formData, 'any');
   const days = Number(formData.get('days') ?? 14);
   const planId = str(formData, 'plan_id') || null;
   await startTrial(id, days, planId);
@@ -162,7 +162,7 @@ export async function adminExceptionsAction(formData: FormData): Promise<void> {
 }
 
 export async function adminShopDataAction(formData: FormData): Promise<void> {
-  const { admin, id, view } = await context(formData);
+  const { admin, id, view } = await context(formData, 'any');
   const name = str(formData, 'name');
   if (!name) back(id, 'name_required', 'data');
   const phone = str(formData, 'phone').replace(/[^\d+]/g, '') || null;
@@ -194,7 +194,7 @@ export async function adminShopDataAction(formData: FormData): Promise<void> {
 }
 
 export async function adminBranchAction(formData: FormData): Promise<void> {
-  const { admin, id } = await context(formData);
+  const { admin, id } = await context(formData, 'any');
   const op = str(formData, 'op');
   const branchId = str(formData, 'branch_id');
   try {
@@ -218,7 +218,7 @@ export async function adminBranchAction(formData: FormData): Promise<void> {
 }
 
 export async function adminResendReceiptAction(formData: FormData): Promise<void> {
-  const { admin, id } = await context(formData);
+  const { admin, id } = await context(formData, 'any');
   const paymentId = str(formData, 'payment_id');
   const sent = await sendReceipt(paymentId);
   await logAdmin({ admin, merchantId: id, action: 'receipt', detail: `${paymentId} → ${sent.to ?? '-'} ${sent.sent ? 'sent' : 'failed'}` });
@@ -251,7 +251,7 @@ export async function adminDeleteAction(formData: FormData): Promise<void> {
 
 /** Opens the shop's dashboard as its owner, for up to 3 hours. The admin's own session is kept to come back to. */
 export async function adminImpersonateAction(formData: FormData): Promise<void> {
-  const { admin, id, view } = await context(formData);
+  const { admin, id, view } = await context(formData, 'any');
   if (!view.owner?.user_id) back(id, 'no_owner');
   const store = await cookies();
   const adminToken = store.get(SESSION_COOKIE)?.value ?? '';

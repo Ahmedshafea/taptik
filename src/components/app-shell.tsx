@@ -97,21 +97,30 @@ export default async function AppShell({
     })
     .filter((section) => !consoleOnly && section.items.length > 0) as NavSection[];
 
+  // the platform console has its own menu: no shop screens in it
   const adminItems: NavItem[] = staff.is_platform_admin
     ? [
-        { href: '/admin', label: t('admin'), icon: 'admin' },
-        { href: '/admin/links', label: t('adminLinks'), icon: 'links' },
-        { href: '/admin/brand', label: t('adminBrand'), icon: 'brand' },
+        { href: '/admin', label: t('adminHome'), icon: 'dashboard' },
         { href: '/admin/merchants', label: t('adminMerchants'), icon: 'merchants' },
+        { href: '/admin/trial', label: t('adminTrial'), icon: 'trial' },
         { href: '/admin/plans', label: t('adminPlans'), icon: 'billing' },
-        { href: '/admin/landing', label: t('adminLanding'), icon: 'brand' },
-        { href: '/admin/audit', label: t('adminAudit'), icon: 'links' },
-      ]
+        { href: '/admin/landing', label: t('adminLanding'), icon: 'globe' },
+        { href: '/admin/settings', label: t('adminSettings'), icon: 'settings' },
+        { href: '/admin/audit', label: t('adminAudit'), icon: 'log' },
+      ].filter((item) => staff.admin_role === 'full' || !['/admin/plans', '/admin/landing'].includes(item.href)) as NavItem[]
     : [];
 
-  const adminSections: NavSection[] = [
-    { key: 'admin', label: t('admin'), icon: 'admin' as const, href: '/admin', items: adminItems },
-  ].filter((section) => section.items.length > 0);
+  const adminSections: NavSection[] = adminItems.map((item) => ({ key: `admin:${item.href}`, label: item.label, icon: item.icon, href: item.href, items: [item] }));
+  const adminTabs = consoleOnly
+    ? [
+        { href: '/admin', label: t('adminHome'), icon: 'dashboard' as const },
+        { href: '/admin/merchants', label: t('adminMerchantsShort'), icon: 'merchants' as const },
+        { href: '/admin/trial', label: t('adminTrialShort'), icon: 'trial' as const },
+        staff.admin_role === 'full'
+          ? { href: '/admin/plans', label: t('adminPlans'), icon: 'billing' as const }
+          : { href: '/admin/audit', label: t('adminAudit'), icon: 'billing' as const },
+      ]
+    : null;
 
   return (
     <div className="flex min-h-screen bg-muted/30">
@@ -128,10 +137,10 @@ export default async function AppShell({
           <NavLinks sections={sections} />
 
           {adminSections.length > 0 ? (
-            <div className="mt-3 border-t border-border/60 pt-2">
-              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">
-                {t('admin')}
-              </p>
+            <div className={consoleOnly ? '' : 'mt-3 border-t border-border/60 pt-2'}>
+              {consoleOnly ? null : (
+                <p className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground/80">{t('admin')}</p>
+              )}
               <NavLinks sections={adminSections} />
             </div>
           ) : null}
@@ -140,8 +149,8 @@ export default async function AppShell({
         <div className="shrink-0 border-t border-border/60 p-3">
           <p className="truncate text-[13px] font-medium">{staff.full_name ?? staff.email}</p>
           <p className="mb-2 text-[11px] text-muted-foreground">
-            {tRoles(staff.role)}
-            {staff.is_platform_admin ? ' · admin' : ''}
+            {consoleOnly ? t(staff.admin_role === 'support' ? 'adminRoleSupport' : 'adminRoleFull') : tRoles(staff.role)}
+            {staff.is_platform_admin && !consoleOnly ? ' · admin' : ''}
           </p>
         </div>
       </aside>
@@ -170,7 +179,7 @@ export default async function AppShell({
             <LocaleSwitcher />
             <AccountMenu
               name={staff.full_name ?? staff.email}
-              role={tRoles(staff.role)}
+              role={consoleOnly ? t(staff.admin_role === 'support' ? 'adminRoleSupport' : 'adminRoleFull') : tRoles(staff.role)}
               settingsLabel={t('settings')}
               signOutLabel={tCommon('signOut')}
               sessionsLabel={t('sessions')}
@@ -185,6 +194,7 @@ export default async function AppShell({
       <MobileNav
         sections={sections}
         adminSections={adminSections}
+        tabs={adminTabs}
         labels={{
           home: t('dashboard'),
           orders: t('orders'),
@@ -193,7 +203,7 @@ export default async function AppShell({
           account: t('account'),
           signOut: tCommon('signOut'),
         }}
-        account={{ name: staff.full_name ?? staff.email, role: tRoles(staff.role) }}
+        account={{ name: staff.full_name ?? staff.email, role: consoleOnly ? t(staff.admin_role === 'support' ? 'adminRoleSupport' : 'adminRoleFull') : tRoles(staff.role) }}
       />
     </div>
   );

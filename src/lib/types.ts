@@ -53,6 +53,8 @@ export interface Staff {
   branch_id: string | null;
   status: StaffStatus;
   is_platform_admin: boolean;
+  /** full = everything; support = helps shops, no money, plans, settings or deleting */
+  admin_role: 'full' | 'support';
   invite_token: string;
   invited_at: string;
   accepted_at: string | null;

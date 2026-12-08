@@ -38,7 +38,7 @@ function normalizeKey(raw: string) {
 }
 
 export async function saveSetting(_prev: AdminState, formData: FormData): Promise<AdminState> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
 
   const key = normalizeKey(String(formData.get('key') ?? ''));
   const label = String(formData.get('label') ?? '').trim();
@@ -60,7 +60,7 @@ export async function saveSetting(_prev: AdminState, formData: FormData): Promis
     return { error: 'errors.unknown' };
   }
 
-  revalidatePath('/admin');
+  revalidatePath('/admin', 'layout');
   return { ok: true };
 }
 
@@ -69,7 +69,7 @@ export async function saveSetting(_prev: AdminState, formData: FormData): Promis
  * (ar/en) and logo. An empty field clears the value so the default shows.
  */
 export async function saveProductIdentityAction(_prev: AdminState, formData: FormData): Promise<AdminState> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
 
   const field = (name: string) => String(formData.get(name) ?? '').trim();
 
@@ -102,16 +102,16 @@ export async function saveProductIdentityAction(_prev: AdminState, formData: For
 }
 
 export async function deleteSetting(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin('full');
   const key = String(formData.get('key') ?? '');
   if (!key) return;
 
   await deletePlatformSetting(key);
-  revalidatePath('/admin');
+  revalidatePath('/admin', 'layout');
 }
 
 export async function saveLink(_prev: AdminState, formData: FormData): Promise<AdminState> {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin('full');
 
   const label = String(formData.get('label') ?? '').trim();
   const url = String(formData.get('url') ?? '').trim();
@@ -126,7 +126,7 @@ export async function saveLink(_prev: AdminState, formData: FormData): Promise<A
 }
 
 export async function deleteLink(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin('full');
   const id = String(formData.get('id') ?? '');
   if (!id) return;
 
@@ -135,7 +135,7 @@ export async function deleteLink(formData: FormData) {
 }
 
 export async function toggleLink(formData: FormData) {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin('full');
   const id = String(formData.get('id') ?? '');
   const nextActive = String(formData.get('is_active') ?? '') === 'true';
   if (!id) return;
@@ -145,10 +145,10 @@ export async function toggleLink(formData: FormData) {
 }
 
 export async function retryWalletNow() {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin('full');
   const { drainWalletQueue } = await import('@/lib/wallet/sync');
   await drainWalletQueue(25);
-  revalidatePath('/admin');
+  revalidatePath('/admin', 'layout');
 }
 
 /* ---------------------------------------------------------- plans editor */
@@ -241,7 +241,7 @@ function readPlan(formData: FormData, prefix: string, isNew: boolean): ReadPlan 
 export async function savePlansAction(_prev: PlansState, formData: FormData): Promise<PlansState> {
   const user = await currentUser();
   const staff = user ? await getStaffByUserId(user.id) : null;
-  if (!staff?.is_platform_admin) return { error: 'errors.not_allowed' };
+  if (!staff?.is_platform_admin || staff.admin_role !== 'full') return { error: 'errors.not_allowed' };
 
   const ids = new Set<string>();
   for (const key of formData.keys()) {
@@ -287,31 +287,31 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
  * Resend. An empty password field keeps the stored one; "remove" clears both.
  */
 export async function saveMailAction(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   if (String(formData.get('remove') ?? '') === '1') {
     await deletePlatformSetting('smtp_user');
     await deletePlatformSetting('smtp_pass');
   } else {
     const address = String(formData.get('smtp_user') ?? '').trim();
     const pass = String(formData.get('smtp_pass') ?? '').replace(/\s+/g, '');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) redirect('/admin?mail=bad_address#mail');
-    if (!pass && !(await getPlatformSetting('smtp_pass'))) redirect('/admin?mail=no_pass#mail');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) redirect('/admin/settings?tab=email&mail=bad_address');
+    if (!pass && !(await getPlatformSetting('smtp_pass'))) redirect('/admin/settings?tab=email&mail=no_pass');
     await savePlatformSetting({ key: 'smtp_user', label: 'Gmail (SMTP)', value: address, isSecret: false, userId: user.id });
     if (pass) await savePlatformSetting({ key: 'smtp_pass', label: 'Gmail app password', value: pass, isSecret: true, userId: user.id });
   }
-  revalidatePath('/admin');
-  redirect('/admin?mail=saved#mail');
+  revalidatePath('/admin', 'layout');
+  redirect('/admin/settings?tab=email&mail=saved');
 }
 
 /** Sends a short test message to the signed-in admin. */
 export async function testMailAction(): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   const result = await deliverMail({
     to: user.email,
     subject: 'تجربة البريد / Email test',
     text: 'لو الرسالة دي وصلتك، الإيميلات من المنصة شغالة.\nIf you got this, email from the platform works.',
   });
-  redirect(`/admin?mail=${result.sent ? 'test_ok' : `test_failed_${result.reason}`}#mail`);
+  redirect(`/admin/settings?tab=email&mail=${result.sent ? 'test_ok' : `test_failed_${result.reason}`}`);
 }
 
 /** One-hour reset link for a restaurant owner, for the admin to send by hand. */
@@ -334,7 +334,7 @@ export async function ownerResetLinkAction(_prev: LinkState, formData: FormData)
  * per plan on the plans screen.
  */
 export async function saveSubscriptionRulesAction(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   const pick = (name: string, allowed: string[], fallback: string) => {
     const value = String(formData.get(name) ?? '');
     return allowed.includes(value) ? value : fallback;
@@ -342,11 +342,9 @@ export async function saveSubscriptionRulesAction(formData: FormData): Promise<v
   const grace = Math.max(0, Math.min(60, Math.round(Number(formData.get('grace_days') ?? 7) || 0)));
   const reminderRaw = String(formData.get('reminder_days') ?? '').trim();
   const reminders = parseReminderDays(reminderRaw);
-  if (reminderRaw && reminders.length === 0) redirect('/admin?rules=bad_days#rules');
+  if (reminderRaw && reminders.length === 0) redirect('/admin/settings?tab=subscription&rules=bad_days');
 
   const values: [string, string, string][] = [
-    [BILLING_KEYS.trialScope, 'Trial opens (plan | all)', pick('trial_scope', ['plan', 'all'], 'plan')],
-    [BILLING_KEYS.trialLimits, 'Trial limits (plan | none)', pick('trial_limits', ['plan', 'none'], 'plan')],
     [BILLING_KEYS.graceDays, 'Grace days after a plan ends', String(grace)],
     [BILLING_KEYS.afterGrace, 'After the grace days (closed | menu)', pick('after_grace', ['closed', 'menu'], 'closed')],
     [BILLING_KEYS.reminderDays, 'Renewal reminder days', reminders.join(',')],
@@ -359,19 +357,19 @@ export async function saveSubscriptionRulesAction(formData: FormData): Promise<v
     .split(/[,\s]+/)
     .map((value) => value.trim())
     .filter(Boolean);
-  if (emails.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) redirect('/admin?rules=bad_email#rules');
+  if (emails.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) redirect('/admin/settings?tab=subscription&rules=bad_email');
   if (emails.length === 0) await deletePlatformSetting('signup_notify_email');
   else await savePlatformSetting({ key: 'signup_notify_email', label: 'New signup email to', value: emails.join(', '), isSecret: false, userId: user.id });
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'rules', detail: values.map(([key, , value]) => `${key}=${value}`).join(' ') });
   revalidatePath('/', 'layout');
-  redirect('/admin?rules=saved#rules');
+  redirect('/admin/settings?tab=subscription&rules=saved');
 }
 
 /** WhatsApp and the transfer details shops see on their subscription page. */
 export async function savePaymentDetailsAction(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   const digits = String(formData.get('support_whatsapp') ?? '').replace(/[^\d+]/g, '');
-  if (digits && !/^\+?\d{8,15}$/.test(digits)) redirect('/admin?pay=bad_whatsapp#pay');
+  if (digits && !/^\+?\d{8,15}$/.test(digits)) redirect('/admin/settings?tab=payment&pay=bad_whatsapp');
   const save = async (key: string, label: string, value: string) => {
     if (!value) await deletePlatformSetting(key);
     else await savePlatformSetting({ key, label, value, isSecret: false, userId: user.id });
@@ -381,14 +379,14 @@ export async function savePaymentDetailsAction(formData: FormData): Promise<void
   await save(BILLING_KEYS.payVodafone, 'Vodafone Cash', String(formData.get('pay_vodafone') ?? '').replace(/[^\d+]/g, '').slice(0, 20));
   await save(BILLING_KEYS.payBank, 'Bank transfer', String(formData.get('pay_bank') ?? '').trim().slice(0, 500));
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'payment_details' });
-  revalidatePath('/admin');
+  revalidatePath('/admin', 'layout');
   revalidatePath('/billing');
-  redirect('/admin?pay=saved#pay');
+  redirect('/admin/settings?tab=payment&pay=saved');
 }
 
 /** Saves the home page texts for one language; empty fields fall back to the built-in text. */
 export async function saveLandingAction(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   const lang = String(formData.get('lang') ?? '') === 'en' ? 'en' : 'ar';
   const raw: Record<string, unknown> = {};
   for (const field of LANDING_TEXT_FIELDS) raw[field] = formData.get(field) ?? '';

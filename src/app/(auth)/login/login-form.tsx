@@ -22,7 +22,9 @@ export default function LoginForm({ error, next, wait = 15 }: { error?: string |
         ? tErrors('account_disabled')
         : error === 'locked'
           ? t('lockedWait', { n: wait })
-          : null;
+          : error === 'expired'
+            ? t('twoStepExpired')
+            : null;
 
   return (
     <Card>

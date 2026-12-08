@@ -69,10 +69,14 @@ function PlanFields({ prefix, plan, currencies, featuredValue }: { prefix: strin
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="field">
-          <Label htmlFor={id('trial')}>{t('planTrial')}</Label>
-          <Input id={id('trial')} name={id('trial')} type="number" min={0} max={90} dir="ltr" defaultValue={plan.trial_days ?? 0} className="num" />
-          <p className="hint-text">{t('planTrialHint')}</p>
+        <div className="field flex flex-col">
+          <span className="text-sm font-medium">{t('planTrial')}</span>
+          {/* the trial is set on its own page; kept here as it is */}
+          <input type="hidden" name={id('trial')} value={plan.trial_days ?? 0} />
+          <p className="flex h-9 items-center text-sm">
+            {(plan.trial_days ?? 0) > 0 ? t('trialDaysN', { n: plan.trial_days ?? 0 }) : t('trialNoneShort')}
+            <a href="/admin/trial" className="ms-2 text-xs text-primary hover:underline">{t('trialChange')}</a>
+          </p>
         </div>
         <div className="field">
           <Label htmlFor={id('sort')}>{t('planSort')}</Label>
@@ -137,6 +141,7 @@ function PlanFields({ prefix, plan, currencies, featuredValue }: { prefix: strin
 
 export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; currencies: string[] }) {
   const t = useTranslations('admin');
+  const tFeature = useTranslations('billing.features');
   const tErrors = useTranslations('errors');
   const [state, formAction] = useActionState<PlansState, FormData>(savePlansAction, EMPTY);
 
@@ -158,24 +163,48 @@ export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; curren
       <div className="grid gap-4 lg:grid-cols-2">
         {plans.map((plan) => (
           <Card key={plan.id} data-plan={plan.id} className={plan.is_active ? '' : 'opacity-70'}>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between gap-2 text-base">
-                <span>{plan.name}</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {t('planSubscribers', { n: plan.subscribers })} · <span dir="ltr" className="num">{plan.id}</span>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
+                <span className="flex items-center gap-2">
+                  {plan.name}
+                  {plan.is_featured ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{t('planFeatured')}</span> : null}
+                  {plan.is_active ? null : <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t('planHidden')}</span>}
                 </span>
+                <span className="text-xs font-normal text-muted-foreground">{t('planSubscribers', { n: plan.subscribers })}</span>
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <PlanFields prefix={`plan_${plan.id}_`} plan={plan} currencies={currencies} featuredValue={plan.id} />
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                {currencies.map((currency) => (
+                  <span key={currency} className="num">
+                    <span className="text-lg font-bold">{plan.prices[currency] ?? '—'}</span> <span className="text-xs text-muted-foreground">{currency}</span>
+                  </span>
+                ))}
+                <span className="text-xs text-muted-foreground">
+                  {(plan.trial_days ?? 0) > 0 ? t('trialDaysN', { n: plan.trial_days }) : t('trialNoneShort')}
+                </span>
+              </div>
+              <p className="flex flex-wrap gap-1">
+                {plan.features.length === 0 ? <span className="text-xs text-muted-foreground">{t('planMenuOnly')}</span> : null}
+                {plan.features.map((feature) => (
+                  <span key={feature} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{tFeature(feature as never)}</span>
+                ))}
+              </p>
+              <details className="group rounded-lg border" data-edit={plan.id}>
+                <summary className="cursor-pointer list-none px-3 py-2 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+                  {t('planEdit')}
+                </summary>
+                <div className="border-t p-3">
+                  <PlanFields prefix={`plan_${plan.id}_`} plan={plan} currencies={currencies} featuredValue={plan.id} />
+                </div>
+              </details>
             </CardContent>
           </Card>
         ))}
 
         <Card className="border-dashed">
-          <CardHeader>
-            <CardTitle className="text-base">{t('planNew')}</CardTitle>
-          </CardHeader>
+          <details>
+          <summary className="cursor-pointer list-none p-5 text-base font-semibold text-primary [&::-webkit-details-marker]:hidden">+ {t('planNew')}</summary>
           <CardContent className="space-y-3">
             <p className="hint-text">{t('planNewHint')}</p>
             <div className="field">
@@ -184,6 +213,7 @@ export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; curren
             </div>
             <PlanFields prefix="new_" plan={{ sort_order: plans.length + 1 }} currencies={currencies} featuredValue="__new" />
           </CardContent>
+          </details>
         </Card>
       </div>
 

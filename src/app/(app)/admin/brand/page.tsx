@@ -7,7 +7,7 @@ import { BrandForm } from './brand-form';
 export const dynamic = 'force-dynamic';
 
 export default async function AdminBrandPage() {
-  await requirePlatformAdmin();
+  await requirePlatformAdmin('full');
   const t = await getTranslations('admin');
   const product = await getProduct();
 

@@ -13,6 +13,7 @@ import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmSubmit } from '@/components/confirm-submit';
 import { LinkMaker } from '@/components/link-maker';
+import { ActionDialog } from '@/components/action-dialog';
 import { ownerResetLinkAction } from '../../actions';
 import {
   adminActivateAction,
@@ -42,8 +43,9 @@ const field = 'h-9 rounded-md border bg-background px-2.5 text-sm';
 const button = 'h-9 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground';
 const ghost = 'h-9 rounded-md border px-3 text-sm font-medium hover:bg-muted';
 
-export default async function AdminShopPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string }> }) {
-  await requirePlatformAdmin();
+export default async function AdminShopPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ msg?: string; tab?: string }> }) {
+  const { staff } = await requirePlatformAdmin();
+  const full = staff.admin_role === 'full';
   const { id } = await params;
   const sp = await searchParams;
   const view = await getMerchantAdmin(id);
@@ -77,6 +79,8 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
   const extras = parseFeatures(merchant.extra_features);
   const overrides = parseLimitOverrides(merchant.limit_overrides);
   const msg = sp.msg ?? '';
+  const TABS = full ? (['overview', 'exceptions', 'data', 'audit'] as const) : (['overview', 'data', 'audit'] as const);
+  const tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as (typeof TABS)[number]) : 'overview';
   const msgText = msg ? (t.has(`shopMsg.${msg}` as never) ? t(`shopMsg.${msg}` as never) : t.has(`shopMsg.err_${msg}` as never) ? t(`shopMsg.err_${msg}` as never) : t('shopMsg.failed')) : null;
   const planOptions = plans.map((plan) => (
     <option key={plan.id} value={plan.id}>
@@ -101,81 +105,11 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
             ) : null}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {owner?.user_id ? (
-            <form action={adminImpersonateAction}>
-              <input type="hidden" name="merchant_id" value={id} />
-              <ConfirmSubmit message={t('impersonateConfirm', { name: merchant.name })} confirmLabel={t('impersonate')} className={ghost}>
-                {t('impersonate')}
-              </ConfirmSubmit>
-            </form>
-          ) : null}
-        </div>
-      </div>
-
-      {msgText ? (
-        <p data-testid="shop-msg" data-msg={msg} className={`rounded-lg border p-3 text-sm ${OK_MSGS.has(msg) ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
-          {msgText}
-        </p>
-      ) : null}
-
-      <Card>
-        <CardContent className="grid gap-3 pt-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <p className="text-xs text-muted-foreground">{t('ownerCol')}</p>
-            <p className="font-medium">{owner?.full_name ?? '—'}</p>
-            <p dir="ltr" className="text-xs">{owner?.email ?? '—'}</p>
-            <p dir="ltr" className="num text-xs">{owner?.phone ?? merchant.phone ?? ''}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{t('priceCol')}</p>
-            <p className="num font-medium">
-              {sub?.custom_price !== null && sub?.custom_price !== undefined
-                ? `${formatMoney(sub.custom_price, merchant.currency)} · ${t('customPriceTag')}`
-                : listPrice !== null
-                  ? formatMoney(listPrice, merchant.currency)
-                  : '—'}
-            </p>
-            <p className="text-xs text-muted-foreground">{t('createdAt')}: {formatDate(merchant.created_at, locale)}</p>
-          </div>
-          <div className="text-xs">
-            <p className="text-muted-foreground">{t('usage')}</p>
-            {LIMIT_KEYS.map((key) => (
-              <p key={key} data-usage={key}>
-                {t(`limitName.${key}`)}: <span className="num font-medium">{formatNumber(counts[key])}</span>
-                {ent.limits[key] !== null ? <span className="num text-muted-foreground"> / {formatNumber(ent.limits[key] as number)}</span> : null}
-              </p>
-            ))}
-            <p>{t('ordersCount')}: <span className="num font-medium">{formatNumber(counts.orders)}</span></p>
-          </div>
-          <div className="space-y-2 text-xs">
-            <p className="text-muted-foreground">{t('ownerAccess')}</p>
-            <LinkMaker
-              action={ownerResetLinkAction}
-              id={id}
-              label={t('ownerResetLink')}
-              note={t('ownerResetNote')}
-              copyLabel={t('copyLink')}
-              copiedLabel={t('copied')}
-            />
-            {merchant.slug ? (
-              <a href={`/m/${branches.find((branch) => branch.is_active)?.menu_slug ?? ''}`} target="_blank" rel="noreferrer" className="block text-primary hover:underline">
-                {t('openMenu')}
-              </a>
-            ) : null}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* subscription */}
-      <Card id="subscription">
-        <CardHeader>
-          <CardTitle className="text-base">{t('subscription')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5 text-sm">
+        <div className="flex flex-wrap gap-2" data-testid="shop-actions">
+          {full ? (
+            <ActionDialog label={t('activate')} title={t('recordPayment')} testId="dlg-activate" tone="primary">
           <form action={adminActivateAction} className="space-y-2" data-testid="activate-form">
             <input type="hidden" name="merchant_id" value={id} />
-            <p className="font-medium">{t('recordPayment')}</p>
             <div className="flex flex-wrap items-end gap-2">
               <select name="plan_id" defaultValue={sub?.plan_id ?? plans[0]?.id} className={field} aria-label={t('plan')}>{planOptions}</select>
               <select name="months" defaultValue="1" className={field} aria-label={t('months')}>
@@ -196,33 +130,11 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
             </div>
             <p className="hint-text">{t('activateHelp')}</p>
           </form>
-
-          <div className="grid gap-5 lg:grid-cols-2">
-            <form action={adminExtendAction} className="space-y-2" data-testid="extend-form">
-              <input type="hidden" name="merchant_id" value={id} />
-              <p className="font-medium">{t('extendTitle')}</p>
-              <div className="flex flex-wrap gap-2">
-                <input type="date" name="until" dir="ltr" defaultValue={extendDefault} className={field} />
-                <input name="reason" required placeholder={t('reasonRequired')} className={`${field} flex-1`} />
-                <button type="submit" className={ghost}>{t('extend')}</button>
-              </div>
-              <p className="hint-text">{t('extendHelp')}</p>
-            </form>
-
-            <form action={adminChangePlanAction} className="space-y-2" data-testid="change-plan-form">
-              <input type="hidden" name="merchant_id" value={id} />
-              <p className="font-medium">{t('changePlanTitle')}</p>
-              <div className="flex flex-wrap gap-2">
-                <select name="plan_id" defaultValue={sub?.plan_id} className={field}>{planOptions}</select>
-                <input name="reason" required placeholder={t('reasonRequired')} className={`${field} flex-1`} />
-                <button type="submit" className={ghost}>{t('changePlanBtn')}</button>
-              </div>
-              <p className="hint-text">{t('changePlanHelp')}</p>
-            </form>
-
+            </ActionDialog>
+          ) : null}
+          <ActionDialog label={t('startTrial')} title={t('startTrial')} testId="dlg-trial">
             <form action={adminTrialAction} className="space-y-2" data-testid="trial-form">
               <input type="hidden" name="merchant_id" value={id} />
-              <p className="font-medium">{t('startTrial')}</p>
               <div className="flex flex-wrap gap-2">
                 <select name="plan_id" defaultValue={sub?.plan_id} className={field}>{planOptions}</select>
                 <input name="days" type="number" min={1} max={90} dir="ltr" defaultValue={currentPlan?.trial_days || 14} className={`${field} w-20`} aria-label={t('trialDays')} />
@@ -230,11 +142,35 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
                 <button type="submit" className={ghost}>{t('startTrial')}</button>
               </div>
             </form>
-
-            {sub && sub.status !== 'canceled' && sub.status !== 'pending' ? (
+          </ActionDialog>
+          {full ? (
+            <>
+              <ActionDialog label={t('extend')} title={t('extendTitle')} testId="dlg-extend">
+            <form action={adminExtendAction} className="space-y-2" data-testid="extend-form">
+              <input type="hidden" name="merchant_id" value={id} />
+              <div className="flex flex-wrap gap-2">
+                <input type="date" name="until" dir="ltr" defaultValue={extendDefault} className={field} />
+                <input name="reason" required placeholder={t('reasonRequired')} className={`${field} flex-1`} />
+                <button type="submit" className={ghost}>{t('extend')}</button>
+              </div>
+              <p className="hint-text">{t('extendHelp')}</p>
+            </form>
+              </ActionDialog>
+              <ActionDialog label={t('changePlanBtn')} title={t('changePlanTitle')} testId="dlg-plan">
+            <form action={adminChangePlanAction} className="space-y-2" data-testid="change-plan-form">
+              <input type="hidden" name="merchant_id" value={id} />
+              <div className="flex flex-wrap gap-2">
+                <select name="plan_id" defaultValue={sub?.plan_id} className={field}>{planOptions}</select>
+                <input name="reason" required placeholder={t('reasonRequired')} className={`${field} flex-1`} />
+                <button type="submit" className={ghost}>{t('changePlanBtn')}</button>
+              </div>
+              <p className="hint-text">{t('changePlanHelp')}</p>
+            </form>
+              </ActionDialog>
+              {sub && sub.status !== 'canceled' && sub.status !== 'pending' ? (
+                <ActionDialog label={t('stop')} title={t('stop')} testId="dlg-stop" tone="danger">
               <form action={adminStopAction} className="space-y-2" data-testid="stop-form">
                 <input type="hidden" name="merchant_id" value={id} />
-                <p className="font-medium text-destructive">{t('stop')}</p>
                 <div className="flex flex-wrap gap-2">
                   <input name="reason" required placeholder={t('reasonRequired')} className={`${field} flex-1`} />
                   <ConfirmSubmit message={t('stopConfirm', { name: merchant.name })} confirmLabel={t('stop')} className="h-9 rounded-md border border-destructive px-3 text-sm font-medium text-destructive hover:bg-destructive/10">
@@ -242,12 +178,139 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
                   </ConfirmSubmit>
                 </div>
               </form>
-            ) : null}
-          </div>
-        </CardContent>
-      </Card>
+                </ActionDialog>
+              ) : null}
+            </>
+          ) : null}
+          {owner?.user_id ? (
+            <form action={adminImpersonateAction}>
+              <input type="hidden" name="merchant_id" value={id} />
+              <ConfirmSubmit message={t('impersonateConfirm', { name: merchant.name })} confirmLabel={t('impersonate')} className={ghost}>
+                {t('impersonate')}
+              </ConfirmSubmit>
+            </form>
+          ) : null}
+        </div>
+      </div>
+
+      {msgText ? (
+        <p data-testid="shop-msg" data-msg={msg} className={`rounded-lg border p-3 text-sm ${OK_MSGS.has(msg) ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
+          {msgText}
+        </p>
+      ) : null}
+
+      <nav className="flex gap-1 overflow-x-auto border-b" data-testid="shop-tabs">
+        {TABS.map((key) => (
+          <Link
+            key={key}
+            href={`/admin/merchants/${id}?tab=${key}`}
+            data-tab={key}
+            className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === key ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+          >
+            {t(`shopTab.${key}`)}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === 'overview' ? (
+        <>
+        <Card>
+          <CardContent className="grid gap-3 pt-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="text-xs text-muted-foreground">{t('ownerCol')}</p>
+              <p className="font-medium">{owner?.full_name ?? '—'}</p>
+              <p dir="ltr" className="text-xs">{owner?.email ?? '—'}</p>
+              <p dir="ltr" className="num text-xs">{owner?.phone ?? merchant.phone ?? ''}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{t('priceCol')}</p>
+              <p className="num font-medium">
+                {sub?.custom_price !== null && sub?.custom_price !== undefined
+                  ? `${formatMoney(sub.custom_price, merchant.currency)} · ${t('customPriceTag')}`
+                  : listPrice !== null
+                    ? formatMoney(listPrice, merchant.currency)
+                    : '—'}
+              </p>
+              <p className="text-xs text-muted-foreground">{t('createdAt')}: {formatDate(merchant.created_at, locale)}</p>
+            </div>
+            <div className="text-xs">
+              <p className="text-muted-foreground">{t('usage')}</p>
+              {LIMIT_KEYS.map((key) => (
+                <p key={key} data-usage={key}>
+                  {t(`limitName.${key}`)}: <span className="num font-medium">{formatNumber(counts[key])}</span>
+                  {ent.limits[key] !== null ? <span className="num text-muted-foreground"> / {formatNumber(ent.limits[key] as number)}</span> : null}
+                </p>
+              ))}
+              <p>{t('ordersCount')}: <span className="num font-medium">{formatNumber(counts.orders)}</span></p>
+            </div>
+            <div className="space-y-2 text-xs">
+              <p className="text-muted-foreground">{t('ownerAccess')}</p>
+              <LinkMaker
+                action={ownerResetLinkAction}
+                id={id}
+                label={t('ownerResetLink')}
+                note={t('ownerResetNote')}
+                copyLabel={t('copyLink')}
+                copiedLabel={t('copied')}
+              />
+              {merchant.slug ? (
+                <a href={`/m/${branches.find((branch) => branch.is_active)?.menu_slug ?? ''}`} target="_blank" rel="noreferrer" className="block text-primary hover:underline">
+                  {t('openMenu')}
+                </a>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* payments */}
+        <Card id="payments">
+          <CardHeader>
+            <CardTitle className="text-base">{t('paymentsTitle')}</CardTitle>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            {payments.length === 0 ? <p className="text-sm text-muted-foreground">{t('noPayments')}</p> : (
+              <table className="w-full text-sm" data-testid="payments-table">
+                <thead>
+                  <tr className="border-b text-xs text-muted-foreground">
+                    <th className="py-1.5 text-start">{t('invoiceNo')}</th>
+                    <th className="py-1.5 text-start">{t('createdAt')}</th>
+                    <th className="py-1.5 text-start">{t('plan')}</th>
+                    <th className="py-1.5 text-start">{t('amountPaid')}</th>
+                    <th className="py-1.5 text-start">{t('payMethod')}</th>
+                    <th className="py-1.5 text-start">{t('payNote')}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((payment) => (
+                    <tr key={payment.id} className="border-b last:border-0" data-invoice={payment.invoice_no ?? ''}>
+                      <td className="num py-1.5">{payment.invoice_no ? `#${payment.invoice_no}` : '—'}</td>
+                      <td className="num py-1.5 text-xs">{formatDateTime(payment.paid_at ?? payment.created_at, locale)}</td>
+                      <td className="py-1.5 text-xs">{planName(payment.plan_id)}{payment.months ? ` · ${t('monthsN', { n: payment.months })}` : ''}</td>
+                      <td className="num py-1.5">{formatMoney(payment.amount_cents / 100, payment.currency)}</td>
+                      <td className="py-1.5 text-xs">{payment.method ? t(`method.${payment.method}` as never) : payment.provider}</td>
+                      <td className="py-1.5 text-xs text-muted-foreground">{payment.note ?? ''}</td>
+                      <td className="py-1.5 text-end">
+                        {payment.status === 'paid' ? (
+                          <form action={adminResendReceiptAction}>
+                            <input type="hidden" name="merchant_id" value={id} />
+                            <input type="hidden" name="payment_id" value={payment.id} />
+                            <button type="submit" className="text-xs text-primary hover:underline">{t('resendReceipt')}</button>
+                          </form>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </CardContent>
+        </Card>
+        </>
+      ) : null}
 
       {/* exceptions */}
+      {tab === 'exceptions' ? (
       <Card id="exceptions">
         <CardHeader>
           <CardTitle className="text-base">{t('exceptionsTitle')}</CardTitle>
@@ -304,7 +367,11 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
         </CardContent>
       </Card>
 
+      ) : null}
+
       {/* shop data + branches */}
+      {tab === 'data' ? (
+      <>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card id="data">
           <CardHeader>
@@ -388,75 +455,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
         </Card>
       </div>
 
-      {/* payments */}
-      <Card id="payments">
-        <CardHeader>
-          <CardTitle className="text-base">{t('paymentsTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          {payments.length === 0 ? <p className="text-sm text-muted-foreground">{t('noPayments')}</p> : (
-            <table className="w-full text-sm" data-testid="payments-table">
-              <thead>
-                <tr className="border-b text-xs text-muted-foreground">
-                  <th className="py-1.5 text-start">{t('invoiceNo')}</th>
-                  <th className="py-1.5 text-start">{t('createdAt')}</th>
-                  <th className="py-1.5 text-start">{t('plan')}</th>
-                  <th className="py-1.5 text-start">{t('amountPaid')}</th>
-                  <th className="py-1.5 text-start">{t('payMethod')}</th>
-                  <th className="py-1.5 text-start">{t('payNote')}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((payment) => (
-                  <tr key={payment.id} className="border-b last:border-0" data-invoice={payment.invoice_no ?? ''}>
-                    <td className="num py-1.5">{payment.invoice_no ? `#${payment.invoice_no}` : '—'}</td>
-                    <td className="num py-1.5 text-xs">{formatDateTime(payment.paid_at ?? payment.created_at, locale)}</td>
-                    <td className="py-1.5 text-xs">{planName(payment.plan_id)}{payment.months ? ` · ${t('monthsN', { n: payment.months })}` : ''}</td>
-                    <td className="num py-1.5">{formatMoney(payment.amount_cents / 100, payment.currency)}</td>
-                    <td className="py-1.5 text-xs">{payment.method ? t(`method.${payment.method}` as never) : payment.provider}</td>
-                    <td className="py-1.5 text-xs text-muted-foreground">{payment.note ?? ''}</td>
-                    <td className="py-1.5 text-end">
-                      {payment.status === 'paid' ? (
-                        <form action={adminResendReceiptAction}>
-                          <input type="hidden" name="merchant_id" value={id} />
-                          <input type="hidden" name="payment_id" value={payment.id} />
-                          <button type="submit" className="text-xs text-primary hover:underline">{t('resendReceipt')}</button>
-                        </form>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* audit */}
-      <Card id="audit">
-        <CardHeader>
-          <CardTitle className="text-base">{t('auditTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {audit.length === 0 ? <p className="text-sm text-muted-foreground">{t('auditEmpty')}</p> : (
-            <ul className="space-y-2 text-sm" data-testid="audit-list">
-              {audit.map((entry) => (
-                <li key={entry.id} className="rounded-md border px-3 py-2" data-action={entry.action}>
-                  <p className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-medium">{t.has(`auditAction.${entry.action}` as never) ? t(`auditAction.${entry.action}` as never) : entry.action}</span>
-                    <span className="num text-xs text-muted-foreground" dir="ltr">{formatDateTime(entry.created_at, locale)} · {entry.admin_email ?? '—'}</span>
-                  </p>
-                  {entry.reason ? <p className="text-xs">{t('reason')}: {entry.reason}</p> : null}
-                  {entry.detail ? <p dir="ltr" className="text-start text-[11px] text-muted-foreground">{entry.detail}</p> : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* archive / delete */}
+      {full ? (
       <Card id="danger" className="border-destructive/40">
         <CardHeader>
           <CardTitle className="text-base text-destructive">{t('dangerTitle')}</CardTitle>
@@ -484,6 +483,35 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
           </form>
         </CardContent>
       </Card>
+      ) : null}
+      </>
+      ) : null}
+
+      {/* audit */}
+      {tab === 'audit' ? (
+      <Card id="audit">
+        <CardHeader>
+          <CardTitle className="text-base">{t('auditTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {audit.length === 0 ? <p className="text-sm text-muted-foreground">{t('auditEmpty')}</p> : (
+            <ul className="space-y-2 text-sm" data-testid="audit-list">
+              {audit.map((entry) => (
+                <li key={entry.id} className="rounded-md border px-3 py-2" data-action={entry.action}>
+                  <p className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-medium">{t.has(`auditAction.${entry.action}` as never) ? t(`auditAction.${entry.action}` as never) : entry.action}</span>
+                    <span className="num text-xs text-muted-foreground" dir="ltr">{formatDateTime(entry.created_at, locale)} · {entry.admin_email ?? '—'}</span>
+                  </p>
+                  {entry.reason ? <p className="text-xs">{t('reason')}: {entry.reason}</p> : null}
+                  {entry.detail ? <p dir="ltr" className="text-start text-[11px] text-muted-foreground">{entry.detail}</p> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      ) : null}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { Home, LayoutDashboard, Menu as MenuIcon, ReceiptText, UtensilsCrossed, X } from 'lucide-react';
+import { Building2, Hourglass, LayoutDashboard, Menu as MenuIcon, ReceiptText, UtensilsCrossed, Wallet, X } from 'lucide-react';
 import { NavLinks, type NavSection } from '@/components/nav-links';
 import { cn } from '@/lib/utils';
 
@@ -14,11 +14,14 @@ import { cn } from '@/lib/utils';
 export function MobileNav({
   sections,
   adminSections,
+  tabs,
   labels,
   account,
 }: {
   sections: NavSection[];
   adminSections: NavSection[];
+  /** the platform console's own bottom tabs; null = the shop's tabs */
+  tabs?: { href: string; label: string; icon: 'dashboard' | 'merchants' | 'trial' | 'billing' }[] | null;
   labels: { home: string; orders: string; menu: string; more: string; account: string; signOut: string };
   account: { name: string; role: string };
 }) {
@@ -26,11 +29,16 @@ export function MobileNav({
   const [open, setOpen] = useState(false);
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-  const items = [
-    { href: '/dashboard', label: labels.home, Icon: LayoutDashboard },
-    { href: '/orders', label: labels.orders, Icon: ReceiptText },
-    { href: '/menu', label: labels.menu, Icon: UtensilsCrossed },
-  ];
+  const TAB_ICONS = { dashboard: LayoutDashboard, merchants: Building2, trial: Hourglass, billing: Wallet };
+  const items = tabs
+    ? tabs.map((tab) => ({ href: tab.href, label: tab.label, Icon: TAB_ICONS[tab.icon] }))
+    : [
+        { href: '/dashboard', label: labels.home, Icon: LayoutDashboard },
+        { href: '/orders', label: labels.orders, Icon: ReceiptText },
+        { href: '/menu', label: labels.menu, Icon: UtensilsCrossed },
+      ];
+  // "/admin" is the console's home: it is active only on itself, not on every admin screen
+  const tabActive = (href: string) => (href === '/admin' ? pathname === href : isActive(href));
 
   return (
     <>
@@ -40,10 +48,10 @@ export function MobileNav({
             <li key={href} className="flex-1">
               <Link
                 href={href}
-                aria-current={isActive(href) ? 'page' : undefined}
+                aria-current={tabActive(href) ? 'page' : undefined}
                 className={cn(
                   'flex h-14 flex-col items-center justify-center gap-1 text-[11px]',
-                  isActive(href) ? 'font-semibold text-primary' : 'text-muted-foreground'
+                  tabActive(href) ? 'font-semibold text-primary' : 'text-muted-foreground'
                 )}
               >
                 <Icon className="h-5 w-5" strokeWidth={1.8} />
