@@ -1,0 +1,83 @@
+# Nightly encrypted backup of the production database.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   DATABASE_URL       the app's Supabase pooler URL (port 6543); the dump uses
+#                      the same host on port 5432 (session mode), which pg_dump needs.
+#   BACKUP_PASSPHRASE  a long random passphrase. Keep a copy somewhere safe:
+#                      without it the backups cannot be opened.
+#
+# Each run uploads one file, menuos-YYYY-MM-DD.dump.gpg, as a workflow artifact
+# kept for 30 days (Actions > "Database backup" > a run > Artifacts).
+#
+# Restore (on a machine with PostgreSQL 17 client tools):
+#   gpg --decrypt menuos-YYYY-MM-DD.dump.gpg > menuos.dump
+#   pg_restore --no-owner --no-privileges --clean --if-exists -d "<target url>" menuos.dump
+
+name: Database backup
+
+on:
+  schedule:
+    - cron: '30 1 * * *' # 01:30 UTC = 03:30 Cairo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Add the DATABASE_URL and BACKUP_PASSPHRASE repository secrets first."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump and encrypt
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          # Session-mode pooler (5432) instead of transaction mode (6543).
+          SESSION_URL="${DATABASE_URL/:6543\//:5432/}"
+          STAMP="$(date -u +%Y-%m-%d)"
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          # The app role reads through row-level security policies, so the dump
+          # must run with row security on.
+          /usr/lib/postgresql/17/bin/pg_dump "$SESSION_URL" \
+            --schema=public --format=custom --no-owner --no-privileges \
+            --enable-row-security --file=backup.dump
+          ls -l backup.dump
+          printf '%s' "$BACKUP_PASSPHRASE" > .passphrase
+          gpg --batch --yes --pinentry-mode loopback --passphrase-file .passphrase \
+            --symmetric --cipher-algo AES256 --output "menuos-$STAMP.dump.gpg" backup.dump
+          rm -f .passphrase backup.dump
+          ls -l "menuos-$STAMP.dump.gpg"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: menuos-${{ env.STAMP }}
+          path: menuos-${{ env.STAMP }}.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
