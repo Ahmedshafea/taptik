@@ -75,37 +75,37 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {sp.rules === 'bad_days' ? <p className="error-text">{t('rulesBadDays')}</p> : null}
           <p className="hint-text">{t('rulesHelp')}</p>
           <form action={saveSubscriptionRulesAction} className="grid gap-3 sm:grid-cols-2" data-testid="rules-form">
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('trialScope')}</span>
               <select name="trial_scope" defaultValue={rules.trialScope} className="h-9 rounded-md border bg-background px-3 text-sm">
                 <option value="plan">{t('trialScopePlan')}</option>
                 <option value="all">{t('trialScopeAll')}</option>
               </select>
             </label>
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('trialLimits')}</span>
               <select name="trial_limits" defaultValue={rules.trialLimits} className="h-9 rounded-md border bg-background px-3 text-sm">
                 <option value="plan">{t('trialLimitsPlan')}</option>
                 <option value="none">{t('trialLimitsNone')}</option>
               </select>
             </label>
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('graceDays')}</span>
               <input name="grace_days" type="number" min={0} max={60} dir="ltr" defaultValue={rules.graceDays} className="h-9 rounded-md border bg-background px-3 text-sm" />
             </label>
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('afterGrace')}</span>
               <select name="after_grace" defaultValue={rules.afterGrace} className="h-9 rounded-md border bg-background px-3 text-sm">
                 <option value="closed">{t('afterGraceClosed')}</option>
                 <option value="menu">{t('afterGraceMenu')}</option>
               </select>
             </label>
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('reminderDays')}</span>
               <input name="reminder_days" dir="ltr" defaultValue={rules.reminderDays.join(', ')} placeholder="7, 3, 1" className="h-9 rounded-md border bg-background px-3 text-sm" />
               <span className="hint-text">{t('reminderDaysHelp')}</span>
             </label>
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('notifyEmail')}</span>
               <input name="signup_notify_email" dir="ltr" defaultValue={notifyEmail} placeholder={t('notifyEmailPlaceholder')} className="h-9 rounded-md border bg-background px-3 text-sm" />
               <span className="hint-text">{t('notifyHelp')}</span>
@@ -114,7 +114,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               <button type="submit" className="h-9 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t('save')}</button>
             </div>
           </form>
-          <p className="hint-text">{t('trialPerPlan')}</p>
         </CardContent>
       </Card>
 
@@ -127,19 +126,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {sp.pay === 'saved' ? <p className="text-emerald-700">{t('paySaved')}</p> : null}
           {sp.pay === 'bad_whatsapp' ? <p className="error-text">{t('whatsappBad')}</p> : null}
           <form action={savePaymentDetailsAction} className="grid gap-3 sm:grid-cols-3" data-testid="pay-form">
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('whatsappTitle')}</span>
               <input name="support_whatsapp" dir="ltr" defaultValue={supportWhatsapp} placeholder="201001234567" inputMode="tel" className="h-9 rounded-md border bg-background px-3 text-sm" />
             </label>
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('payInstapay')}</span>
               <input name="pay_instapay" dir="ltr" defaultValue={rules.payInstapay} placeholder="name@instapay" className="h-9 rounded-md border bg-background px-3 text-sm" />
             </label>
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('payVodafone')}</span>
               <input name="pay_vodafone" dir="ltr" defaultValue={rules.payVodafone} placeholder="01001234567" inputMode="tel" className="h-9 rounded-md border bg-background px-3 text-sm" />
             </label>
-            <label className="field sm:col-span-3">
+            <label className="field flex flex-col sm:col-span-3">
               <span className="text-xs font-medium">{t('payBank')}</span>
               <textarea name="pay_bank" rows={2} defaultValue={rules.payBank} placeholder={t('payBankPlaceholder')} className="rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
@@ -165,11 +164,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           {mailMessage ? <p className={mailStatus === 'saved' || mailStatus === 'test_ok' ? 'text-emerald-700' : 'error-text'}>{mailMessage}</p> : null}
           <p className="hint-text">{t('mailHelp')}</p>
           <form action={saveMailAction} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('mailAddress')}</span>
               <input name="smtp_user" type="email" dir="ltr" defaultValue={smtpUser} required placeholder="name@gmail.com" className="h-9 rounded-md border bg-background px-3 text-sm" />
             </label>
-            <label className="field">
+            <label className="field flex flex-col">
               <span className="text-xs font-medium">{t('mailPassword')}</span>
               <input name="smtp_pass" type="password" dir="ltr" autoComplete="new-password" placeholder={smtpUser ? t('mailKeep') : 'xxxx xxxx xxxx xxxx'} className="h-9 rounded-md border bg-background px-3 text-sm" />
             </label>

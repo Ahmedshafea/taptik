@@ -24,7 +24,7 @@ export default async function AdminLandingPage({ searchParams }: { searchParams:
   const faq = texts.faq.length > 0 ? texts.faq : FAQS.map((key) => ({ q: d(`faq.${key}.q`), a: d(`faq.${key}.a`) }));
 
   const field = (name: keyof typeof texts, label: string, placeholder: string, rows = 0, ltr = false) => (
-    <label className="field">
+    <label className="field flex flex-col">
       <span className="text-xs font-medium">{label}</span>
       {rows > 0 ? (
         <textarea name={name} rows={rows} dir={ltr ? 'ltr' : dir} defaultValue={String(texts[name] ?? '')} placeholder={placeholder} className={area} />

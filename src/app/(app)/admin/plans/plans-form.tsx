@@ -84,7 +84,7 @@ function PlanFields({ prefix, plan, currencies, featuredValue }: { prefix: strin
         <legend className="text-sm font-medium">{t('planLimits')}</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {LIMITS.map((limit) => (
-            <label key={limit.input} className="field">
+            <label key={limit.input} className="field flex flex-col">
               <span className="text-xs text-muted-foreground">{t(limit.label)}</span>
               <Input
                 name={id(limit.input)}

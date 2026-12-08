@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import AppShell from '@/components/app-shell';
-import { requireApp } from '@/lib/auth';
+import { cookies } from 'next/headers';
+import { requireApp, SESSION_COOKIE } from '@/lib/auth';
 import { getEntitlement } from '@/lib/billing/entitlements';
-import { getMerchantTheme } from '@/lib/repo';
+import { getMerchantTheme, getSessionImpersonator } from '@/lib/repo';
+import { endImpersonationAction } from './admin/merchants/actions';
 import { themeCss } from '@/lib/themes';
 import { isPlatformConsole } from '@/lib/platform';
 
@@ -26,11 +28,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     else if (ent.state === 'trial') notice = { tone: 'info', text: t('trial', { n: days }) };
     else if (ent.state === 'active' && days <= 3) notice = { tone: 'info', text: t('renewSoon', { n: days }) };
   }
+  // a platform admin signed in as this shop's owner to help
+  const helper = await getSessionImpersonator((await cookies()).get(SESSION_COOKIE)?.value ?? '');
   const tone = { info: 'border-sky-200 bg-sky-50 text-sky-900', warn: 'border-amber-300 bg-amber-50 text-amber-900', bad: 'border-red-300 bg-red-50 text-red-900' };
 
   return (
     <AppShell staff={staff} merchant={merchant}>
       <style dangerouslySetInnerHTML={{ __html: `:root{${themeCss(themeId)}}` }} />
+      {helper ? (
+        <div data-testid="impersonation-bar" className="sticky top-0 z-40 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-600 p-3 text-sm font-semibold text-white">
+          <span>{(await getTranslations('admin'))('impersonatingBar', { shop: merchant.name, admin: helper.admin_email ?? '' })}</span>
+          <form action={endImpersonationAction}>
+            <button type="submit" className="rounded-md bg-white px-3 py-1 text-xs font-bold text-red-700">
+              {(await getTranslations('admin'))('impersonateEnd')}
+            </button>
+          </form>
+        </div>
+      ) : null}
       {notice ? (
         <div data-testid="subscription-notice" className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm ${tone[notice.tone]}`}>
           <span>{notice.text}</span>

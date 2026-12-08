@@ -11,7 +11,7 @@ import { getTranslations } from 'next-intl/server';
 import { one } from '@/lib/db';
 import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
-import { activateManually, startTrial, stopManually } from '@/lib/billing/service';
+import { logAdmin } from '@/lib/admin-audit';
 import { BILLING_KEYS, parseReminderDays } from '@/lib/platform-config';
 import { cleanTexts, getLandingContent, LANDING_KEY, LANDING_TEXT_FIELDS } from '@/lib/landing-content';
 import {
@@ -269,6 +269,11 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
   }
 
   await savePlansAdmin(plans, [...PLAN_CURRENCIES]);
+  await logAdmin({
+    admin: { id: user!.id, email: user!.email },
+    action: 'plans',
+    detail: plans.map((plan) => `${plan.id}: ${plan.is_active ? 'on' : 'off'} trial=${plan.trial_days} ${JSON.stringify(plan.prices)}`).join(' | '),
+  });
   revalidatePath('/admin/plans');
   revalidatePath('/billing');
   revalidatePath('/settings');
@@ -324,35 +329,6 @@ export async function ownerResetLinkAction(_prev: LinkState, formData: FormData)
 }
 
 /**
- * Records a payment taken by hand and runs the shop's plan for the months
- * paid. The amount is what was received; empty means the list price.
- */
-export async function activateMerchantAction(formData: FormData): Promise<void> {
-  await requirePlatformAdmin();
-  const merchantId = String(formData.get('merchant_id') ?? '');
-  const planId = String(formData.get('plan_id') ?? '');
-  const months = Number(formData.get('months') ?? 1);
-  const rawAmount = String(formData.get('amount') ?? '').trim();
-  const amount = rawAmount === '' ? Number.NaN : Number(rawAmount.replace(',', '.'));
-  try {
-    await activateManually(merchantId, planId, months, amount);
-  } catch {
-    redirect('/admin/merchants?activated=failed');
-  }
-  revalidatePath('/admin/merchants');
-  redirect('/admin/merchants?activated=1');
-}
-
-/** Stops a shop's subscription at once (nothing is deleted; activating again brings it back). */
-export async function stopMerchantAction(formData: FormData): Promise<void> {
-  await requirePlatformAdmin();
-  const merchantId = String(formData.get('merchant_id') ?? '');
-  if (merchantId) await stopManually(merchantId);
-  revalidatePath('/admin/merchants');
-  redirect('/admin/merchants?stopped=1');
-}
-
-/**
  * Subscription rules: trial scope and limits, grace days, what an ended shop
  * shows, reminder days, and who gets the new-signup email. Trial length is set
  * per plan on the plans screen.
@@ -386,6 +362,7 @@ export async function saveSubscriptionRulesAction(formData: FormData): Promise<v
   if (emails.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) redirect('/admin?rules=bad_email#rules');
   if (emails.length === 0) await deletePlatformSetting('signup_notify_email');
   else await savePlatformSetting({ key: 'signup_notify_email', label: 'New signup email to', value: emails.join(', '), isSecret: false, userId: user.id });
+  await logAdmin({ admin: { id: user.id, email: user.email }, action: 'rules', detail: values.map(([key, , value]) => `${key}=${value}`).join(' ') });
   revalidatePath('/', 'layout');
   redirect('/admin?rules=saved#rules');
 }
@@ -403,20 +380,10 @@ export async function savePaymentDetailsAction(formData: FormData): Promise<void
   await save(BILLING_KEYS.payInstapay, 'InstaPay', String(formData.get('pay_instapay') ?? '').trim().slice(0, 120));
   await save(BILLING_KEYS.payVodafone, 'Vodafone Cash', String(formData.get('pay_vodafone') ?? '').replace(/[^\d+]/g, '').slice(0, 20));
   await save(BILLING_KEYS.payBank, 'Bank transfer', String(formData.get('pay_bank') ?? '').trim().slice(0, 500));
+  await logAdmin({ admin: { id: user.id, email: user.email }, action: 'payment_details' });
   revalidatePath('/admin');
   revalidatePath('/billing');
   redirect('/admin?pay=saved#pay');
-}
-
-/** Gives one shop a free trial on the plan chosen in its row. */
-export async function startTrialAction(formData: FormData): Promise<void> {
-  await requirePlatformAdmin();
-  const merchantId = String(formData.get('merchant_id') ?? '');
-  const days = Number(formData.get('days') ?? 14);
-  const planId = String(formData.get('plan_id') ?? '') || null;
-  if (merchantId) await startTrial(merchantId, days, planId);
-  revalidatePath('/admin/merchants');
-  redirect('/admin/merchants?trial=1');
 }
 
 /** Saves the home page texts for one language; empty fields fall back to the built-in text. */
@@ -432,6 +399,7 @@ export async function saveLandingAction(formData: FormData): Promise<void> {
   const content = await getLandingContent();
   const next = { ...content, [lang]: cleanTexts(raw) };
   await savePlatformSetting({ key: LANDING_KEY, label: 'Home page texts', value: JSON.stringify(next), isSecret: false, userId: user.id });
+  await logAdmin({ admin: { id: user.id, email: user.email }, action: 'landing', detail: lang });
   revalidatePath('/');
   revalidatePath('/terms');
   revalidatePath('/privacy');

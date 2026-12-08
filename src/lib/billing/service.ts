@@ -33,8 +33,9 @@ export interface SubscriptionRow {
   id: string;
   merchant_id: string;
   plan_id: string;
-  status: 'trialing' | 'active' | 'past_due' | 'canceled';
+  status: 'pending' | 'trialing' | 'active' | 'past_due' | 'canceled';
   price_per_month: number;
+  custom_price: number | null;
   currency: string;
   trial_ends_at: string | null;
   current_period_start: string;
@@ -60,8 +61,12 @@ export interface PaymentRow {
   amount_cents: number;
   currency: string;
   kind: string;
-  provider: 'paymob' | 'test';
+  provider: 'paymob' | 'test' | 'manual';
   status: 'pending' | 'paid' | 'failed';
+  method: string | null;
+  invoice_no: number | null;
+  months: number | null;
+  note: string | null;
   special_reference: string;
   provider_order_id: string | null;
   provider_txn_id: string | null;
@@ -77,6 +82,11 @@ export async function getSubscriptionRow(merchantId: string): Promise<Subscripti
 
 export async function getPlan(planId: string): Promise<PlanLite | null> {
   return one<PlanLite>('select id, name, price, currency from plans where id = ? and is_active = 1', [planId]);
+}
+
+/** Any plan, shown or hidden: the admin may put one shop on a plan that is no longer sold. */
+export async function getPlanAny(planId: string): Promise<PlanLite | null> {
+  return one<PlanLite>('select id, name, price, currency from plans where id = ?', [planId]);
 }
 
 /** The plan's price in one currency, or null when that currency has no price yet. */
@@ -224,52 +234,144 @@ async function applyPlan(merchantId: string, plan: PlanLite, price: number, curr
   ]);
 }
 
+export const PAYMENT_METHODS = ['instapay', 'vodafone', 'bank', 'cash', 'other'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
 /**
  * The platform admin records a payment taken by hand (InstaPay, Vodafone Cash,
- * cash) and the shop's plan runs for `months` more periods, counted from the
- * end of what is already paid when that is still ahead, otherwise from now.
+ * bank, cash) and the shop's plan runs for `months` more periods, counted from
+ * the end of what is already paid when that is still ahead, otherwise from now.
+ * Each payment gets the next invoice number. An empty amount means the shop's
+ * own price when it has one, otherwise the plan's list price.
  */
 export async function activateManually(
   merchantId: string,
   planId: string,
   months: number,
-  amount: number
-): Promise<{ periodEnd: string }> {
+  amount: number,
+  extra: { method?: PaymentMethod | null; note?: string | null; recordedBy?: string | null } = {}
+): Promise<{ periodEnd: string; paymentId: string }> {
   const sub = await getSubscriptionRow(merchantId);
-  const plan = await getPlan(planId);
+  const plan = await getPlanAny(planId);
   if (!sub || !plan) throw new BillingError('plan_not_found');
   const periods = Math.max(1, Math.min(24, Math.round(months)));
   const currency = await merchantCurrency(merchantId);
   const listPrice = (await planPriceFor(plan.id, currency)) ?? 0;
-  const paid = Number.isFinite(amount) && amount >= 0 ? amount : listPrice * periods;
+  const monthly = sub.custom_price !== null && sub.custom_price !== undefined ? Number(sub.custom_price) : listPrice;
+  const paid = Number.isFinite(amount) && amount >= 0 ? amount : monthly * periods;
 
   const now = Date.now();
-  const currentEnd = sub.status === 'trialing' ? null : sub.current_period_end;
+  const currentEnd = sub.status === 'trialing' || sub.status === 'pending' || sub.status === 'canceled' ? null : sub.current_period_end;
   const startMs = currentEnd && new Date(currentEnd).getTime() > now ? new Date(currentEnd).getTime() : now;
   const newEnd = new Date(startMs + periods * PERIOD_DAYS * DAY_MS).toISOString();
   const time = nowIso();
   const reference = `manual-${newId()}`;
+  const paymentId = newId();
 
   await write([
     {
-      sql: `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, paid_at, created_at, updated_at)
-            values (?, ?, ?, ?, ?, 'checkout', 'manual', 'paid', ?, ?, ?, ?)`,
-      params: [newId(), merchantId, plan.id, Math.round(paid * 100), currency, reference, time, time, time],
+      sql: `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference,
+                                  paid_at, created_at, updated_at, method, months, note, recorded_by, invoice_no)
+            values (?, ?, ?, ?, ?, 'checkout', 'manual', 'paid', ?, ?, ?, ?, ?, ?, ?, ?,
+                    (select coalesce(max(invoice_no), 0) + 1 from payments))`,
+      params: [
+        paymentId, merchantId, plan.id, Math.round(paid * 100), currency, reference, time, time, time,
+        extra.method ?? null, periods, extra.note?.trim().slice(0, 500) || null, extra.recordedBy ?? null,
+      ],
     },
     {
       sql: `update subscriptions set plan_id = ?, plan = ?, price_per_month = ?, currency = ?, status = 'active',
               trial_ends_at = null, current_period_start = ?, current_period_end = ?, provider = 'manual', provider_ref = ?,
               renewal_notice_for = null, updated_at = ? where merchant_id = ?`,
-      params: [plan.id, plan.id, listPrice, currency, new Date(startMs).toISOString(), newEnd, reference, time, merchantId],
+      params: [plan.id, plan.id, monthly, currency, new Date(startMs).toISOString(), newEnd, reference, time, merchantId],
     },
   ]);
-  return { periodEnd: newEnd };
+  return { periodEnd: newEnd, paymentId };
+}
+
+/**
+ * Moves the end of the shop's trial or paid period to a chosen day (end of
+ * that day, UTC). A shop waiting or stopped becomes active until then.
+ */
+export async function extendTo(merchantId: string, dayIso: string): Promise<string> {
+  const sub = await getSubscriptionRow(merchantId);
+  if (!sub) throw new BillingError('plan_not_found');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayIso)) throw new BillingError('bad_date');
+  const end = new Date(`${dayIso}T23:59:59.000Z`);
+  if (Number.isNaN(end.getTime()) || end.getTime() < Date.now()) throw new BillingError('bad_date');
+  const endIso = end.toISOString();
+  const time = nowIso();
+  if (sub.status === 'trialing') {
+    await run('update subscriptions set trial_ends_at = ?, current_period_end = ?, renewal_notice_for = null, updated_at = ? where merchant_id = ?', [
+      endIso, endIso, time, merchantId,
+    ]);
+  } else {
+    await run(
+      `update subscriptions set status = 'active', trial_ends_at = null, current_period_end = ?, renewal_notice_for = null,
+              current_period_start = case when status in ('pending', 'canceled') then ? else current_period_start end, updated_at = ?
+        where merchant_id = ?`,
+      [endIso, time, time, merchantId]
+    );
+  }
+  return endIso;
+}
+
+/** Puts the shop on another plan without a payment; dates and state stay as they are. */
+export async function setPlanFree(merchantId: string, planId: string): Promise<void> {
+  const plan = await getPlanAny(planId);
+  if (!plan) throw new BillingError('plan_not_found');
+  await run('update subscriptions set plan_id = ?, plan = ?, updated_at = ? where merchant_id = ?', [plan.id, plan.id, nowIso(), merchantId]);
+}
+
+/** A monthly price for this shop only; null goes back to the plan's price. */
+export async function setCustomPrice(merchantId: string, price: number | null): Promise<void> {
+  await run('update subscriptions set custom_price = ?, updated_at = ? where merchant_id = ?', [price, nowIso(), merchantId]);
+}
+
+const METHOD_AR: Record<string, string> = {
+  instapay: 'إنستاباي',
+  vodafone: 'فودافون كاش',
+  bank: 'تحويل بنكي',
+  cash: 'كاش',
+  other: 'أخرى',
+};
+
+/** Emails the owner a receipt for a payment recorded by hand. */
+export async function sendReceipt(paymentId: string): Promise<{ sent: boolean; to: string | null }> {
+  const payment = await one<PaymentRow & { merchant_name: string; plan_name: string }>(
+    `select p.*, m.name as merchant_name, pl.name as plan_name
+       from payments p join merchants m on m.id = p.merchant_id join plans pl on pl.id = p.plan_id where p.id = ?`,
+    [paymentId]
+  );
+  if (!payment) return { sent: false, to: null };
+  const owner = await ownerContact(payment.merchant_id);
+  if (!owner?.email) return { sent: false, to: null };
+  const sub = await getSubscriptionRow(payment.merchant_id);
+  const day = (iso: string | null | undefined) => (iso ? new Date(iso).toISOString().slice(0, 10) : '—');
+  const amount = (payment.amount_cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const lines = [
+    `إيصال رقم ${payment.invoice_no ?? '—'}`,
+    `المطعم: ${payment.merchant_name}`,
+    `الباقة: ${payment.plan_name}${payment.months ? ` (${payment.months === 1 ? 'شهر' : `${payment.months} شهور`})` : ''}`,
+    `المبلغ: ${amount} ${payment.currency}`,
+    payment.method ? `طريقة الدفع: ${METHOD_AR[payment.method] ?? payment.method}` : '',
+    `تاريخ الدفع: ${day(payment.paid_at ?? payment.created_at)}`,
+    sub?.current_period_end ? `الاشتراك شغال لحد: ${day(sub.current_period_end)}` : '',
+    payment.note ? `ملاحظة: ${payment.note}` : '',
+  ].filter(Boolean);
+  lines.push('', 'شكراً لاشتراكك.');
+  const result = await deliverMail({
+    to: owner.email,
+    subject: `إيصال دفع رقم ${payment.invoice_no ?? ''} - ${payment.merchant_name}`.trim(),
+    text: lines.join('\n'),
+  });
+  return { sent: result.sent, to: owner.email };
 }
 
 /** The admin gives a shop a free trial of `days` on its chosen plan (or a different one), starting now. */
 export async function startTrial(merchantId: string, days: number, planId?: string | null): Promise<void> {
   const length = Math.max(1, Math.min(90, Math.round(days)));
-  const plan = planId ? await getPlan(planId) : null;
+  const plan = planId ? await getPlanAny(planId) : null;
   const end = new Date(Date.now() + length * DAY_MS).toISOString();
   const time = nowIso();
   if (plan) {
@@ -509,8 +611,8 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
 
     if (cfg.mode === 'test' && !(cfg.billingMode === 'saved_card' && sub.card_token)) {
       // payment by transfer: a reminder on each of the admin's reminder days, and one once it has ended
-      const run = await manualReminder(sub, end, now, rules);
-      if (run) out.push(run);
+      const reminder = await manualReminder(sub, end, now, rules);
+      if (reminder) out.push(reminder);
       continue;
     }
 
@@ -629,11 +731,13 @@ async function manualReminder(
     return null;
   }
 
-  const plan = await getPlan(sub.plan_id);
+  const plan = await getPlanAny(sub.plan_id);
   if (!plan) return null;
   const owner = await ownerContact(sub.merchant_id);
   const whatsapp = ((await getPlatformSetting('support_whatsapp')) ?? '').replace(/[^\d]/g, '');
-  const price = (await planPriceFor(plan.id, sub.currency)) ?? sub.price_per_month;
+  const price = sub.custom_price !== null && sub.custom_price !== undefined
+    ? Number(sub.custom_price)
+    : (await planPriceFor(plan.id, sub.currency)) ?? sub.price_per_month;
   const endDay = new Date(end).toISOString().slice(0, 10);
   const trial = sub.status === 'trialing';
   const what = trial ? `التجربة المجانية لـ ${sub.merchant_name}` : `اشتراك ${sub.merchant_name}`;

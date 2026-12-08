@@ -68,6 +68,23 @@ interface Row {
   table_limit: number | null;
   customer_limit: number | null;
   features: string;
+  extra_features: string | null;
+  limit_overrides: string | null;
+}
+
+/** The admin's per-shop limits ({"items": 500, ...}); keys left out follow the plan. */
+export function parseLimitOverrides(raw: string | null | undefined): Partial<PlanLimits> {
+  try {
+    const parsed = JSON.parse(raw || '{}') as Record<string, unknown>;
+    const out: Partial<PlanLimits> = {};
+    for (const key of ['branches', 'items', 'staff', 'tables', 'customers'] as const) {
+      const value = Number(parsed[key]);
+      if (parsed[key] !== undefined && parsed[key] !== null && Number.isInteger(value) && value >= 1) out[key] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 function limitOf(value: unknown): number | null {
@@ -87,8 +104,9 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
   const [row, config] = await Promise.all([
     one<Row>(
       `select s.status, s.plan_id, s.trial_ends_at, s.current_period_end,
-              p.name as plan_name, p.branch_limit, p.item_limit, p.staff_limit, p.table_limit, p.customer_limit, p.features
-       from subscriptions s join plans p on p.id = s.plan_id
+              p.name as plan_name, p.branch_limit, p.item_limit, p.staff_limit, p.table_limit, p.customer_limit, p.features,
+              m.extra_features, m.limit_overrides
+       from subscriptions s join plans p on p.id = s.plan_id join merchants m on m.id = s.merchant_id
        where s.merchant_id = ?`,
       [merchantId]
     ),
@@ -101,12 +119,14 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
       endsAt: null, graceEndsAt: null, msLeft: -1, graceMsLeft: -1,
     };
   }
+  // the plan's limits, then the admin's exceptions for this one shop
   const planLimits: PlanLimits = {
     branches: limitOf(row.branch_limit),
     items: limitOf(row.item_limit),
     staff: limitOf(row.staff_limit),
     tables: limitOf(row.table_limit),
     customers: limitOf(row.customer_limit),
+    ...parseLimitOverrides(row.limit_overrides),
   };
   if (row.status === 'pending' || row.status === 'canceled') {
     // one branch to set up while waiting
@@ -137,8 +157,13 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
   else state = 'blocked';
 
   // a trial runs on the plan the owner picked, unless the admin opened every feature for trials
+  // features the admin opened for this shop come on top of the plan's
   const features: Feature[] =
-    state === 'blocked' ? [] : state === 'trial' && config.trialScope === 'all' ? [...FEATURES] : parseFeatures(row.features);
+    state === 'blocked'
+      ? []
+      : state === 'trial' && config.trialScope === 'all'
+        ? [...FEATURES]
+        : [...new Set([...parseFeatures(row.features), ...parseFeatures(row.extra_features ?? '[]')])];
   const limits = state === 'trial' && config.trialLimits === 'none' ? { ...NO_LIMITS } : planLimits;
 
   return {

@@ -236,7 +236,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                         <Badge variant={p.status === 'paid' ? 'success' : p.status === 'failed' ? 'destructive' : 'secondary'}>{t(`pay.${p.status}` as never)}</Badge>
                         {p.provider === 'test' ? <span className="ms-1 text-[11px] text-muted-foreground">{t('testTag')}</span> : null}
                       </td>
-                      <td dir="ltr" className="num py-1.5 text-[11px] text-muted-foreground">{p.provider_txn_id ?? '—'}</td>
+                      <td dir="ltr" className="num py-1.5 text-[11px] text-muted-foreground">{p.invoice_no ? `#${p.invoice_no}` : p.provider_txn_id ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
