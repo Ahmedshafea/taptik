@@ -25,7 +25,7 @@ export default async function CustomersPage({
   const sp = await searchParams;
   const { merchant } = await requireRole(['owner', 'manager']);
   const planLock = await featureBlockReason(merchant.id, 'loyalty');
-  if (planLock) return <PlanLocked feature="loyalty" blocked={planLock === 'subscription_blocked'} />;
+  if (planLock) return <PlanLocked feature="loyalty" reason={planLock} />;
   const t = await getTranslations('customers');
   const tp = await getTranslations('customersPage');
   const tCommon = await getTranslations('common');

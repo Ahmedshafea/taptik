@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { currentUser, homeForStaff } from '@/lib/auth';
 import { getStaffByUserId } from '@/lib/repo';
 import { listPlans } from '@/lib/billing/entitlements';
+import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { ProductMark } from '@/components/product-mark';
 import { productName, productTagline } from '@/lib/product';
@@ -52,6 +53,7 @@ export default async function LandingPage() {
   const tBilling = await getTranslations('billing');
   const locale = await getLocale();
   const plans = await listPlans();
+  const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
   const appName = await productName(locale);
   const tagline = await productTagline(locale);
   const taglines = t.raw('pricing.taglines') as Record<string, string>;
@@ -147,7 +149,7 @@ export default async function LandingPage() {
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {plans.map((plan, index) => {
               const featured = index === plans.length - 1;
-              const points = (t.raw(`pricing.points.${plan.id}`) as string[] | undefined) ?? [];
+              const points = pointsByPlan.get(plan.id) ?? [];
               return (
                 <div
                   key={plan.id}

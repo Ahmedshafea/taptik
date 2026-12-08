@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { listPlans } from '@/lib/billing/entitlements';
+import { planPoints } from '@/lib/plan-points';
 import { getPlatformSetting, planPriceMap } from '@/lib/repo';
 import { billingSummary } from '@/lib/billing/service';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
@@ -15,7 +16,6 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const { staff, merchant } = await requireRole(['owner', 'manager']);
   const t = await getTranslations('billing');
-  const tPlan = await getTranslations('billing.features');
   const planNames = t.raw('planNames') as Record<string, string>;
   const planLabel = (id: string, fallback: string) => planNames[id] ?? fallback;
   const locale = await getLocale();
@@ -23,6 +23,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
   const { sub, ent, payments, pending, cfg } = await billingSummary(merchant.id);
   const plans = await listPlans();
+  const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
   const planPrices = await planPriceMap(merchant.currency);
   const priceOf = (planId: string) => planPrices.get(planId) ?? null;
   const currentPlan = plans.find((plan) => plan.id === ent.planId) ?? null;
@@ -40,7 +41,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     ? { ok: ['changed', 'paid'].includes(sp.msg), text: t.has(`msgs.${sp.msg}` as never) ? t(`msgs.${sp.msg}` as never) : t('msgs.unknown') }
     : null;
 
-  const stateTone = ent.state === 'blocked' ? 'destructive' : ent.state === 'grace' ? 'warning' : 'success';
+  const stateTone = ent.state === 'blocked' ? 'destructive' : ent.state === 'grace' || ent.state === 'pending' ? 'warning' : 'success';
 
   return (
     <div className="space-y-5">
@@ -85,17 +86,21 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       <Card>
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-            {t('current')}: <span data-testid="plan-name">{ent.planId ? planLabel(ent.planId, ent.planName ?? '—') : '—'}</span>
+            {t('current')}: <span data-testid="plan-name">{ent.planId && ent.state !== 'pending' ? planLabel(ent.planId, ent.planName ?? '—') : '—'}</span>
             <Badge variant={stateTone} data-testid="access-state" data-state={ent.state}>{t(`state.${ent.state}` as never)}</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
+          {ent.state === 'pending' ? <p data-testid="pending-note" className="rounded-md bg-amber-50 p-2 text-amber-900">{t('pendingNote')}</p> : null}
+          {ent.endsAt ? (
           <p>
             {ent.state === 'trial' ? t('trialEnds') : t('renewsOn')}:{' '}
             <span data-testid="period-end" dir="ltr" className="num font-medium">{ent.endsAt ? formatDate(ent.endsAt, locale, merchant.timezone) : '—'}</span>
             {ent.state === 'trial' || ent.state === 'active' ? <span className="text-muted-foreground"> · {t('daysLeft', { n: days })}</span> : null}
           </p>
-          {sub ? (
+          ) : null}
+          {/* a stored price matters only once something was paid at it */}
+          {sub && (ent.state === 'active' || ent.state === 'grace') ? (
             <div className="space-y-0.5 text-xs" data-testid="price-summary">
               <p className="text-muted-foreground">
                 {t('yourPrice')}:{' '}
@@ -140,7 +145,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
       <div className="grid gap-3 md:grid-cols-3">
         {plans.map((plan) => {
-          const current = plan.id === ent.planId;
+          // a shop waiting for activation has no plan yet
+          const current = ent.state !== 'pending' && plan.id === ent.planId;
           return (
             <Card key={plan.id} data-plan={plan.id} className={current ? 'border-primary' : ''}>
               <CardHeader>
@@ -157,18 +163,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                     </>
                   )}
                 </p>
-                {current && storedPrice !== null && priceOf(plan.id) !== null && Number(priceOf(plan.id)) !== storedPrice ? (
+                {current && ent.state !== 'pending' && storedPrice !== null && priceOf(plan.id) !== null && Number(priceOf(plan.id)) !== storedPrice ? (
                   <p className="text-[11px] text-muted-foreground" data-testid="stored-price">
                     {t('yourPrice')}: <span dir="ltr" className="num">{formatMoney(storedPrice, merchant.currency)}</span>
                   </p>
                 ) : null}
-                <p>{plan.branch_limit === null ? t('branchesUnlimited') : t('branchesUpTo', { n: plan.branch_limit })}</p>
-                <ul className="list-disc space-y-0.5 ps-5 text-xs text-muted-foreground">
-                  {plan.features.length === 0 ? <li>{t('noExtras')}</li> : plan.features.map((f) => <li key={f}>{tPlan(f as never)}</li>)}
+                <ul className="list-disc space-y-0.5 ps-5 text-xs text-muted-foreground" data-testid="plan-points">
+                  {(pointsByPlan.get(plan.id) ?? []).map((point) => <li key={point}>{point}</li>)}
                 </ul>
                 {current ? (
                   <Badge variant="secondary">{t('yourPlan')}</Badge>
-                ) : isOwner ? (
+                ) : isOwner && cfg.mode === 'live' ? (
                   <form action={changePlanAction}>
                     <input type="hidden" name="plan_id" value={plan.id} />
                     <Button type="submit" size="sm" variant="outline" data-testid={`change-${plan.id}`}>{t('changePlan')}</Button>

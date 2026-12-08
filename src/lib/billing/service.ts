@@ -202,10 +202,9 @@ export async function changePlan(
   const targetPrice = await planPriceFor(plan.id, currency);
   if (targetPrice === null || targetPrice <= 0) throw new BillingError('plan_not_priced');
   const cheaper = targetPrice <= sub.price_per_month;
-  // Until online payment is on, a paid shop moves up only through the admin
-  // (who records the payment); trying plans and moving down stay self-serve.
-  if (cfg.mode === 'test' && !cheaper && sub.status !== 'trialing') throw new BillingError('contact_to_upgrade');
-  if (cfg.mode === 'test' || cheaper || sub.status === 'trialing') {
+  // Until online payment is on, the platform admin sets every plan by hand.
+  if (cfg.mode === 'test') throw new BillingError('contact_to_upgrade');
+  if (cheaper && sub.status === 'active') {
     await applyPlan(merchantId, plan, targetPrice, currency);
     return { applied: true, paymentUrl: null };
   }
@@ -264,6 +263,11 @@ export async function activateManually(
     },
   ]);
   return { periodEnd: newEnd };
+}
+
+/** The admin stops a shop's subscription now: guests see no menu, orders and loyalty stop. Data stays. */
+export async function stopManually(merchantId: string): Promise<void> {
+  await run("update subscriptions set status = 'canceled', renewal_notice_for = null, updated_at = ? where merchant_id = ?", [nowIso(), merchantId]);
 }
 
 /* --------------------------------------------------------------- webhook */
@@ -472,7 +476,7 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
   const cfg = await getPaymobConfig();
   const subs = await all<SubscriptionRow & { merchant_name: string }>(
     `select s.*, m.name as merchant_name from subscriptions s join merchants m on m.id = s.merchant_id
-     where s.status != 'canceled'`
+     where s.status not in ('canceled', 'pending')`
   );
   const out: RenewalRun[] = [];
 

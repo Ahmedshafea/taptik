@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Sparkles } from 'lucide-react';
-import { getPublicMenu } from '@/lib/repo';
+import { getPublicMenu, getStaffByUserId } from '@/lib/repo';
+import { currentUser } from '@/lib/auth';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { getAppSettings, getMerchantTheme, listBranchTables } from '@/lib/repo';
 import { themeById } from '@/lib/themes';
@@ -12,7 +13,7 @@ import { isMenuTemplateId, menuTemplateById, menuTemplateCss } from '@/lib/menu-
 import { joinPath } from '@/lib/slug';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { MenuOrder } from './menu-order';
-import { getEntitlement } from '@/lib/billing/entitlements';
+import { getEntitlement, menuIsOpen } from '@/lib/billing/entitlements';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,6 +44,20 @@ export default async function PublicMenuPage({
   const { menu: menuSettings } = await getAppSettings(menu.merchant.id);
   // what the shop's plan includes: ordering (with delivery) and loyalty are paid extras
   const plan = await getEntitlement(menu.merchant.id);
+  // a shop waiting for activation, or past its paid time, shows no menu to guests
+  // the shop's own staff still see it, to set it up before activation
+  const viewer = menuIsOpen(plan) ? null : await currentUser();
+  const ownStaff = viewer ? (await getStaffByUserId(viewer.id))?.merchant_id === menu.merchant.id : false;
+  if (!menuIsOpen(plan) && !ownStaff) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#f6f8f7] p-6 text-center" data-testid="menu-closed">
+        <div className="max-w-sm space-y-2">
+          <p className="text-lg font-bold">{menu.merchant.name}</p>
+          <p className="text-sm text-[#5b6b68]">{t('closedNow')}</p>
+        </div>
+      </main>
+    );
+  }
   const canOrder = plan.features.includes('orders') && menuSettings.ordersEnabled;
   const canJoin = plan.features.includes('loyalty');
   const tables = await listBranchTables(menu.merchant.id, menu.branch.id);

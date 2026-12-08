@@ -4,10 +4,13 @@ import { all, one } from '../db';
  * What a shop may do right now, computed on the server from the subscription
  * row and the server clock. Nothing here reads a value from a browser.
  *
- *   trial  : trialing and before trial_ends_at
+ *   pending: signed up, waiting for the platform admin to activate a plan.
+ *            The owner sets things up; nothing is open to guests.
+ *   trial  : trialing and before trial_ends_at (no new trials are given)
  *   active : paid and before current_period_end
- *   grace  : past the end, within GRACE_DAYS: everything still works, a notice shows
- *   blocked: past the grace period: the cashier stops. Nothing is deleted.
+ *   grace  : past the end, within GRACE_DAYS: the plan still works, a notice shows
+ *   blocked: past the grace period, or stopped by the admin: guests see nothing,
+ *            orders and loyalty stop. Nothing is deleted.
  */
 export const TRIAL_DAYS = 14;
 export const GRACE_DAYS = 7;
@@ -24,7 +27,7 @@ export const DAY_MS = 86_400_000;
  */
 export const FEATURES = ['orders', 'loyalty', 'csv_export', 'wallet_messages', 'daily_digest'] as const;
 export type Feature = (typeof FEATURES)[number];
-export type AccessState = 'trial' | 'active' | 'grace' | 'blocked';
+export type AccessState = 'pending' | 'trial' | 'active' | 'grace' | 'blocked';
 
 export interface Entitlement {
   state: AccessState;
@@ -68,6 +71,20 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
   if (!row) {
     return { state: 'blocked', planId: null, planName: null, features: [], branchLimit: 0, endsAt: null, graceEndsAt: null, msLeft: -1, graceMsLeft: -1 };
   }
+  if (row.status === 'pending' || row.status === 'canceled') {
+    return {
+      state: row.status === 'pending' ? 'pending' : 'blocked',
+      planId: row.plan_id,
+      planName: row.plan_name,
+      features: [],
+      // one branch to set up while waiting
+      branchLimit: 1,
+      endsAt: null,
+      graceEndsAt: null,
+      msLeft: -1,
+      graceMsLeft: -1,
+    };
+  }
   const endsAt = row.status === 'trialing' ? row.trial_ends_at ?? row.current_period_end : row.current_period_end;
   const endMs = endsAt ? new Date(endsAt).getTime() : 0;
   const graceMs = endMs + GRACE_DAYS * DAY_MS;
@@ -96,13 +113,20 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
 export async function cashierBlockReason(merchantId: string, now = new Date()): Promise<string | null> {
   const ent = await getEntitlement(merchantId, now);
   if (ent.state === 'blocked') return 'subscription_blocked';
+  if (ent.state === 'pending') return 'subscription_pending';
   // recording points is part of loyalty
   return ent.features.includes('loyalty') ? null : 'plan_feature';
+}
+
+/** True while guests may open the shop's menu: a live plan or its grace days. */
+export function menuIsOpen(ent: Entitlement): boolean {
+  return ent.state === 'trial' || ent.state === 'active' || ent.state === 'grace';
 }
 
 export async function featureBlockReason(merchantId: string, feature: Feature, now = new Date()): Promise<string | null> {
   const ent = await getEntitlement(merchantId, now);
   if (ent.state === 'blocked') return 'subscription_blocked';
+  if (ent.state === 'pending') return 'subscription_pending';
   return ent.features.includes(feature) ? null : 'plan_feature';
 }
 

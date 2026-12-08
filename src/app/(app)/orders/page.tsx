@@ -30,7 +30,7 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
 export default async function OrdersPage() {
   const { staff, merchant } = await requireRole(['owner', 'manager', 'cashier']);
   const planLock = await featureBlockReason(merchant.id, 'orders');
-  if (planLock) return <PlanLocked feature="orders" blocked={planLock === 'subscription_blocked'} />;
+  if (planLock) return <PlanLocked feature="orders" reason={planLock} />;
   const t = await getTranslations('orders');
   const locale = (await getLocale()) === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
 

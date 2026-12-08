@@ -16,7 +16,7 @@ export default async function ProgramEditorPage({
   const { id } = await params;
   const { merchant } = await requireRole(['owner', 'manager']);
   const planLock = await featureBlockReason(merchant.id, 'loyalty');
-  if (planLock) return <PlanLocked feature="loyalty" blocked={planLock === 'subscription_blocked'} />;
+  if (planLock) return <PlanLocked feature="loyalty" reason={planLock} />;
   const program = await getProgramById(merchant.id, id);
   if (!program) notFound();
 

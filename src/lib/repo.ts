@@ -40,7 +40,7 @@ export class RepoError extends Error {
   }
 }
 
-import { branchBlockReason, DAY_MS, TRIAL_DAYS } from './billing/entitlements';
+import { branchBlockReason } from './billing/entitlements';
 import { cleanMenuSlug, decodeSlug, isLegacySlug, isMenuSlug, joinPath, makeSlug } from './slug';
 import { isValidPhone } from './phone';
 import { isValidTimeZone, timeZoneForCountry } from './timezone';
@@ -262,25 +262,12 @@ export async function createMerchantForUser(input: {
       ],
     },
     {
-      // 14 day trial on the menu+orders plan, no card needed
-      // Priced in the shop's own currency; 0 when that currency has no price yet.
+      // no free trial: the shop waits for the platform admin to activate a plan
       sql: `insert into subscriptions (id, merchant_id, plan_id, plan, status, price_per_month, currency, trial_ends_at,
                                       current_period_start, current_period_end, provider, created_at, updated_at)
-            select ?, ?, p.id, p.id, 'trialing',
-                   coalesce((select pp.price from plan_prices pp where pp.plan_id = p.id and pp.currency = ?), 0),
-                   ?, ?, ?, ?, 'trial', ?, ?
-            from plans p where p.id = 'orders'`,
-      params: [
-        subscriptionId,
-        merchantId,
-        input.currency.toUpperCase(),
-        input.currency.toUpperCase(),
-        new Date(Date.now() + TRIAL_DAYS * DAY_MS).toISOString(),
-        time,
-        new Date(Date.now() + TRIAL_DAYS * DAY_MS).toISOString(),
-        time,
-        time,
-      ],
+            select ?, ?, p.id, p.id, 'pending', 0, ?, null, ?, null, 'manual', ?, ?
+            from plans p where p.id = 'menu'`,
+      params: [subscriptionId, merchantId, input.currency.toUpperCase(), time, time, time],
     },
     {
       sql: `insert into programs (id, merchant_id, name, slug, description, type, currency_per_point, points_per_currency,
@@ -992,6 +979,7 @@ export interface MerchantOverview extends Merchant {
   staff_count: number;
   customer_count: number;
   card_count: number;
+  branch_count: number;
   sub_plan_id: string | null;
   sub_status: string | null;
   sub_trial_ends_at: string | null;
@@ -1004,6 +992,7 @@ export async function listMerchantsOverview(): Promise<MerchantOverview[]> {
        (select count(*) from staff s where s.merchant_id = m.id) as staff_count,
        (select count(*) from customers c where c.merchant_id = m.id) as customer_count,
        (select count(*) from cards k where k.merchant_id = m.id) as card_count,
+       (select count(*) from branches b where b.merchant_id = m.id and b.is_active = 1) as branch_count,
        sub.plan_id as sub_plan_id, sub.status as sub_status, sub.trial_ends_at as sub_trial_ends_at,
        sub.current_period_end as sub_period_end
      from merchants m

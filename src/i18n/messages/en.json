@@ -515,7 +515,7 @@
     "planBranch": "Branch limit",
     "planUnlimited": "Empty = unlimited",
     "planFeatures": "Features",
-    "planFeaturesHint": "Comma-separated keys, such as loyalty, wallet_messages",
+    "planFeaturesHint": "What you tick here opens for the shop and shows in the plan list on the landing and billing pages.",
     "planSort": "Display order",
     "planActive": "Available to merchants",
     "planSoon": "Priced soon",
@@ -566,7 +566,15 @@
     "whatsappHelp": "The number shops message to subscribe or change plan until online payment is on. Include the country code, e.g. 201001234567.",
     "whatsappSaved": "Saved.",
     "whatsappBad": "That number is not valid. Digits only, with the country code.",
-    "save": "Save"
+    "save": "Save",
+    "subPending": "Waiting for activation",
+    "subStopped": "Stopped",
+    "subEnded": "ended",
+    "stop": "Stop subscription",
+    "stopConfirm": "Stop the subscription of {name} now? Guests lose the menu; data stays.",
+    "stopped": "Subscription stopped.",
+    "branchCount": "Has {n, plural, =1 {one branch} other {# branches}},",
+    "branchTooMany": "over the limit of: {plans}."
   },
   "programs": {
     "title": "Loyalty programs",
@@ -818,22 +826,23 @@
       "trial": "Trial",
       "active": "Active",
       "grace": "Grace period",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "pending": "Waiting for activation"
     },
     "trialEnds": "Trial ends",
     "renewsOn": "Paid until",
     "daysLeft": "{n} days left",
     "price": "Price",
     "month": "month",
-    "graceNote": "Your subscription ended. {n} grace days left, then orders and loyalty pause (all data is kept).",
-    "blockedNote": "The grace period is over: orders and loyalty are paused; the menu still works. Everything comes back as soon as you renew.",
+    "graceNote": "Your subscription ended. {n} grace days left, then the menu, orders and loyalty pause (all data is kept).",
+    "blockedNote": "Subscription ended: the menu is closed to guests, orders and loyalty are paused. All data is kept and comes back when you renew.",
     "savedCard": "Saved card",
     "payNow": "Pay the subscription now",
     "payPending": "Continue payment ({amount})",
     "yourPlan": "Your plan",
     "changePlan": "Choose this plan",
     "branchesUnlimited": "Unlimited branches",
-    "branchesUpTo": "Up to {n} branches",
+    "branchesUpTo": "{n, plural, =1 {One branch} other {Up to # branches}}",
     "noExtras": "Digital menu and QR code",
     "features": {
       "csv_export": "Points log export to Excel",
@@ -867,14 +876,15 @@
       "payment_not_found": "Payment not found.",
       "pay_pending": "Continue with the payment button above.",
       "unknown": "Something went wrong.",
-      "contact_to_upgrade": "To move to a higher plan, message us on WhatsApp and we will switch it after the transfer."
+      "contact_to_upgrade": "To activate or change a plan, message us on WhatsApp and we will switch it after the transfer."
     },
     "banner": {
       "trial": "The free trial ends in {n} days.",
       "renewSoon": "The subscription renews in {n} days.",
       "grace": "Your subscription ended. {n} grace days left.",
-      "blocked": "Subscription ended: orders and loyalty are paused. Renew to continue.",
-      "cta": "Billing"
+      "blocked": "Subscription ended: menu, orders and loyalty are paused. Renew to continue.",
+      "cta": "Billing",
+      "pending": "Waiting for activation: set up your menu; it opens to guests once your plan is active."
     },
     "testPayNote": "This is not a real payment: a stand-in for Paymob's page that sends the same signed callback to the webhook.",
     "testPayAmount": "Amount: {amount}",
@@ -890,10 +900,11 @@
     "yourPrice": "Your current price",
     "planPriceNow": "This plan now costs {price} per month, which applies at the next renewal or if you switch.",
     "priceSoon": "Price coming soon",
-    "manualMode": "Subscriptions are paid by transfer for now (InstaPay or Vodafone Cash).",
+    "manualMode": "Plans are activated after a transfer (InstaPay or Vodafone Cash).",
     "whatsappCta": "Message us on WhatsApp",
     "whatsappText": "I want to subscribe or change the plan for {shop}",
-    "whatsappSoon": "Contact us and we will activate your plan."
+    "whatsappSoon": "Contact us and we will activate your plan.",
+    "pendingNote": "Your account is ready to set up the menu and branches. The menu opens to guests once we activate your plan after the transfer."
   },
   "landing": {
     "metaTitle": "Sufra | Digital menu, orders and delivery for restaurants, no commission",
@@ -903,15 +914,15 @@
       "pricing": "Prices",
       "faq": "FAQ",
       "login": "Log in",
-      "start": "Start free"
+      "start": "Sign up"
     },
     "hero": {
       "eyebrow": "For restaurants and cafés in Egypt",
       "title": "A digital menu, orders and delivery for your restaurant, with no commission",
       "subtitle": "Guests scan the code, see the menu with photos, and order from their phone at the table, for takeaway or for delivery. The order reaches you right away, and you pay a fixed subscription, not a cut of every order.",
-      "ctaPrimary": "Try it free for 14 days",
+      "ctaPrimary": "Sign up your restaurant",
       "ctaSecondary": "See prices",
-      "note": "No card needed, and guests never install an app.",
+      "note": "Sign up and set up your menu; it opens to guests once you activate a plan.",
       "phonesAlt": "A restaurant menu on a phone"
     },
     "alt": {
@@ -925,36 +936,12 @@
       "title": "Simple prices",
       "subtitle": "Pick what you need now, and move up whenever you like.",
       "perMonth": "EGP / month",
-      "cta": "Try it free for 14 days",
-      "note": "Every plan starts with a 14-day trial with everything included. No commission on orders, no contract, cancel any time.",
+      "cta": "Sign up your restaurant",
+      "note": "Pay by transfer (InstaPay or Vodafone Cash). No commission on orders, no contract, cancel any time.",
       "taglines": {
         "menu": "Just the menu",
         "orders": "Menu + orders and delivery",
         "loyalty": "Everything + loyalty card"
-      },
-      "points": {
-        "menu": [
-          "Digital menu with photos and prices",
-          "A QR code to print for your tables",
-          "Change a price or pause a sold-out item in a second",
-          "Arabic and English",
-          "One branch"
-        ],
-        "orders": [
-          "Everything in the Menu plan",
-          "Guests order at the table, for takeaway or delivery",
-          "All orders on one screen, and guests follow theirs",
-          "Waiter call button",
-          "Daily orders report by email",
-          "Up to 3 branches"
-        ],
-        "loyalty": [
-          "Everything in the Orders plan",
-          "Loyalty card with points or stamps and rewards",
-          "Guests join by scanning a code, no app",
-          "Know your regulars and who stopped coming",
-          "Unlimited branches"
-        ]
       }
     },
     "faq": {
@@ -980,13 +967,13 @@
         "a": "You set the delivery fee, the minimum order and the areas you cover. Guests type their address, and the order reaches you with the address and phone number; your own driver delivers it."
       },
       "q6": {
-        "q": "What is in the free trial?",
-        "a": "14 days with every feature, no card needed. Then you pick the plan that suits you."
+        "q": "How do I subscribe?",
+        "a": "Sign up and set up your menu, then transfer the plan price by InstaPay or Vodafone Cash and message us on WhatsApp; we activate it the same day."
       }
     },
     "closing": {
-      "title": "Try Sufra at your restaurant free for 14 days",
-      "text": "Set up the menu today, and take your first order tomorrow."
+      "title": "Set up your restaurant menu today",
+      "text": "Sign up, build the menu, and activate your plan when you are ready."
     },
     "footer": {
       "madeFor": "Built for restaurants and cafés in Egypt",
@@ -1276,7 +1263,8 @@
     "addrFloorPh": "e.g. 3rd floor, flat 7",
     "addrLandmark": "Landmark (optional)",
     "addrLandmarkPh": "e.g. next to the pharmacy",
-    "deliveryMinNote": "Minimum delivery order {amount}"
+    "deliveryMinNote": "Minimum delivery order {amount}",
+    "closedNow": "The menu is not available right now."
   },
   "orders": {
     "title": "Orders",
@@ -1496,6 +1484,24 @@
     },
     "blockedTitle": "Your subscription has ended",
     "blockedText": "This screen is paused until you renew. All your data is kept.",
-    "cta": "See plans"
+    "cta": "See plans",
+    "pendingTitle": "Waiting for activation",
+    "pendingText": "This screen opens once your plan is active and includes it. Set up your menu meanwhile."
+  },
+  "planPoints": {
+    "menu": "Digital menu with photos and prices",
+    "qr": "A QR code to print for your tables",
+    "editPrices": "Change a price or pause a sold-out item in a second",
+    "bilingual": "Arabic and English",
+    "ordersTypes": "Table, takeaway and delivery orders",
+    "ordersScreen": "All orders on one screen, and guests follow theirs",
+    "waiter": "Waiter call button",
+    "digest": "Daily orders report by email",
+    "loyaltyCards": "Loyalty cards with points or stamps and rewards",
+    "regulars": "Know your regulars and who stopped coming",
+    "export": "Points log export to Excel",
+    "walletMessages": "Messages to loyalty customers",
+    "branches": "{n, plural, =1 {One branch} other {Up to # branches}}",
+    "branchesUnlimited": "Unlimited branches"
   }
 }

@@ -16,7 +16,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const { merchant } = await requireRole(['owner', 'manager']);
   const planLock = await featureBlockReason(merchant.id, 'loyalty');
-  if (planLock) return <PlanLocked feature="loyalty" blocked={planLock === 'subscription_blocked'} />;
+  if (planLock) return <PlanLocked feature="loyalty" reason={planLock} />;
   const t = await getTranslations('log');
   const tErrors = await getTranslations('errors');
   const locale = await getLocale();

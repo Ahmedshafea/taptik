@@ -11,7 +11,7 @@ import { getTranslations } from 'next-intl/server';
 import { one } from '@/lib/db';
 import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
-import { activateManually } from '@/lib/billing/service';
+import { activateManually, stopManually } from '@/lib/billing/service';
 import {
   createPlatformLink,
   getStaffByUserId,
@@ -194,8 +194,8 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
     const sort = Number(sortRaw);
     if (!Number.isInteger(sort) || sort < 0) return { error: 'admin.planErrSort' };
 
-    const features = String(formData.get(`plan_${id}_features`) ?? '')
-      .split(',')
+    // ticked boxes arrive as several values; an older form sent one comma list
+    const features = [...new Set(formData.getAll(`plan_${id}_features`).flatMap((value) => String(value).split(',')))]
       .map((item) => item.trim())
       .filter(Boolean);
     if (features.some((item) => !/^[a-z0-9_]+$/.test(item))) return { error: 'admin.planErrFeatures' };
@@ -346,4 +346,13 @@ export async function activateMerchantAction(formData: FormData): Promise<void> 
   }
   revalidatePath('/admin/merchants');
   redirect('/admin/merchants?activated=1');
+}
+
+/** Stops a shop's subscription at once (nothing is deleted; activating again brings it back). */
+export async function stopMerchantAction(formData: FormData): Promise<void> {
+  await requirePlatformAdmin();
+  const merchantId = String(formData.get('merchant_id') ?? '');
+  if (merchantId) await stopManually(merchantId);
+  revalidatePath('/admin/merchants');
+  redirect('/admin/merchants?stopped=1');
 }

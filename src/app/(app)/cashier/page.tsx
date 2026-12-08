@@ -93,6 +93,7 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
     );
   }
 
+  if (entitlement.state === 'pending') return <PlanLocked feature="loyalty" reason="subscription_pending" />;
   if (!entitlement.features.includes('loyalty')) {
     // a plan without loyalty: staff land on the orders board instead
     if (staff.role === 'cashier' && entitlement.features.includes('orders')) redirect('/orders');

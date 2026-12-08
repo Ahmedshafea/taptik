@@ -10,6 +10,8 @@ import { savePlansAction, type PlansState } from '../actions';
 import type { PlanAdminRow } from '@/lib/repo';
 
 const EMPTY: PlansState = {};
+/** Same keys as FEATURES in lib/billing/entitlements (that module is server-only). */
+const PLAN_FEATURES = ['orders', 'daily_digest', 'loyalty', 'csv_export', 'wallet_messages'] as const;
 
 const inputClass =
   'flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
@@ -17,6 +19,7 @@ const inputClass =
 export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; currencies: string[] }) {
   const t = useTranslations('admin');
   const tErrors = useTranslations('errors');
+  const tFeature = useTranslations('billing.features');
   const [state, formAction] = useActionState<PlansState, FormData>(savePlansAction, EMPTY);
 
   const errorText = state.error
@@ -94,17 +97,24 @@ export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; curren
                 </div>
               </div>
 
-              <div className="field">
-                <Label htmlFor={`plan_${plan.id}_features`}>{t('planFeatures')}</Label>
-                <Input
-                  id={`plan_${plan.id}_features`}
-                  name={`plan_${plan.id}_features`}
-                  dir="ltr"
-                  defaultValue={plan.features.join(', ')}
-                  placeholder="loyalty, wallet_messages"
-                />
+              <fieldset className="field">
+                <legend className="text-sm font-medium">{t('planFeatures')}</legend>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {PLAN_FEATURES.map((feature) => (
+                    <label key={feature} className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
+                      <input
+                        type="checkbox"
+                        name={`plan_${plan.id}_features`}
+                        value={feature}
+                        defaultChecked={plan.features.includes(feature)}
+                        className="h-4 w-4"
+                      />
+                      {tFeature(feature)}
+                    </label>
+                  ))}
+                </div>
                 <p className="hint-text">{t('planFeaturesHint')}</p>
-              </div>
+              </fieldset>
 
               <label className="flex items-center gap-2 text-sm">
                 <input
