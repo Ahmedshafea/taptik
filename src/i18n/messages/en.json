@@ -72,7 +72,7 @@
     "loyaltyAddon": "Loyalty",
     "menuSettings": "Menu settings",
     "cashierSettings": "Cashier settings",
-    "sessions": "Sessions",
+    "sessions": "Security & password",
     "adminPlans": "Plans"
   },
   "auth": {
@@ -110,7 +110,7 @@
   },
   "onboarding": {
     "title": "Set up your merchant",
-    "subtitle": "Two steps and your menu is ready to share",
+    "subtitle": "One step and your menu is ready",
     "step1": "Merchant details",
     "step2": "First branch",
     "merchantName": "Merchant name",
@@ -122,7 +122,9 @@
     "branchPhone": "Branch phone",
     "create": "Create merchant",
     "finish": "Save branch and start",
-    "already": "Merchant already registered"
+    "already": "Merchant already registered",
+    "menuLink": "Menu link (English)",
+    "menuLinkHint": "Shown in your menu link and QR code, e.g. saber-cafe."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -202,8 +204,8 @@
     "branch": "Branch",
     "branchHint": "A branch is required for the cashier role",
     "invited": "Invite created",
-    "sent": "Invite email sent",
-    "noEmail": "Resend is not configured, copy the link and send it yourself",
+    "sent": "The invite was emailed. If it doesn't arrive, copy the link and send it yourself.",
+    "noEmail": "Email isn't set up, so nothing was sent. Copy the link and send it yourself.",
     "link": "Invite link",
     "resendLink": "New link",
     "you": "You",
@@ -212,7 +214,14 @@
     "remove": "Remove",
     "empty": "No staff besides you",
     "lastOwner": "The only owner cannot be disabled",
-    "removeConfirm": "Remove \"{name}\" from the team?"
+    "removeConfirm": "Remove \"{name}\" from the team?",
+    "inviteLink": "Invite link",
+    "inviteLinkNote": "A new link (the old one stops working). Send it; they open it and choose a password.",
+    "resetLink": "New password link",
+    "resetLinkNote": "Works once, for one hour. Send it to them yourself.",
+    "copyLink": "Copy",
+    "copied": "Copied",
+    "linkNotAllowed": "Not available for this account."
   },
   "customers": {
     "title": "Customers",
@@ -305,7 +314,9 @@
     "phoneOrCodeExample": "Mobile number or card code — e.g. {example}",
     "chooseBranch": "Choose branch",
     "chooseBranchAction": "Choose",
-    "chooseBranchHint": "You have more than one branch. Pick the branch you are working at."
+    "chooseBranchHint": "You have more than one branch. Pick the branch you are working at.",
+    "needMorePoints": "{n} more points needed",
+    "needMoreStamps": "{n} more stamps needed"
   },
   "settings": {
     "title": "Settings",
@@ -369,10 +380,12 @@
     "accept": "Accept invite",
     "notFound": "Invite not found, the link may be wrong",
     "used": "This invite was already used, please sign in",
-    "wrongEmail": "This invite belongs to another email, sign in with the invited address",
+    "wrongEmail": "This invite is for a different email than the account you're signed in with.",
     "success": "Invite accepted",
     "signupFirst": "Set a password to activate your account",
-    "alreadyMember": "You already belong to another merchant"
+    "alreadyMember": "You already belong to another merchant",
+    "signedInAs": "Signed in as {email}",
+    "signOutAndAccept": "Sign out and accept the invite"
   },
   "errors": {
     "unknown": "Something went wrong, please try again",
@@ -431,7 +444,9 @@
     "reset_invalid": "This reset link is invalid or has expired.",
     "join": {
       "verify_required": "That number is already registered. To protect the account we do not send the card from here: ask the cashier in the shop, or open the card link you already have."
-    }
+    },
+    "slug_invalid": "The menu link must use lowercase English letters, digits and dashes (3-40).",
+    "slug_taken": "That menu link is taken; try another."
   },
   "admin": {
     "title": "Platform admin",
@@ -446,7 +461,7 @@
     "delete": "Delete",
     "keepValue": "Leave empty to keep the current value",
     "maskedNote": "Secrets stay on the server; only the last 4 characters are shown here.",
-    "envNote": "No keys are required to run the app. The database is the local file data/app.db; keys you add here stay on the server and are never sent to the browser.",
+    "envNote": "Only the database link (Postgres) is required to run the app. Keys you add here stay on the server and are never sent to the browser.",
     "links": "Hosting and domain links",
     "addLink": "Add link",
     "linkLabel": "Label",
@@ -509,7 +524,29 @@
     "planErrSort": "Display order must be a whole number, zero or more",
     "planErrFeatures": "Feature keys use lowercase letters, digits and _ only",
     "planErrId": "Plan key starts with a letter and uses lowercase letters, digits and _",
-    "planErrDup": "A plan with that key already exists"
+    "planErrDup": "A plan with that key already exists",
+    "mailTitle": "Email",
+    "mailViaSmtp": "On: email goes out from {address}",
+    "mailViaResend": "On, through Resend from {address}",
+    "mailOff": "Not set up: invites and password resets aren't emailed; use the manual links.",
+    "mailHelp": "Until you have a domain, use a Gmail account: turn on 2-Step Verification, create an App password at myaccount.google.com/apppasswords and paste it here. Gmail allows about 500 emails a day.",
+    "mailAddress": "Gmail address",
+    "mailPassword": "App password (16 letters)",
+    "mailKeep": "Leave empty to keep it",
+    "mailSave": "Save",
+    "mailTest": "Send me a test email",
+    "mailRemove": "Remove Gmail settings",
+    "mail_saved": "Saved.",
+    "mail_test_ok": "The test email was sent to you.",
+    "mail_bad_address": "Enter a valid email address.",
+    "mail_no_pass": "Enter the App password.",
+    "mailTestFailed": "Sending failed. Check the address and App password, and that 2-Step Verification is on.",
+    "ownerAccess": "Owner access",
+    "ownerResetLink": "Password link",
+    "ownerResetNote": "Works once, for one hour. Send it to the owner yourself.",
+    "copyLink": "Copy",
+    "copied": "Copied",
+    "noOwnerAccount": "No owner with an active account."
   },
   "programs": {
     "title": "Loyalty programs",
@@ -546,8 +583,8 @@
     "background": "Background colour",
     "textColor": "Text colour",
     "protection": "Protection settings",
-    "minMinutes": "Minutes between stamps",
-    "minMinutesHint": "Default 30 minutes, zero means no limit.",
+    "minMinutes": "Minimum minutes between two operations on one card",
+    "minMinutesHint": "30 minutes suits most cafés.",
     "maxInvoice": "Maximum invoice amount",
     "maxInvoiceHint": "Leave empty for no limit",
     "invoiceRequired": "Invoice number is required",
@@ -578,7 +615,9 @@
       "rateHint": "Example: 10 means every 10 of currency = 1 point",
       "rewardsHint": "This is the list the cashier redeems from; the cheapest reward is the one shown on the card."
     },
-    "logoWarning": "Everything else was saved. The logo was not: {reason}"
+    "logoWarning": "Everything else was saved. The logo was not: {reason}",
+    "everyOrder": "Stamp or points on every order, no time limit",
+    "everyOrderHint": "Untick to require a minimum gap between two operations on the same card. This stops repeated adds in a row."
   },
   "join": {
     "title": "Join the loyalty program",
@@ -821,123 +860,117 @@
     "priceSoon": "Price coming soon"
   },
   "landing": {
-    "metaTitle": "Digital menus and order management for restaurants and cafés",
-    "metaDescription": "A digital menu with a QR code for every table, dine-in and delivery orders, and an orders screen for staff. Loyalty is an optional add-on.",
+    "metaTitle": "Sufra | Digital menu, ordering and loyalty cards for restaurants and cafés",
+    "metaDescription": "A QR menu for every table, dine-in, pickup and delivery orders, one orders screen for your team, and a loyalty card that brings guests back. No devices, no app.",
     "nav": {
-      "features": "Features",
-      "how": "How it works",
-      "pricing": "Plans",
+      "orders": "Orders",
+      "loyalty": "Loyalty",
+      "pricing": "Pricing",
       "faq": "FAQ",
       "login": "Sign in",
       "start": "Start free"
     },
     "hero": {
       "eyebrow": "For restaurants and cafés",
-      "title": "A digital menu and orders for your restaurant, no app needed",
-      "subtitle": "Guests scan the table code, open the menu with photos and prices, order from their phone and follow the order. Orders land on one screen for your staff.",
-      "points": [
-        "A photo menu you can change in seconds",
-        "Table orders and delivery with a delivery fee",
-        "An orders screen that refreshes itself and rings on a new order"
-      ],
-      "ctaPrimary": "Build your menu",
-      "ctaSecondary": "See the plans",
-      "note": "14-day trial. No card, nothing to install."
+      "title": "Menu, ordering and a loyalty card, all from your guest's phone",
+      "subtitle": "Guests scan the table code, browse your menu with photos, order, and follow their order until it arrives. You get every order on one screen, and a loyalty card brings them back.",
+      "ctaPrimary": "Start a 14-day trial",
+      "ctaSecondary": "See pricing",
+      "note": "No bank card, and nobody installs an app.",
+      "phonesAlt": "One restaurant's menu in three designs"
     },
-    "menu": {
-      "merchant": "Oasis Restaurant",
-      "title": "Menu",
-      "section": "Hot drinks",
-      "soldOut": "Sold out",
-      "note": "Prices in EGP",
-      "items": [
-        {
-          "name": "Turkish coffee",
-          "price": "45",
-          "soldOut": false
-        },
-        {
-          "name": "Latte",
-          "price": "60",
-          "soldOut": false
-        },
-        {
-          "name": "Mango juice",
-          "price": "55",
-          "soldOut": true
-        }
-      ]
+    "alt": {
+      "menuClassic": "Menu in the Classic design",
+      "menuNight": "Menu in the Night design",
+      "menuBakery": "Menu in the Bakery design",
+      "cashier": "Cashier screen adding a stamp",
+      "card": "Loyalty card on the guest's phone"
     },
-    "order": {
-      "title": "Order #12",
-      "table": "Table 5",
-      "status": "Preparing",
-      "items": [
-        {
-          "name": "Turkish coffee",
-          "qty": "2",
-          "price": "90"
-        },
-        {
-          "name": "Latte",
-          "qty": "1",
-          "price": "60"
-        }
-      ],
-      "total": "Total",
-      "amount": "150 EGP",
-      "note": "Pay at the counter"
-    },
-    "how": {
-      "title": "How it works",
-      "subtitle": "From menu to first order the same day.",
-      "step1": {
-        "title": "Add your menu",
-        "text": "Sections and items with a price and a photo. Calories and prep time are optional."
+    "journey": {
+      "title": "From the first scan to the order on the table",
+      "subtitle": "No waiting for a waiter to take the order, and no mistakes writing it down.",
+      "pick": {
+        "title": "Pick and customise",
+        "text": "Sizes and extras with their prices; the total adds up as they choose."
       },
-      "step2": {
-        "title": "Print the table code",
-        "text": "Every branch gets a short menu link and a QR code. Guests scan it, open the menu and order."
+      "cart": {
+        "title": "Review and send",
+        "text": "At the table, for pickup, or delivered with a fee you set."
       },
-      "step3": {
-        "title": "Watch the orders",
-        "text": "Orders arrive on one screen with status columns. Add loyalty only if you want it."
+      "track": {
+        "title": "Follow it from their phone",
+        "text": "New, preparing, ready. The same page can call a waiter."
       }
     },
-    "features": {
-      "title": "The menu and orders come first",
-      "subtitle": "Everything you need to take orders from a guest phone.",
-      "menu": {
-        "title": "Digital menu",
-        "text": "Sections and items with photos and prices, Arabic and English, and pause anything that ran out."
+    "board": {
+      "title": "And you get every order on one screen",
+      "text": "Orders reach the kitchen and the cashier at once, with every item, extra and note, plus the table number or delivery address.",
+      "points": [
+        "A sound for every new order",
+        "Move an order to the next stage with one tap",
+        "Waiter calls by table number, closed automatically once the order is served",
+        "Order numbers never repeat, even at rush hour, and can restart at 1 every day"
+      ]
+    },
+    "templates": {
+      "title": "10 menu designs. Pick the one that looks like you",
+      "text": "Add your logo, a cover photo and your colours, and preview any design before choosing it. Switch any time without redoing anything.",
+      "names": {
+        "classic": "Classic",
+        "visual": "Visual",
+        "bistro": "Bistro",
+        "night": "Night",
+        "coastal": "Coastal",
+        "bakery": "Bakery",
+        "fastfood": "Fast food",
+        "asian": "Asian",
+        "finedining": "Fine dining",
+        "table": "Table"
+      }
+    },
+    "loyalty": {
+      "eyebrow": "Loyalty",
+      "title": "A loyalty card that brings guests back",
+      "text": "Guests create the card while ordering, with one tick, no form, no account. The cashier adds stamps or points by phone number or by scanning the code.",
+      "points": [
+        "Points, stamps (\"buy 9, the 10th is on us\") or cashback, with rewards you choose",
+        "A digital card with a QR code on the guest's phone",
+        "Large operations need a manager's approval with their own password"
+      ],
+      "plan": "Included in the full plan, or as a 150 EGP/month add-on to any plan."
+    },
+    "protect": {
+      "title": "Keep an eye on your money while you're away",
+      "text": "Every operation is watched, and you get an alert the moment something looks off.",
+      "points": [
+        "An alert when one card collects many stamps in a single day",
+        "An alert when a cashier has many rejected attempts, or far more activity than colleagues",
+        "Every operation is logged: who, when, and from which branch"
+      ]
+    },
+    "numbers": {
+      "title": "Today's numbers in front of you",
+      "text": "No waiting for month end, no paperwork.",
+      "points": [
+        "Orders, sales, average order and best-selling items",
+        "New guests, points added and rewards redeemed",
+        "A menu, link and QR per branch; cashiers see only their branch",
+        "Everything in your currency and your time zone"
+      ]
+    },
+    "setup": {
+      "title": "Up and running the same day",
+      "step1": {
+        "title": "Sign up",
+        "text": "Name, currency and an English menu link. One minute."
       },
-      "orders": {
-        "title": "Order management",
-        "text": "Table and delivery orders, from new all the way to served."
+      "step2": {
+        "title": "Add the menu and pick a design",
+        "text": "Sections, items, photos, prices and extras."
       },
-      "tableQr": {
-        "title": "A QR code per table",
-        "text": "Guests scan it and the branch menu opens, with no table number to type."
-      },
-      "delivery": {
-        "title": "Delivery",
-        "text": "Name, phone and address, with a delivery fee you set in the dashboard."
-      },
-      "team": {
-        "title": "Branches and staff",
-        "text": "One menu and one price list, and each cashier sees only their branch orders."
-      },
-      "log": {
-        "title": "Reports and export",
-        "text": "Order history with counts and sales, exportable as CSV."
-      },
-      "loyalty": {
-        "title": "Loyalty is an add-on",
-        "text": "If you want it, add a stamps or points program and mobile wallet cards."
-      },
-      "mobile": {
-        "title": "Everything on a phone",
-        "text": "No hardware or card terminal. A browser is enough for guests and staff."
+      "step3": {
+        "title": "Print the QR codes for your tables",
+        "text": "One code per table; orders arrive with the table number."
       }
     },
     "pricing": {
@@ -957,25 +990,33 @@
     "faq": {
       "title": "Common questions",
       "q1": {
-        "q": "Do I need hardware?",
-        "a": "No. Any phone or laptop with a browser is enough, and guests order from their own phones."
+        "q": "Do I need devices or a machine?",
+        "a": "No. Guests use their own phone; you and your team use any phone, tablet or computer with a browser."
       },
       "q2": {
-        "q": "Can I edit the menu myself?",
-        "a": "Yes. Add a section or an item with a price and a photo, and pause an item in a second when it runs out."
+        "q": "Do guests need to install an app?",
+        "a": "No. They scan the code and the menu opens in the browser, in Arabic or English."
       },
       "q3": {
-        "q": "How do orders reach me?",
-        "a": "On your orders screen, which refreshes itself every quarter minute and rings on a new order."
+        "q": "Can I edit the menu myself?",
+        "a": "Yes: items, prices, photos and the design. Changes show to guests immediately, so no more reprinting menus."
       },
       "q4": {
-        "q": "Is delivery included?",
-        "a": "Yes. Guests pick delivery and write the address, and you set the delivery fee in the dashboard."
+        "q": "How do guests pay?",
+        "a": "At your place, as they always do. The system takes the order and totals it; payment stays with you."
       },
       "q5": {
-        "q": "Is loyalty mandatory?",
-        "a": "No. It is an optional paid add-on, so you can run menu and orders only."
+        "q": "I have more than one branch.",
+        "a": "Each branch gets its own menu, link, QR codes and tables, and staff see only their branch. The number of branches depends on the plan."
+      },
+      "q6": {
+        "q": "Is my guests' data safe?",
+        "a": "Each restaurant sees only its own data, sign-in is protected, and guests' phone numbers never appear on a public page."
       }
+    },
+    "closing": {
+      "title": "Try Sufra in your restaurant for 14 days",
+      "text": "Set up the menu today, take your first order tomorrow."
     },
     "footer": {
       "madeFor": "Built for restaurants and cafés in Egypt",
@@ -1030,16 +1071,57 @@
     "calories": "Calories",
     "icons": {
       "coffee": "Coffee",
+      "tea": "Tea & herbs",
       "cold": "Cold drink",
-      "tea": "Tea",
-      "food": "Food",
-      "sandwich": "Sandwich",
-      "dessert": "Dessert",
-      "salad": "Salad",
-      "grill": "Grill",
-      "pizza": "Pizza",
+      "juice": "Juice",
+      "milk": "Milk & shakes",
+      "water": "Water",
+      "cocktail": "Cocktail",
+      "wine": "Wine",
+      "beer": "Beer",
       "breakfast": "Breakfast",
-      "other": "Other"
+      "egg": "Eggs",
+      "sandwich": "Sandwich",
+      "pizza": "Pizza",
+      "grill": "Grill",
+      "meat": "Meat",
+      "chicken": "Chicken",
+      "fish": "Fish",
+      "seafood": "Seafood",
+      "ham": "Cold cuts",
+      "salad": "Salads",
+      "soup": "Soup",
+      "pot": "Mains",
+      "food": "Food",
+      "beans": "Beans",
+      "bakery": "Bakery",
+      "bread": "Bread & pastry",
+      "vegan": "Vegan",
+      "veg": "Vegetables",
+      "popcorn": "Snacks",
+      "nuts": "Nuts",
+      "dessert": "Desserts",
+      "cake": "Cakes",
+      "pudding": "Cup desserts",
+      "icecream": "Ice cream",
+      "icecup": "Ice cream cup",
+      "popsicle": "Ice lolly",
+      "cookie": "Cookies",
+      "donut": "Donuts",
+      "candy": "Chocolate & sweets",
+      "fruit": "Fruit",
+      "banana": "Banana",
+      "cherry": "Cherry",
+      "grape": "Grapes",
+      "chef": "Chef's pick",
+      "star": "Most ordered",
+      "new": "New",
+      "offer": "Offers",
+      "gift": "Gifts",
+      "kids": "Kids",
+      "morning": "Morning",
+      "night": "Late night",
+      "other": "General"
     },
     "menuTab": "Sections",
     "itemsTab": "Items",
@@ -1081,10 +1163,33 @@
     "cardPreview": "Item card preview",
     "qrCodes": "QR codes",
     "tableQrTitle": "Table QR codes",
-    "tableQrHint": "Each code opens the menu with the table already set",
+    "tableQrHint": "Each code opens the menu with the table number set, so orders arrive with it.",
     "tableLabel": "Table {n}",
     "optionsLink": "Item options (size, extras)",
-    "addTables": "Add tables"
+    "addTables": "Add tables",
+    "iconGroups": {
+      "drinks": "Drinks",
+      "food": "Food",
+      "sweets": "Sweets & fruit",
+      "special": "Special sections"
+    },
+    "itemIcon": "Item icon",
+    "itemIconNone": "Same as its section",
+    "itemIconHint": "Shown in place of a photo when the item has none.",
+    "qrPageHint": "One code for the whole menu, and one per table that opens the menu with the table number filled in. Download them as images or print them as cards.",
+    "menuQrTitle": "Menu code",
+    "menuQrHint": "For the door, the counter or takeaway. Opens the menu without a table number.",
+    "printMenuCard": "Print menu card",
+    "printAllTables": "Print all table cards",
+    "printBranchTables": "Print this branch's table cards",
+    "tableCount": "Number of tables",
+    "tableCountSave": "Make codes",
+    "tableCountError": "Enter a number from 0 to 60.",
+    "noTablesYet": "No tables yet. Enter how many and each gets a code.",
+    "printHint": "{n} cards. Six per A4 page.",
+    "printNow": "Print",
+    "scanToOrder": "Scan to order",
+    "printMenuWord": "Menu"
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -1113,7 +1218,7 @@
     "orderNumber": "Order #{n}",
     "tableNumber": "Table {n}",
     "backToMenu": "Back to the menu",
-    "searchPlaceholder": "Search the menu…",
+    "searchPlaceholder": "Search drinks, dishes or desserts…",
     "searchEmpty": "No item with that name.",
     "readyIn": "Ready in about {n} minutes",
     "callWaiter": "Call the waiter",
@@ -1128,7 +1233,51 @@
     "chooseTable": "Choose your table",
     "close": "Close",
     "minutesShort": "min",
-    "chooseTableError": "Choose your table from the list"
+    "chooseTableError": "Choose your table from the list",
+    "delivery": "Delivery",
+    "nameRequired": "Name",
+    "phoneRequired": "Mobile number",
+    "addressLabel": "Delivery address",
+    "addressPlaceholder": "Area, street, building, floor and flat",
+    "cardWithOrder": "Make me a loyalty card with this name and number",
+    "cardWithOrderHint": "No sign-up and no app: the card is made with the order.",
+    "deliveryFee": "Delivery fee",
+    "payOnDelivery": "Pay on delivery; no online payment.",
+    "cardReady": "Your loyalty card is ready",
+    "cardReadyHint": "Save the link or add it to your home screen, and show it at the counter.",
+    "openCard": "Open card",
+    "cardExists": "This number already has a loyalty card",
+    "cardExistsHint": "Tell the cashier your number to add this order to your card.",
+    "backToCart": "Back to order",
+    "orderDetails": "Order details",
+    "cartEmpty": "Your cart is empty.",
+    "subtotal": "Subtotal",
+    "continueOrder": "Continue",
+    "categories": "Categories",
+    "tableOpen": "Table {n} · taking orders",
+    "itemsCount": "{n, plural, =0 {No items} one {1 item} other {# items}}",
+    "add": "Add",
+    "addToCart": "Add to cart",
+    "optionalTag": "Optional",
+    "noExtra": "No extra",
+    "viewCart": "View cart",
+    "viewCartHint": "Review and place your order",
+    "addToStart": "Add items to start your order",
+    "cartEmptyHint": "Pick from the menu and your order shows up here",
+    "showAll": "Show all items",
+    "allCategories": "All",
+    "ratingsCount": "{n, plural, one {1 rating} other {# ratings}}",
+    "prepRange": "{range} min",
+    "openUntil": "Open until {time}",
+    "closedOpensAt": "Closed now · opens {time}",
+    "changeBranch": "Change",
+    "branchesTitle": "Our branches",
+    "currentBranch": "This branch",
+    "browseSection": "Browse {name}",
+    "rateTitle": "How was your order?",
+    "rateHint": "Rate it from 1 to 5 stars.",
+    "rateThanks": "Thanks for rating!",
+    "rateStar": "{n} of 5"
   },
   "orders": {
     "title": "Orders",
@@ -1167,13 +1316,20 @@
     "columnEmpty": "None",
     "hoursAgo": "h",
     "finishedEmpty": "No finished orders today",
-    "print": "Print receipt"
+    "print": "Print receipt",
+    "delivery": "Delivery",
+    "deliveryFee": "Delivery fee",
+    "nameRequired": "Enter your name.",
+    "phoneRequired": "Invalid mobile number. Use this format: {example}",
+    "addressRequired": "Enter the full delivery address.",
+    "deliveryOff": "Delivery is not available right now.",
+    "ordersOff": "This place isn't taking online orders right now. Please order from the staff."
   },
   "menuSettings": {
     "title": "Menu settings",
     "subtitle": "Colours, themes and how the customer menu looks",
-    "themes": "Theme library",
-    "themesHint": "Tap a theme to apply it to the customer menu and dashboard instantly",
+    "themes": "Dashboard colours",
+    "themesHint": "Colours the dashboard; the Classic menu design uses them too",
     "details": "Menu details",
     "welcome": "Welcome message",
     "welcomePlaceholder": "Welcome to…",
@@ -1188,7 +1344,40 @@
     "saved": "Saved",
     "tables": "Branch tables",
     "tablesHint": "Table numbers or names separated by commas; customers pick from this list",
-    "tablesPlaceholder": "1, 2, 3, 4"
+    "tablesPlaceholder": "1, 2, 3, 4",
+    "deliveryEnabled": "Accept delivery orders",
+    "deliveryFee": "Delivery fee",
+    "deliveryFeeHint": "A fixed amount added to delivery orders. Enter 0 for free delivery.",
+    "menuLink": "Menu link",
+    "menuLinkHint": "English only: lowercase letters, digits and dashes, e.g. saber-cafe. If you change it, print the QR code again.",
+    "menuLinkArabic": "The current link is in Arabic. Type an English link and save.",
+    "slugTaken": "That link is taken; try another.",
+    "slugInvalid": "Use lowercase English letters, digits and dashes, 3-40 characters.",
+    "infoTitle": "Shown under the restaurant name",
+    "prepRange": "Usual preparation time",
+    "minutes": "min",
+    "hours": "Opening hours",
+    "hoursHint": "If you close after midnight, enter the closing time as is (e.g. 01:00).",
+    "promoTitleLabel": "Offer box on the menu",
+    "promoTitle": "Offer title",
+    "promoTitlePlaceholder": "Morning offer",
+    "promoSection": "Button opens category",
+    "promoNoSection": "No button",
+    "promoText": "Offer details",
+    "promoTextPlaceholder": "Any breakfast gets coffee at half price",
+    "promoHint": "Leave the title empty to hide the box.",
+    "templates": "Menu design",
+    "templatesHint": "Pick the menu your guests see. Preview opens your own menu in that design without saving.",
+    "templateUse": "Use it",
+    "templateInUse": "In use",
+    "templatePreview": "Preview",
+    "cover": "Cover picture",
+    "coverHint": "Optional. Shown in the header of templates with a cover. A wide PNG or JPG up to 2.5 MB.",
+    "coverEmpty": "No picture; your colour shows instead",
+    "coverUpload": "Upload",
+    "coverRemove": "Remove picture",
+    "coverType": "Use a PNG or JPG picture.",
+    "coverSize": "The picture is larger than 2.5 MB."
   },
   "cashierSettings": {
     "title": "Cashier settings",
@@ -1214,7 +1403,9 @@
     "pickup": "Pickup",
     "total": "Total",
     "note": "Note",
-    "thanks": "Thank you"
+    "thanks": "Thank you",
+    "delivery": "Delivery",
+    "deliveryFee": "Delivery fee"
   },
   "itemOptions": {
     "title": "Options for {name}",
@@ -1248,5 +1439,35 @@
     "current": "This session",
     "unknownDevice": "Unknown device",
     "started": "Started {date}"
+  },
+  "password": {
+    "title": "Change password",
+    "subtitle": "Your other devices will be signed out.",
+    "current": "Current password",
+    "new": "New password",
+    "confirm": "Confirm new password",
+    "save": "Save password",
+    "done": "Password changed.",
+    "wrongCurrent": "Current password is incorrect",
+    "mismatch": "The new passwords do not match"
+  },
+  "alertText": {
+    "card_velocity": {
+      "title": "Card {card} got {n} stamps today",
+      "body": "{customer} · {n} stamps in one day"
+    },
+    "cashier_rejections": {
+      "title": "{name}: {n} rejected attempts today",
+      "body": "{name} has {n} rejected attempts in one day"
+    },
+    "cashier_outlier": {
+      "title": "{name} is well above their colleagues",
+      "body": "{mine} operations against an average of {avg} for colleagues"
+    }
+  },
+  "notFound": {
+    "title": "This page doesn't exist",
+    "body": "The link may be mistyped, or the page was removed.",
+    "home": "Home"
   }
 }

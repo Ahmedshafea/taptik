@@ -3,7 +3,8 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { completeOnboarding, createBranch, createMerchantForUser, getStaffByUserId, RepoError } from '@/lib/repo';
+import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, isMenuSlugFree, RepoError } from '@/lib/repo';
+import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 
 export type OnboardingState = { error?: string | null };
 
@@ -19,48 +20,30 @@ export async function createMerchantAction(
   const fullName = String(formData.get('full_name') ?? '').trim() || user.full_name;
 
   if (!name) return { error: 'errors.name_required' };
+  const slug = cleanMenuSlug(String(formData.get('slug') ?? ''));
+  if (!isMenuSlug(slug)) return { error: 'errors.slug_invalid' };
+  if (!(await isMenuSlugFree(slug))) return { error: 'errors.slug_taken' };
 
+  let merchantId: string;
   try {
-    await createMerchantForUser({
+    merchantId = await createMerchantForUser({
       userId: user.id,
       email: user.email,
       name,
       country,
       currency,
       fullName: fullName ?? null,
+      slug,
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: `errors.${error.code}` };
     throw error;
   }
 
-  revalidatePath('/', 'layout');
-  redirect('/onboarding');
-}
-
-export async function createBranchAction(
-  _prev: OnboardingState,
-  formData: FormData
-): Promise<OnboardingState> {
-  const user = await requireUser();
-  const staff = await getStaffByUserId(user.id);
-  if (!staff) return { error: 'errors.not_authenticated' };
-
-  const name = String(formData.get('name') ?? '').trim();
-  const city = String(formData.get('city') ?? '').trim();
-  const address = String(formData.get('address') ?? '').trim();
-  const phone = String(formData.get('phone') ?? '').trim();
-
-  if (!name) return { error: 'branches.name' };
-
-  await createBranch(staff.merchant_id, {
-    name,
-    code: null,
-    city: city || null,
-    address: address || null,
-    phone: phone || null,
-  });
-  await completeOnboarding(staff.merchant_id);
+  // One step only: the first branch is created from the restaurant's name.
+  // More branches (paid plans) are added later from the Branches page.
+  await ensureDefaultBranch(merchantId, slug);
+  await completeOnboarding(merchantId);
 
   revalidatePath('/', 'layout');
   redirect('/dashboard');

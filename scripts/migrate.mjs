@@ -1,71 +1,39 @@
 #!/usr/bin/env node
 /**
- * Applies every SQL file in db/migrations to the local SQLite file (data/app.db).
- * Runs before `npm run dev`, `npm run build` and `npm run start`, or on demand
- * with `npm run db:migrate`. Nothing to install: SQLite runs as WebAssembly.
+ * Applies db/postgres/*.sql to the database in DATABASE_URL, in filename order,
+ * each once, recorded in the _migrations table. Safe to run on every deploy.
+ * Use the direct or session connection string (port 5432) for this script.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import initSqlJs from 'sql.js';
+import { connect } from './lib-db.mjs';
 
-const root = process.cwd();
-const dataDir = path.join(root, 'data');
-const dbFile = path.join(dataDir, 'app.db');
-const migrationsDir = path.join(root, 'db', 'migrations');
-const wasmFile = path.join(root, 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
-
-async function main() {
-  fs.mkdirSync(dataDir, { recursive: true });
-
-  if (!fs.existsSync(wasmFile)) {
-    console.error('sql.js is not installed yet. Run: npm install');
-    process.exit(1);
-  }
-
-  const SQL = await initSqlJs({ wasmBinary: fs.readFileSync(wasmFile) });
-  const db = fs.existsSync(dbFile) ? new SQL.Database(fs.readFileSync(dbFile)) : new SQL.Database();
-  db.run('PRAGMA foreign_keys = ON');
-  db.run(
-    "create table if not exists _migrations (name text primary key, applied_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ','now')))"
-  );
-
-  const applied = new Set();
-  const read = db.prepare('select name from _migrations');
-  while (read.step()) applied.add(read.getAsObject().name);
-  read.free();
-
-  const files = fs
-    .readdirSync(migrationsDir)
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
-
-  let count = 0;
+const dir = path.join(process.cwd(), 'db', 'postgres');
+const client = await connect();
+try {
+  await client.query(`create table if not exists _migrations (
+    name text primary key,
+    applied_at text not null default (to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+  )`);
+  const done = new Set((await client.query('select name from _migrations')).rows.map((r) => r.name));
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  let applied = 0;
   for (const file of files) {
-    if (applied.has(file)) continue;
-    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-    db.run('BEGIN');
+    if (done.has(file)) continue;
+    const sql = fs.readFileSync(path.join(dir, file), 'utf8');
+    await client.query('begin');
     try {
-      db.exec(sql);
-      db.run('insert into _migrations (name) values (?)', [file]);
-      db.run('COMMIT');
-      count += 1;
+      await client.query(sql);
+      await client.query('insert into _migrations (name) values ($1)', [file]);
+      await client.query('commit');
+      applied += 1;
       console.log(`applied ${file}`);
     } catch (error) {
-      db.run('ROLLBACK');
-      console.error(`migration failed: ${file}\n${error.message}`);
-      process.exit(1);
+      await client.query('rollback');
+      throw new Error(`migration ${file} failed: ${error.message}`);
     }
   }
-
-  const tmp = `${dbFile}.tmp`;
-  fs.writeFileSync(tmp, Buffer.from(db.export()));
-  fs.renameSync(tmp, dbFile);
-  db.close();
-
-  console.log(count > 0 ? `database ready (${count} migration(s) applied)` : 'database is up to date');
+  console.log(applied ? `${applied} migration(s) applied.` : 'Database is up to date.');
+} finally {
+  await client.end();
 }
-
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});

@@ -11,7 +11,7 @@
     --space-4: 16px;
     --space-5: 24px;
     --space-6: 32px;
-    --font-app: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-app: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --background: 0 0% 100%;
     --foreground: 221 51% 16%;
     --card: 0 0% 100%;
@@ -35,7 +35,7 @@
   }
 
   html[dir='rtl'] {
-    --font-app: 'Noto Sans Arabic', 'Segoe UI', system-ui, sans-serif;
+    --font-app: 'Cairo', 'Segoe UI', system-ui, sans-serif;
   }
 
   * {
@@ -82,3 +82,12 @@
     @apply rounded-2xl border border-border bg-card;
   }
 }
+
+/* Horizontal tab rails scroll by touch without showing a bar. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Sheets slide up when a guest opens an item or the cart. */
+@keyframes menu-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.menu-sheet { animation: menu-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) { .menu-sheet { animation: none; } }

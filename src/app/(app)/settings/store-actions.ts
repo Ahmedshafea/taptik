@@ -3,7 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { getAppSettings, saveAppSettings, saveBranchTables, setMerchantTheme } from '@/lib/repo';
+import { getAppSettings, isMenuSlugFree, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantTheme } from '@/lib/repo';
+import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
+import { isMenuTemplateId } from '@/lib/menu-templates';
+import { MAX_COVER_BYTES, releaseMedia, saveLogo } from '@/lib/uploads';
 import { isThemeId } from '@/lib/themes';
 import { flag } from '@/lib/app-settings';
 
@@ -14,6 +17,21 @@ export async function setThemeAction(formData: FormData): Promise<void> {
   if (isThemeId(theme)) await setMerchantTheme(merchant.id, theme);
   revalidatePath('/', 'layout');
   redirect('/settings/menu?saved=1');
+}
+
+function clockOrEmpty(value: FormDataEntryValue | null): string {
+  const text = String(value ?? '').trim();
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? text : '';
+}
+
+/** Minutes, 0-180; a single value becomes a range of one, and max is never below min. */
+function prepRange(formData: FormData): { prepMin: number; prepMax: number } {
+  const clean = (name: string) => Math.max(0, Math.min(180, Math.round(Number(formData.get(name) ?? 0) || 0)));
+  const min = clean('prepMin');
+  const max = clean('prepMax');
+  if (!min && !max) return { prepMin: 0, prepMax: 0 };
+  const low = min || max;
+  return { prepMin: low, prepMax: Math.max(low, max) };
 }
 
 export async function saveMenuSettingsAction(formData: FormData): Promise<void> {
@@ -29,6 +47,16 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       showPrepTime: flag(formData, 'showPrepTime'),
       ordersEnabled: flag(formData, 'ordersEnabled'),
       waiterCall: flag(formData, 'waiterCall'),
+      deliveryEnabled: flag(formData, 'deliveryEnabled'),
+      deliveryFee: Math.max(0, Math.min(100000, Number(String(formData.get('deliveryFee') ?? '0').replace(',', '.')) || 0)),
+      ...prepRange(formData),
+      opensAt: clockOrEmpty(formData.get('opensAt')),
+      closesAt: clockOrEmpty(formData.get('closesAt')),
+      promoTitle: String(formData.get('promoTitle') ?? '').trim().slice(0, 60),
+      promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
+      promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
+      template: current.menu.template,
+      coverUrl: current.menu.coverUrl,
     },
   });
   revalidatePath('/', 'layout');
@@ -68,4 +96,55 @@ export async function saveTablesAction(formData: FormData): Promise<void> {
   if (branchId) await saveBranchTables(merchant.id, branchId, labels);
   revalidatePath('/', 'layout');
   redirect('/settings/menu?saved=1');
+}
+
+/** Owner picks an English menu link for a branch, e.g. /m/saber-cafe. */
+export async function saveMenuSlugAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const branchId = String(formData.get('branchId') ?? '');
+  const slug = cleanMenuSlug(String(formData.get('slug') ?? ''));
+  const branch = (await listBranches(merchant.id)).find((entry) => entry.id === branchId);
+  if (!branch) redirect('/settings/menu');
+  if (!isMenuSlug(slug)) redirect('/settings/menu?slugError=invalid#menu-link');
+  if (slug !== branch.menu_slug) {
+    if (!(await isMenuSlugFree(slug, branchId, merchant.id))) redirect('/settings/menu?slugError=taken#menu-link');
+    await setBranchMenuSlug(merchant.id, branchId, slug);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1#menu-link');
+}
+
+/** One click on a template card makes it the shop's public menu design. */
+export async function setMenuTemplateAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const id = String(formData.get('template') ?? '');
+  if (isMenuTemplateId(id)) {
+    const current = await getAppSettings(merchant.id);
+    await saveAppSettings(merchant.id, { ...current, menu: { ...current.menu, template: id } });
+  }
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1#templates');
+}
+
+/** Header picture for the menu: upload a new one, or remove it. */
+export async function saveCoverAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const current = await getAppSettings(merchant.id);
+  const file = formData.get('cover');
+  let coverUrl = current.menu.coverUrl;
+  if (String(formData.get('remove') ?? '') === '1') {
+    coverUrl = '';
+  } else if (file instanceof File && file.size > 0) {
+    try {
+      coverUrl = await saveLogo(file, 'cover', MAX_COVER_BYTES);
+    } catch (error) {
+      const code = (error as Error).message;
+      if (code === 'logo_type' || code === 'logo_too_large') redirect(`/settings/menu?coverError=${code === 'logo_type' ? 'type' : 'size'}#cover`);
+      throw error;
+    }
+  }
+  await saveAppSettings(merchant.id, { ...current, menu: { ...current.menu, coverUrl } });
+  if (current.menu.coverUrl && current.menu.coverUrl !== coverUrl) await releaseMedia(current.menu.coverUrl);
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1#cover');
 }

@@ -12,7 +12,7 @@ export interface JoinState {
 
 export async function joinAction(_prev: JoinState, formData: FormData): Promise<JoinState> {
   const slug = decodeSlug(String(formData.get('slug') ?? ''));
-  const allowed = await limitPublic('join', { windowMs: 60_000, max: 5, dayMax: 40 }, slug);
+  const allowed = await limitPublic('join', { windowMs: 60_000, max: 5, dayMax: 10 }, slug);
   if (!allowed.ok) return { error: allowed.message };
   const fullName = String(formData.get('full_name') ?? '');
   const phone = String(formData.get('phone') ?? '');

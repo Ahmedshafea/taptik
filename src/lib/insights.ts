@@ -183,7 +183,7 @@ export async function listCustomerRows(
             (select coalesce(sum(c.stamps),0) from cards c where c.customer_id = cu.id and c.merchant_id = cu.merchant_id) as stamps,
             (select coalesce(sum(c.points),0) from cards c where c.customer_id = cu.id and c.merchant_id = cu.merchant_id) as points
      from customers cu
-     where cu.merchant_id = ? and (? = '' or cu.full_name like ? or cu.phone like ?)`,
+     where cu.merchant_id = ? and (? = '' or cu.full_name ilike ? or cu.phone ilike ?)`,
     [merchantId, opts.term.trim(), like, like]
   );
 
@@ -365,6 +365,7 @@ export interface OpenAlert {
   type: string;
   title: string;
   body: string | null;
+  params: string | null;
   severity: string;
   created_at: string;
   closed_at: string | null;
@@ -372,7 +373,7 @@ export interface OpenAlert {
 
 export async function listAlertsByState(merchantId: string, open: boolean, limit = 100): Promise<OpenAlert[]> {
   return all<OpenAlert>(
-    `select id, type, title, body, severity, created_at, closed_at from alerts
+    `select id, type, title, body, params, severity, created_at, closed_at from alerts
      where merchant_id = ? and is_read = ? order by created_at desc limit ?`,
     [merchantId, open ? 0 : 1, limit]
   );

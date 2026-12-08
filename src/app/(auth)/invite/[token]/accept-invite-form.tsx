@@ -40,6 +40,13 @@ export default function AcceptInviteForm({
       <Card>
         <CardContent className="pt-6">
           <p className="error-text">{t('wrongEmail')}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{t('signedInAs', { email: currentEmail })}</p>
+          <form action="/api/logout" method="post" className="mt-3">
+            <input type="hidden" name="next" value={`/invite/${token}`} />
+            <button type="submit" className="h-9 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">
+              {t('signOutAndAccept')}
+            </button>
+          </form>
         </CardContent>
       </Card>
     );

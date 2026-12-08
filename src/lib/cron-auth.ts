@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 
-function sameSecret(given: string | null, secret: string): boolean {
+export function sameSecret(given: string | null, secret: string): boolean {
   if (!given) return false;
   const a = Buffer.from(given);
   const b = Buffer.from(secret);

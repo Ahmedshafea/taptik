@@ -15,6 +15,8 @@ export interface EditorState {
 }
 
 function int(value: FormDataEntryValue | null, fallback: number, min: number, max: number) {
+  // an emptied field keeps the default instead of silently becoming 0
+  if (String(value ?? '').trim() === '') return fallback;
   const parsed = Math.floor(Number(String(value ?? '')));
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, parsed));
@@ -79,9 +81,8 @@ export async function saveProgramAction(_prev: EditorState, formData: FormData):
       await setProgramLogo(merchant.id, programId, null);
     }
 
-    if (type === 'points') {
-      await replaceProgramRewards(merchant.id, programId, rewardRows);
-    }
+    // only point programs have a rewards list; switching away clears the old one
+    await replaceProgramRewards(merchant.id, programId, type === 'points' ? rewardRows : []);
 
     const logo = formData.get('logo');
     if (logo instanceof File && logo.size > 0) {

@@ -5,14 +5,26 @@ import { listPlatformSettings } from '@/lib/repo';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { WalletPanel } from './wallet-panel';
 import { AddSettingForm, SettingRow } from './setting-row';
+import { mailProvider } from '@/lib/email';
+import { getPlatformSetting } from '@/lib/repo';
+import { saveMailAction, testMailAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ mail?: string }> }) {
   await requirePlatformAdmin();
+  const mailStatus = (await searchParams).mail ?? '';
   const t = await getTranslations('admin');
 
-  const settings = await listPlatformSettings();
+  // the mail keys have their own card below
+  const settings = (await listPlatformSettings()).filter((setting) => !['smtp_user', 'smtp_pass'].includes(setting.key));
+  const provider = await mailProvider();
+  const smtpUser = (await getPlatformSetting('smtp_user')) ?? '';
+  const mailMessage = mailStatus.startsWith('test_failed')
+    ? t('mailTestFailed')
+    : ['saved', 'test_ok', 'bad_address', 'no_pass'].includes(mailStatus)
+      ? t(`mail_${mailStatus}` as never)
+      : null;
 
   return (
     <div className="space-y-5">
@@ -44,6 +56,47 @@ export default async function AdminPage() {
             ))
           )}
           <p className="hint-text py-2">{t('maskedNote')}</p>
+        </CardContent>
+      </Card>
+
+      <Card id="mail">
+        <CardHeader>
+          <CardTitle className="text-base">{t('mailTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p data-testid="mail-provider" className={provider ? 'text-emerald-700' : 'text-amber-700'}>
+            {provider?.kind === 'smtp'
+              ? t('mailViaSmtp', { address: provider.user })
+              : provider?.kind === 'resend'
+                ? t('mailViaResend', { address: provider.from })
+                : t('mailOff')}
+          </p>
+          {mailMessage ? <p className={mailStatus === 'saved' || mailStatus === 'test_ok' ? 'text-emerald-700' : 'error-text'}>{mailMessage}</p> : null}
+          <p className="hint-text">{t('mailHelp')}</p>
+          <form action={saveMailAction} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <label className="field">
+              <span className="text-xs font-medium">{t('mailAddress')}</span>
+              <input name="smtp_user" type="email" dir="ltr" defaultValue={smtpUser} required placeholder="name@gmail.com" className="h-9 rounded-md border bg-background px-3 text-sm" />
+            </label>
+            <label className="field">
+              <span className="text-xs font-medium">{t('mailPassword')}</span>
+              <input name="smtp_pass" type="password" dir="ltr" autoComplete="new-password" placeholder={smtpUser ? t('mailKeep') : 'xxxx xxxx xxxx xxxx'} className="h-9 rounded-md border bg-background px-3 text-sm" />
+            </label>
+            <button type="submit" className="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground">{t('mailSave')}</button>
+          </form>
+          <div className="flex flex-wrap gap-2">
+            {provider ? (
+              <form action={testMailAction}>
+                <button type="submit" className="h-8 rounded-md border px-3 text-xs font-medium hover:bg-muted">{t('mailTest')}</button>
+              </form>
+            ) : null}
+            {smtpUser ? (
+              <form action={saveMailAction}>
+                <input type="hidden" name="remove" value="1" />
+                <button type="submit" className="h-8 rounded-md border px-3 text-xs font-medium text-destructive hover:bg-destructive/10">{t('mailRemove')}</button>
+              </form>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 

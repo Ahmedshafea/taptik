@@ -219,6 +219,8 @@ export interface MenuItem {
   description_en: string | null;
   price: number;
   image_url: string | null;
+  /** Icon key from lib/menu-icons; null means the section's icon. */
+  icon: string | null;
   badge: 'new' | 'featured' | null;
   prep_minutes: number | null;
   calories: number | null;
@@ -239,17 +241,21 @@ export interface PublicMenu {
     name: string;
     logo_url: string | null;
     currency: string;
+    country: string;
+    timezone: string;
     phone: string | null;
     menu_theme: 'dark' | 'light';
     brand_color: string | null;
   };
-  branch: { id: string; name: string; city: string | null; phone: string | null; menu_slug: string };
+  branch: { id: string; name: string; city: string | null; phone: string | null; menu_slug: string; address: string | null };
+  rating: { average: number; count: number } | null;
+  other_branches: { name: string; city: string | null; menu_slug: string }[];
   sections: { id: string; name_ar: string; name_en: string | null; icon: string | null; items: MenuItem[] }[];
   loyalty_slug: string | null;
 }
 
 export type OrderStatus = 'new' | 'preparing' | 'ready' | 'served' | 'cancelled';
-export type OrderMode = 'dine_in' | 'pickup';
+export type OrderMode = 'dine_in' | 'pickup' | 'delivery';
 
 export interface OrderItem {
   id: string;
@@ -273,6 +279,9 @@ export interface Order {
   customer_name: string | null;
   customer_phone: string | null;
   note: string | null;
+  delivery_address: string | null;
+  delivery_fee: number;
+  loyalty_card_code: string | null;
   status: OrderStatus;
   total: number;
   created_at: string;

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { CopyButton } from '@/components/copy-button';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { alertText } from '@/lib/alert-text';
 import { requireRole } from '@/lib/auth';
 import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
 import { countUnreadAlerts, dashboardStats, listAlerts, listBranches, listCashierAttempts, listTransactions, menuUrlFor } from '@/lib/repo';
@@ -25,6 +26,7 @@ export default async function DashboardPage({
   const sp = await searchParams;
   const { staff, merchant } = await requireRole(['owner', 'manager']);
   const t = await getTranslations('dashboard');
+  const tAlert = (await getTranslations('alertText')) as unknown as Parameters<typeof alertText>[1];
   const tCashier = await getTranslations('cashier');
   const tErrors = await getTranslations('errors');
   const locale = await getLocale();
@@ -285,8 +287,8 @@ export default async function DashboardPage({
                   {t(`alertTypes.${alert.type}` as never)}
                 </Badge>
                 <div className="min-w-0 flex-1">
-                  <p className={alert.is_read ? 'text-sm text-muted-foreground' : 'text-sm font-medium'}>{alert.title}</p>
-                  {alert.body ? <p className="text-xs text-muted-foreground">{alert.body}</p> : null}
+                  <p className={alert.is_read ? 'text-sm text-muted-foreground' : 'text-sm font-medium'}>{alertText(alert, tAlert).title}</p>
+                  {alertText(alert, tAlert).body ? <p className="text-xs text-muted-foreground">{alertText(alert, tAlert).body}</p> : null}
                 </div>
                 <span className="whitespace-nowrap text-[11px] text-muted-foreground">
                   {formatDateTime(alert.created_at, locale, merchant.timezone)}

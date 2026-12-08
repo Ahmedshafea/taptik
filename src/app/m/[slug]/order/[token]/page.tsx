@@ -1,12 +1,16 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { BellRing, CheckCircle2, Clock, Receipt, Sparkles, Utensils } from 'lucide-react';
-import { getPublicOrder, getPublicMenu } from '@/lib/repo';
+import { BellRing, Bike, Star, CheckCircle2, Clock, CreditCard, MapPin, Receipt, Sparkles, Utensils } from 'lucide-react';
+import { joinPath } from '@/lib/slug';
+import { EXISTING_CARD } from '@/lib/order-card';
+import { getOrderRating, getPublicOrder, getPublicMenu } from '@/lib/repo';
+import { rateOrderAction } from './rate-action';
 import { getAppSettings, getMerchantTheme } from '@/lib/repo';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { menuThemeCss, themeById } from '@/lib/themes';
 import { formatMoney } from '@/lib/format';
+import { merchantTimeZone } from '@/lib/timezone';
 import { LiveRefresh } from '@/components/live-refresh';
 
 export const dynamic = 'force-dynamic';
@@ -23,11 +27,12 @@ export default async function OrderStatusPage({
   const { slug, token } = await params;
   const order = await getPublicOrder(slug, token);
   if (!order) notFound();
+  const myRating = await getOrderRating(order.id);
 
   const menu = await getPublicMenu(slug);
   const theme = themeById(await getMerchantTheme(order.merchant_id));
   const { menu: menuSettings } = await getAppSettings(order.merchant_id);
-  const brand = menu && isBrandColor(menu.merchant.brand_color) ? brandColorFor(menu.merchant) : theme.menu.primary;
+  const brand = menu && isBrandColor(menu.merchant.brand_color) ? await brandColorFor(menu.merchant) : theme.menu.primary;
   const locale = (await getLocale()) === 'en' ? 'en' : 'ar';
   const t = await getTranslations('publicMenu');
   const tOrders = await getTranslations('orders');
@@ -83,7 +88,8 @@ export default async function OrderStatusPage({
           </span>
           <span className="flex items-center gap-1 text-[11px]" style={{ color: theme.menu.muted }}>
             <Clock className="h-3.5 w-3.5" />
-            {new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', numberingSystem: 'latn' }).format(
+            {/* the shop's own clock: the server runs in UTC */}
+            {new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', numberingSystem: 'latn', timeZone: merchantTimeZone(menu?.merchant) }).format(
               new Date(order.created_at)
             )}
           </span>
@@ -96,9 +102,25 @@ export default async function OrderStatusPage({
         ) : null}
 
         <p className="mt-3 flex items-center gap-1.5 text-xs" style={{ color: theme.menu.muted }}>
-          {order.mode === 'pickup' ? <Receipt className="h-3.5 w-3.5" /> : <Utensils className="h-3.5 w-3.5" />}
-          {order.mode === 'pickup' ? t('pickup') : t('tableNumber', { n: order.table_label ?? '' })}
+          {order.mode === 'pickup' ? (
+            <Receipt className="h-3.5 w-3.5" />
+          ) : order.mode === 'delivery' ? (
+            <Bike className="h-3.5 w-3.5" />
+          ) : (
+            <Utensils className="h-3.5 w-3.5" />
+          )}
+          {order.mode === 'pickup'
+            ? t('pickup')
+            : order.mode === 'delivery'
+              ? t('delivery')
+              : t('tableNumber', { n: order.table_label ?? '' })}
         </p>
+        {order.mode === 'delivery' && order.delivery_address ? (
+          <p className="mt-1 flex items-start gap-1.5 text-xs" style={{ color: theme.menu.muted }}>
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{order.delivery_address}</span>
+          </p>
+        ) : null}
 
         <ul className="mt-3" style={{ borderColor: theme.menu.border }}>
           {order.items.map((item) => (
@@ -112,18 +134,60 @@ export default async function OrderStatusPage({
                   </span>
                 ) : null}
               </span>
-              <span dir="ltr" className="font-semibold">{formatMoney(item.unit_price * item.qty, order.currency ?? "SAR", locale)}</span>
+              <span dir="ltr" className="font-semibold">{formatMoney(item.unit_price * item.qty, order.currency ?? 'EGP', locale)}</span>
             </li>
           ))}
         </ul>
 
+        {order.delivery_fee > 0 ? (
+          <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs" style={{ borderColor: theme.menu.border, color: theme.menu.muted }}>
+            <span>{t('deliveryFee')}</span>
+            <span dir="ltr">{formatMoney(order.delivery_fee, order.currency ?? 'EGP', locale)}</span>
+          </div>
+        ) : null}
         <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm font-bold" style={{ borderColor: theme.menu.border }}>
           <span>{t('total')}</span>
-          <span dir="ltr">{formatMoney(order.total, order.currency ?? "SAR", locale)}</span>
+          <span dir="ltr">{formatMoney(order.total, order.currency ?? 'EGP', locale)}</span>
         </div>
-        <p className="mt-2 text-[11px]" style={{ color: theme.menu.muted }}>{t('payAtCounter')}</p>
+        <p className="mt-2 text-[11px]" style={{ color: theme.menu.muted }}>
+          {order.mode === 'delivery' ? t('payOnDelivery') : t('payAtCounter')}
+        </p>
 
-        {menuSettings.waiterCall ? (
+        {status === 'ready' || status === 'served' ? (
+          <div className="mt-4 rounded-xl border p-3 text-center" style={{ borderColor: theme.menu.border }}>
+            {myRating ? (
+              <p className="flex items-center justify-center gap-1.5 text-sm font-bold">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <Star key={index} className="h-4 w-4" style={index < myRating ? { color: '#f59e0b', fill: '#f59e0b' } : { color: theme.menu.muted }} />
+                ))}
+                <span className="ms-1">{t('rateThanks')}</span>
+              </p>
+            ) : (
+              <form action={rateOrderAction}>
+                <input type="hidden" name="slug" value={slug} />
+                <input type="hidden" name="token" value={token} />
+                <p className="text-sm font-bold">{t('rateTitle')}</p>
+                <p className="text-xs" style={{ color: theme.menu.muted }}>{t('rateHint')}</p>
+                <div className="mt-2 flex items-center justify-center gap-1" dir="ltr">
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <button
+                      key={value}
+                      type="submit"
+                      name="rating"
+                      value={value}
+                      aria-label={t('rateStar', { n: value })}
+                      className="grid h-10 w-10 place-items-center rounded-full transition hover:scale-110"
+                    >
+                      <Star className="h-7 w-7" style={{ color: '#f59e0b' }} />
+                    </button>
+                  ))}
+                </div>
+              </form>
+            )}
+          </div>
+        ) : null}
+
+        {menuSettings.waiterCall && order.mode === 'dine_in' ? (
           <form action="/api/waiter-call" method="post" className="mt-3">
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="table" value={order.table_label ?? ''} />
@@ -140,7 +204,30 @@ export default async function OrderStatusPage({
         ) : null}
       </div>
 
-      {menu?.loyalty_slug ? (
+      {order.loyalty_card_code === EXISTING_CARD ? (
+        <div className="mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <CreditCard className="h-4 w-4" style={{ color: brand }} />
+            {t('cardExists')}
+          </p>
+          <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('cardExistsHint')}</p>
+        </div>
+      ) : order.loyalty_card_code ? (
+        <div className="mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <CreditCard className="h-4 w-4" style={{ color: brand }} />
+            {t('cardReady')}
+          </p>
+          <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('cardReadyHint')}</p>
+          <Link
+            href={`/card/${order.loyalty_card_code}`}
+            className="mt-3 inline-flex rounded-lg px-4 py-2 text-sm font-bold"
+            style={{ backgroundColor: brand, color: onBrand(brand) }}
+          >
+            {t('openCard')}
+          </Link>
+        </div>
+      ) : menu?.loyalty_slug ? (
         <div className="mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
           <p className="flex items-center gap-2 text-sm font-bold">
             <Sparkles className="h-4 w-4" style={{ color: brand }} />
@@ -148,7 +235,7 @@ export default async function OrderStatusPage({
           </p>
           <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('loyaltyAfterOrder')}</p>
           <Link
-            href={menu.loyalty_slug.startsWith('/') ? menu.loyalty_slug : `/${menu.loyalty_slug}`}
+            href={joinPath(menu.loyalty_slug)}
             className="mt-3 inline-flex rounded-lg px-4 py-2 text-sm font-bold"
             style={{ backgroundColor: brand, color: onBrand(brand) }}
           >

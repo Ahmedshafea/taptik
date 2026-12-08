@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { GripVertical, ImagePlus, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { ActionMenu, ActionMenuItem } from '@/components/ui/action-menu';
 import { ConfirmSubmit } from '@/components/confirm-submit';
+import { menuIcon } from '@/lib/menu-icons';
 import type { MenuItem, MenuSectionWithItems } from '@/lib/types';
 import { deleteItemAction, reorderItemsAction, toggleItemAction } from '../actions';
 import { ItemModal } from './item-modal';
@@ -186,7 +187,14 @@ export function ItemsGrid({
                   <img src={item.image_url} alt={item.name_ar} className="h-full w-full object-cover" />
                 ) : (
                   <span className="grid h-full w-full place-items-center text-muted-foreground">
-                    <ImagePlus className="h-4 w-4" strokeWidth={1.6} />
+                    {item.icon ? (
+                      (() => {
+                        const ItemIcon = menuIcon(item.icon);
+                        return <ItemIcon className="h-4 w-4 text-primary" strokeWidth={1.8} />;
+                      })()
+                    ) : (
+                      <ImagePlus className="h-4 w-4" strokeWidth={1.6} />
+                    )}
                   </span>
                 )}
               </button>

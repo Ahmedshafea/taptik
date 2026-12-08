@@ -1,7 +1,8 @@
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Banknote, Clock, Receipt, Utensils } from 'lucide-react';
+import { Banknote, Bike, Clock, MapPin, Phone, Receipt, Utensils } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
+import { merchantTimeZone } from '@/lib/timezone';
 import { listFinishedOrders, listLiveOrders } from '@/lib/repo';
 import { LiveRefresh } from '@/components/live-refresh';
 import { Elapsed } from '@/components/elapsed';
@@ -25,18 +26,18 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
 };
 
 export default async function OrdersPage() {
-  const { staff } = await requireRole(['owner', 'manager', 'cashier']);
+  const { staff, merchant } = await requireRole(['owner', 'manager', 'cashier']);
   const t = await getTranslations('orders');
   const locale = (await getLocale()) === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
 
   const branchId = staff.role === 'cashier' ? staff.branch_id : null;
   const [live, recent] = await Promise.all([
     listLiveOrders(staff.merchant_id, branchId),
-    listFinishedOrders(staff.merchant_id, 8),
+    listFinishedOrders(staff.merchant_id, 8, branchId),
   ]);
 
   const time = (value: string) =>
-    new Date(value).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    new Date(value).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: merchantTimeZone(merchant) });
 
   const advance = (order: Order): { status: OrderStatus; label: string } | null => {
     if (order.status === 'new') return { status: 'preparing', label: t('startPreparing') };
@@ -45,9 +46,9 @@ export default async function OrdersPage() {
     return null;
   };
 
-  const waiterCalls = await listOpenWaiterCalls(staff.merchant_id);
+  const waiterCalls = await listOpenWaiterCalls(staff.merchant_id, branchId);
   const settings = await getAppSettings(staff.merchant_id);
-  const money = (value: number) => formatMoney(value, 'SAR', settings.cashier.currencyDisplay === 'code' ? 'en' : locale);
+  const money = (value: number) => formatMoney(value, merchant.currency, settings.cashier.currencyDisplay === 'code' ? 'en' : locale);
 
   return (
     <div className="space-y-5">
@@ -121,8 +122,18 @@ export default async function OrdersPage() {
                       <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{order.branch_name}</p>
                     ) : null}
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      {order.mode === 'pickup' ? <Receipt className="h-3.5 w-3.5" /> : <Utensils className="h-3.5 w-3.5" />}
-                      {order.mode === 'pickup' ? t('pickup') : t('table', { n: order.table_label ?? '' })}
+                      {order.mode === 'pickup' ? (
+                        <Receipt className="h-3.5 w-3.5" />
+                      ) : order.mode === 'delivery' ? (
+                        <Bike className="h-3.5 w-3.5" />
+                      ) : (
+                        <Utensils className="h-3.5 w-3.5" />
+                      )}
+                      {order.mode === 'pickup'
+                        ? t('pickup')
+                        : order.mode === 'delivery'
+                          ? t('delivery')
+                          : t('table', { n: order.table_label ?? '' })}
                       <span className="mx-1">·</span>
                       <Clock className="h-3.5 w-3.5" />
                       {time(order.created_at)}
@@ -148,12 +159,36 @@ export default async function OrdersPage() {
                         ) : null}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {formatMoney(item.unit_price * item.qty, order.currency ?? 'SAR', locale)}
+                        {formatMoney(item.unit_price * item.qty, order.currency ?? merchant.currency, locale)}
                       </span>
                     </li>
                   ))}
                 </ul>
 
+                {order.customer_name || order.customer_phone || order.delivery_address ? (
+                  <div
+                    className={`mt-2 space-y-1 rounded-lg p-2 text-xs ${order.mode === 'delivery' ? 'border border-amber-300 bg-amber-50 text-amber-950' : 'bg-muted/60'}`}
+                  >
+                    {order.customer_name ? <p className="font-semibold">{order.customer_name}</p> : null}
+                    {order.customer_phone ? (
+                      <a href={`tel:${order.customer_phone}`} dir="ltr" className="flex items-center gap-1 font-semibold underline">
+                        <Phone className="h-3.5 w-3.5" />
+                        {order.customer_phone}
+                      </a>
+                    ) : null}
+                    {order.delivery_address ? (
+                      <p className="flex items-start gap-1">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{order.delivery_address}</span>
+                      </p>
+                    ) : null}
+                    {order.delivery_fee > 0 ? (
+                      <p>
+                        {t('deliveryFee')}: <span dir="ltr">{order.delivery_fee}</span>
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {order.note ? <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">{t('note')}: {order.note}</p> : null}
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
@@ -220,7 +255,7 @@ export default async function OrdersPage() {
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
                   {t(`status.${order.status}` as never)}
                 </span>
-                <span className="text-xs font-semibold">{formatMoney(order.total, order.currency ?? 'SAR', locale)}</span>
+                <span className="text-xs font-semibold">{formatMoney(order.total, order.currency ?? merchant.currency, locale)}</span>
               </li>
             ))
           )}

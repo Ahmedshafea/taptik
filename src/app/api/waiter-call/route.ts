@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createWaiterCall, getPublicMenu } from '@/lib/repo';
+import { createWaiterCall, getAppSettings, getPublicMenu } from '@/lib/repo';
 import { hit, RATE_MESSAGE_AR } from '@/lib/rate-limit';
 import { clientIp } from '@/lib/security';
 
@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const ip = clientIp(request.headers);
   const slugForLimit = String(form.get('slug') ?? '').slice(0, 80);
-  const limit = hit('waiter', `${ip}|${slugForLimit}`, { windowMs: 60_000, max: 4, dayMax: 40 });
+  const limit = await hit('waiter', `${ip}|${slugForLimit}`, { windowMs: 60_000, max: 4, dayMax: 40 });
   if (!limit.ok) {
     return new NextResponse(RATE_MESSAGE_AR, {
       status: 429,
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
   const back = String(form.get('back') ?? '');
 
   const menu = await getPublicMenu(slug);
-  if (menu) {
+  // a shop that turned the waiter button off doesn't receive calls from an old link either
+  if (menu && (await getAppSettings(menu.merchant.id)).menu.waiterCall) {
     await createWaiterCall(menu.merchant.id, menu.branch.id, table);
   }
 

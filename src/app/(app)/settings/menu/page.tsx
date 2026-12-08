@@ -1,21 +1,27 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Check } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
-import { getAppSettings, getMerchantTheme, listBranchTables, listBranches } from '@/lib/repo';
+import { getAppSettings, getMerchantTheme, listBranchTables, listBranches, listMenu } from '@/lib/repo';
 import { THEMES, themeById } from '@/lib/themes';
-import { saveMenuSettingsAction, saveTablesAction, setThemeAction } from '../store-actions';
+import { saveCoverAction, saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setMenuTemplateAction, setThemeAction } from '../store-actions';
+import { MENU_TEMPLATES } from '@/lib/menu-templates';
+import { isLegacySlug } from '@/lib/slug';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MenuSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function MenuSettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string; slugError?: string; coverError?: string }> }) {
   const { merchant } = await requireRole(['owner']);
   const t = await getTranslations('menuSettings');
   const locale = await getLocale();
-  const saved = (await searchParams).saved === '1';
+  const query = await searchParams;
+  const saved = query.saved === '1';
+  const coverError = query.coverError === 'type' ? 'coverType' : query.coverError === 'size' ? 'coverSize' : null;
+  const slugError = query.slugError === 'taken' ? 'taken' : query.slugError === 'invalid' ? 'invalid' : null;
   const themeId = await getMerchantTheme(merchant.id);
   const active = themeById(themeId);
   const { menu } = await getAppSettings(merchant.id);
   const branches = await listBranches(merchant.id);
+  const sections = await listMenu(merchant.id);
   const branchTables = await Promise.all(
     branches.map(async (branch) => ({ branch, tables: await listBranchTables(merchant.id, branch.id) }))
   );
@@ -29,6 +35,89 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
         </div>
         {saved ? <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{t('saved')}</span> : null}
       </div>
+
+      <section id="templates" className="rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold">{t('templates')}</h2>
+          <p className="hint-text">{t('templatesHint')}</p>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          {MENU_TEMPLATES.map((entry) => {
+            const current = entry.id === menu.template;
+            const previewSlug = branches.find((branch) => branch.menu_slug)?.menu_slug;
+            return (
+              <div
+                key={entry.id}
+                className={`flex flex-col overflow-hidden rounded-xl border bg-background transition ${current ? 'border-primary ring-2 ring-primary/30' : 'hover:border-primary/40'}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/menu-templates/${entry.id}.jpg`} alt="" loading="lazy" className="aspect-[3/4] w-full border-b object-cover object-top" />
+                <div className="flex flex-1 flex-col gap-2 p-3">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-semibold">
+                      {locale === 'en' ? entry.nameEn : entry.nameAr}
+                      {current ? <Check className="h-4 w-4 text-primary" /> : null}
+                    </p>
+                    <p className="hint-text">{locale === 'en' ? entry.forEn : entry.forAr}</p>
+                  </div>
+                  <div className="mt-auto flex gap-2">
+                    <form action={setMenuTemplateAction} className="flex-1">
+                      <input type="hidden" name="template" value={entry.id} />
+                      <button
+                        type="submit"
+                        disabled={current}
+                        className="w-full rounded-lg bg-primary px-2 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+                      >
+                        {current ? t('templateInUse') : t('templateUse')}
+                      </button>
+                    </form>
+                    {previewSlug ? (
+                      <a
+                        href={`/m/${encodeURIComponent(previewSlug)}?preview=${entry.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-lg border px-2 py-1.5 text-xs font-semibold hover:bg-muted"
+                      >
+                        {t('templatePreview')}
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section id="cover" className="rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold">{t('cover')}</h2>
+          <p className="hint-text">{t('coverHint')}</p>
+        </div>
+        {coverError ? <p className="error-text mt-2">{t(coverError)}</p> : null}
+        <div className="mt-3 grid gap-4 md:grid-cols-[minmax(0,22rem)_1fr] md:items-center">
+          <div className="grid aspect-[16/6] place-items-center overflow-hidden rounded-lg border bg-muted text-xs text-muted-foreground">
+            {menu.coverUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={menu.coverUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              t('coverEmpty')
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <form action={saveCoverAction} className="flex flex-wrap items-center gap-2">
+              <input name="cover" type="file" accept="image/png,image/jpeg" required className="max-w-full text-xs file:me-2 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-xs" />
+              <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{t('coverUpload')}</button>
+            </form>
+            {menu.coverUrl ? (
+              <form action={saveCoverAction}>
+                <input type="hidden" name="remove" value="1" />
+                <button type="submit" className="rounded-lg border px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10">{t('coverRemove')}</button>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      </section>
 
       <section className="rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -83,6 +172,39 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
         </div>
       </section>
 
+      <section id="menu-link" className="rounded-xl border bg-card p-4">
+        <h2 className="text-base font-semibold">{t('menuLink')}</h2>
+        <p className="hint-text mt-1">{t('menuLinkHint')}</p>
+        {slugError ? <p className="error-text mt-2">{t(slugError === 'taken' ? 'slugTaken' : 'slugInvalid')}</p> : null}
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {branches.map((branch) => (
+            <form key={branch.id} action={saveMenuSlugAction} className="rounded-lg border p-3">
+              <input type="hidden" name="branchId" value={branch.id} />
+              <p className="text-sm font-medium">{branch.name}</p>
+              {isLegacySlug(branch.menu_slug) ? <p className="mt-1 text-xs text-amber-700">{t('menuLinkArabic')}</p> : null}
+              <div className="mt-2 flex items-stretch overflow-hidden rounded-md border" dir="ltr">
+                <span className="flex items-center bg-muted px-2 text-xs text-muted-foreground">/m/</span>
+                <input
+                  name="slug"
+                  required
+                  minLength={3}
+                  maxLength={40}
+                  pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
+                  defaultValue={isLegacySlug(branch.menu_slug) ? '' : branch.menu_slug ?? ''}
+                  placeholder="saber-cafe"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-9 min-w-0 flex-1 bg-background px-2 text-sm outline-none"
+                />
+              </div>
+              <div className="mt-2 flex justify-end">
+                <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{t('save')}</button>
+              </div>
+            </form>
+          ))}
+        </div>
+      </section>
+
       <section id="tables" className="rounded-xl border bg-card p-4">
         <h2 className="text-base font-semibold">{t('tables')}</h2>
         <p className="hint-text mt-1">{t('tablesHint')}</p>
@@ -113,6 +235,55 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
             <span className="text-sm font-medium">{t('welcome')}</span>
             <input name="welcome" defaultValue={menu.welcome} maxLength={200} className="input" placeholder={t('welcomePlaceholder')} />
           </label>
+          <div className="grid gap-3 rounded-lg border p-3 md:col-span-2 md:grid-cols-2">
+            <p className="text-sm font-semibold md:col-span-2">{t('infoTitle')}</p>
+            <label className="field">
+              <span className="text-sm font-medium">{t('prepRange')}</span>
+              <span className="flex items-center gap-2" dir="ltr">
+                <input name="prepMin" type="number" min={0} max={180} defaultValue={menu.prepMin || ''} placeholder="15" className="input w-20" />
+                <span className="text-muted-foreground">-</span>
+                <input name="prepMax" type="number" min={0} max={180} defaultValue={menu.prepMax || ''} placeholder="20" className="input w-20" />
+                <span className="text-xs text-muted-foreground">{t('minutes')}</span>
+              </span>
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('hours')}</span>
+              <span className="flex items-center gap-2" dir="ltr">
+                <input name="opensAt" type="time" defaultValue={menu.opensAt} className="input" />
+                <span className="text-muted-foreground">-</span>
+                <input name="closesAt" type="time" defaultValue={menu.closesAt} className="input" />
+              </span>
+              <span className="hint-text">{t('hoursHint')}</span>
+            </label>
+          </div>
+
+          <div className="grid gap-3 rounded-lg border p-3 md:col-span-2 md:grid-cols-2">
+            <p className="text-sm font-semibold md:col-span-2">{t('promoTitleLabel')}</p>
+            <label className="field">
+              <span className="text-sm font-medium">{t('promoTitle')}</span>
+              <input name="promoTitle" maxLength={60} defaultValue={menu.promoTitle} placeholder={t('promoTitlePlaceholder')} className="input" />
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('promoSection')}</span>
+              <select name="promoSectionId" defaultValue={menu.promoSectionId} className="input">
+                <option value="">{t('promoNoSection')}</option>
+                {sections.map((section) => (
+                  <option key={section.id} value={section.id}>{section.name_ar}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field md:col-span-2">
+              <span className="text-sm font-medium">{t('promoText')}</span>
+              <input name="promoText" maxLength={160} defaultValue={menu.promoText} placeholder={t('promoTextPlaceholder')} className="input" />
+              <span className="hint-text">{t('promoHint')}</span>
+            </label>
+          </div>
+
+          <label className="field">
+            <span className="text-sm font-medium">{t('deliveryFee')}</span>
+            <input name="deliveryFee" type="number" min={0} step="0.5" defaultValue={menu.deliveryFee} className="input" dir="ltr" />
+            <span className="hint-text">{t('deliveryFeeHint')}</span>
+          </label>
           <label className="field">
             <span className="text-sm font-medium">{t('currency')}</span>
             <select name="currencyDisplay" defaultValue={menu.currencyDisplay} className="input">
@@ -126,6 +297,7 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
               ['showPrepTime', menu.showPrepTime],
               ['ordersEnabled', menu.ordersEnabled],
               ['waiterCall', menu.waiterCall],
+              ['deliveryEnabled', menu.deliveryEnabled],
             ] as const).map(([key, value]) => (
               <label key={key} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
                 <span>{t(key)}</span>

@@ -1,5 +1,6 @@
+import { vercelBaseUrl } from '@/lib/app-url';
 import { createHash, randomBytes } from 'node:crypto';
-import { all, newId, nowIso, one, run, write } from './db';
+import { all, mutate, newId, nowIso, one, run, selectAll, selectOne, withTransaction, write, type Tx } from './db';
 import type {
   Branch,
   Card,
@@ -40,11 +41,12 @@ export class RepoError extends Error {
 }
 
 import { branchBlockReason, DAY_MS, TRIAL_DAYS } from './billing/entitlements';
-import { decodeSlug, joinPath, makeSlug } from './slug';
+import { decodeSlug, isLegacySlug, joinPath, makeSlug } from './slug';
 import { isValidPhone } from './phone';
 import { timeZoneForCountry } from './timezone';
 import { parseSettings, type AppSettings } from './app-settings';
 import { zonedDayStart } from './day';
+import { releaseMedia } from './uploads';
 import { maskPhone } from './security';
 
 const ts = () => nowIso();
@@ -198,6 +200,8 @@ export async function createMerchantForUser(input: {
   country: string;
   currency: string;
   fullName: string | null;
+  /** English menu link chosen at signup; also used for the loyalty join link. */
+  slug?: string | null;
 }): Promise<string> {
   const existing = await getStaffByUserId(input.userId);
   if (existing) throw new RepoError('already_has_merchant');
@@ -286,7 +290,7 @@ export async function createMerchantForUser(input: {
         programId,
         merchantId,
         'برنامج الولاء',
-        makeSlug('برنامج الولاء'),
+        input.slug || makeSlug('loyalty'),
         'نقطة واحدة لكل وحدة من العملة',
         'مكافأة',
         time,
@@ -463,6 +467,53 @@ export async function createBranch(
   );
 }
 
+/**
+ * Every order, table QR and menu link belongs to a branch, so a merchant always
+ * needs one. Owners with a single place never see the word "branch" at signup:
+ * the first one is made for them, named after the place. Safe to call twice.
+ */
+export async function ensureDefaultBranch(merchantId: string, slug?: string | null): Promise<void> {
+  const existing = await one<{ id: string }>('select id from branches where merchant_id = ? limit 1', [merchantId]);
+  if (existing) return;
+  const merchant = await one<{ name: string; phone: string | null }>(
+    'select name, phone from merchants where id = ?',
+    [merchantId]
+  );
+  if (!merchant) return;
+  const time = ts();
+  await run(
+    `insert into branches (id, merchant_id, name, code, menu_slug, city, address, phone, is_active, created_at, updated_at)
+     values (?, ?, ?, null, ?, null, null, ?, 1, ?, ?)`,
+    [newId(), merchantId, merchant.name, slug || makeSlug('menu'), merchant.phone, time, time]
+  );
+}
+
+/** A menu link is free when no branch menu and no loyalty program uses it. */
+export async function isMenuSlugFree(slug: string, exceptBranchId?: string, exceptMerchantId?: string): Promise<boolean> {
+  const branch = await one<{ id: string }>('select id from branches where menu_slug = ? and id <> ?', [slug, exceptBranchId ?? '']);
+  if (branch) return false;
+  const program = await one<{ id: string }>('select id from programs where slug = ? and merchant_id <> ?', [
+    slug,
+    exceptMerchantId ?? '',
+  ]);
+  return !program;
+}
+
+/**
+ * Changes a branch's menu link. Old Arabic program links of the same shop are
+ * moved to the new English one too, so the join link reads well as well.
+ */
+export async function setBranchMenuSlug(merchantId: string, branchId: string, slug: string): Promise<void> {
+  await run('update branches set menu_slug = ?, updated_at = ? where id = ? and merchant_id = ?', [slug, ts(), branchId, merchantId]);
+  const programs = await all<{ id: string; slug: string | null }>('select id, slug from programs where merchant_id = ?', [merchantId]);
+  for (const program of programs) {
+    if (!isLegacySlug(program.slug)) continue;
+    const wanted = programs.length === 1 ? slug : `${slug}-${program.id.slice(0, 4)}`;
+    const taken = await one<{ id: string }>('select id from programs where slug = ? and id <> ?', [wanted, program.id]);
+    if (!taken) await run('update programs set slug = ?, updated_at = ? where id = ?', [wanted, ts(), program.id]);
+  }
+}
+
 export async function setBranchActive(merchantId: string, branchId: string, active: boolean): Promise<void> {
   if (active) {
     const blocked = await branchBlockReason(merchantId);
@@ -509,7 +560,7 @@ export async function listCustomers(
   const rows = await all<Record<string, unknown>>(
     `select * from customers
      where merchant_id = ?
-       and (? = '' or full_name like ? or phone like ?)
+       and (? = '' or full_name ilike ? or phone ilike ?)
      order by created_at desc
      limit 200`,
     [merchantId, term.trim(), like, like]
@@ -521,9 +572,9 @@ export async function listCustomers(
   const cards = await all<Record<string, unknown>>(
     `select c.*, p.type as program_type, p.stamps_required as stamps_required
      from cards c left join programs p on p.id = c.program_id and p.merchant_id = c.merchant_id
-     where c.merchant_id = ?
+     where c.merchant_id = ? and c.customer_id in (${customers.map(() => '?').join(', ')})
      order by c.created_at asc`,
-    [merchantId]
+    [merchantId, ...customers.map((customer) => customer.id)]
   );
 
   return customers.map((customer) => ({
@@ -616,7 +667,44 @@ function randomCardCode(): string {
 }
 
 function randomCardNumber(): string {
-  return `LY-${randomBytes(3).toString('hex').toUpperCase()}`;
+  // 12 hex characters (48 bits): collisions stay negligible across all shops.
+  // Older cards keep their short numbers.
+  return `LY-${randomBytes(6).toString('hex').toUpperCase()}`;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: string }).code === '23505';
+}
+
+/**
+ * Inserts a card and its wallet-queue row inside the caller's transaction.
+ * A card-number clash is retried with a new number (never seen in practice).
+ */
+async function insertCardTx(tx: Tx, merchantId: string, customerId: string, programId: string, time: string): Promise<string> {
+  const id = newId();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const inserted = await selectOne<{ id: string }>(
+      tx,
+      `insert into cards (id, merchant_id, customer_id, program_id, card_number, card_code, welcome_granted,
+                          points, stamps, balance, status, issued_at, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 'active', ?, ?, ?)
+       on conflict (card_number) do nothing
+       returning id`,
+      [id, merchantId, customerId, programId, randomCardNumber(), randomCardCode(), time, time, time]
+    );
+    if (inserted) {
+      // a new card is a wallet pass to create; the queue drains after the response
+      // and a failure there is never shown to the person issuing the card
+      await mutate(
+        tx,
+        `insert into wallet_sync_queue (id, merchant_id, card_id, platform, reason, status, created_at, updated_at)
+         values (?, ?, ?, 'google', 'issue', 'queued', ?, ?)`,
+        [newId(), merchantId, id, time, time]
+      );
+      return id;
+    }
+  }
+  throw new Error('Could not pick a free card number.');
 }
 
 export async function createCard(merchantId: string, customerId: string, programId?: string): Promise<Card> {
@@ -635,22 +723,14 @@ export async function createCard(merchantId: string, customerId: string, program
   );
   if (already) throw new RepoError('card_exists');
 
-  const id = newId();
-  const time = ts();
-  await run(
-    `insert into cards (id, merchant_id, customer_id, program_id, card_number, card_code, welcome_granted,
-                        points, stamps, balance, status, issued_at, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 'active', ?, ?, ?)`,
-    [id, merchantId, customerId, program.id, randomCardNumber(), randomCardCode(), time, time, time]
-  );
-
-  // a new card is a wallet pass to create; the queue drains after the response
-  // and a failure there is never shown to the person issuing the card
-  await run(
-    `insert into wallet_sync_queue (id, merchant_id, card_id, platform, reason, status, created_at, updated_at)
-     values (?, ?, ?, 'google', 'issue', 'queued', ?, ?)`,
-    [newId(), merchantId, id, time, time]
-  );
+  let id: string;
+  try {
+    id = await withTransaction((tx) => insertCardTx(tx, merchantId, customerId, program.id, ts()));
+  } catch (error) {
+    // two clicks at once: the second one meets the one-card-per-program rule
+    if (isUniqueViolation(error)) throw new RepoError('card_exists');
+    throw error;
+  }
 
   const created = await one<Record<string, unknown>>('select * from cards where id = ? and merchant_id = ?', [id, merchantId]);
   return mapCard(created as Record<string, unknown>);
@@ -686,33 +766,33 @@ export async function adjustPoints(input: {
   branchId?: string | null;
 }): Promise<void> {
   if (!input.points) throw new RepoError('points_required');
-  const card = await loadCard(input.merchantId, input.cardId);
-  if (card.points + input.points < 0) throw new RepoError('points_below_zero');
+  await withTransaction(async (tx) => {
+    // the row stays locked until commit, so two adjustments can't both pass the check on the same balance
+    const row = await selectOne<Record<string, unknown>>(tx, 'select * from cards where id = ? and merchant_id = ? for update', [
+      input.cardId,
+      input.merchantId,
+    ]);
+    if (!row) throw new RepoError('card_not_found');
+    const card = mapCard(row);
+    if (card.status !== 'active') throw new RepoError('card_not_active');
+    if (card.points + input.points < 0) throw new RepoError('points_below_zero');
 
-  const time = ts();
-  await write([
-    {
-      sql: `insert into transactions (id, merchant_id, card_id, branch_id, staff_id, type, amount, points, stamps,
-                                      note, created_at, points_after, stamps_after)
-            values (?, ?, ?, ?, ?, 'adjust', 0, ?, 0, ?, ?, ?, ?)`,
-      params: [
-        newId(),
-        input.merchantId,
-        card.id,
-        input.branchId ?? null,
-        input.staffId,
-        input.points,
-        input.note,
-        time,
-        card.points + input.points,
-        card.stamps,
-      ],
-    },
-    {
-      sql: 'update cards set points = points + ?, updated_at = ? where id = ? and merchant_id = ?',
-      params: [input.points, time, card.id, input.merchantId],
-    },
-  ]);
+    const time = ts();
+    await mutate(
+      tx,
+      `insert into transactions (id, merchant_id, card_id, branch_id, staff_id, type, amount, points, stamps,
+                                 note, created_at, points_after, stamps_after)
+       values (?, ?, ?, ?, ?, 'adjust', 0, ?, 0, ?, ?, ?, ?)`,
+      [newId(), input.merchantId, card.id, input.branchId ?? null, input.staffId, input.points, input.note, time,
+        card.points + input.points, card.stamps]
+    );
+    await mutate(tx, 'update cards set points = points + ?, updated_at = ? where id = ? and merchant_id = ?', [
+      input.points,
+      time,
+      card.id,
+      input.merchantId,
+    ]);
+  });
 }
 
 export async function listCardTransactions(
@@ -752,8 +832,8 @@ export async function listTransactions(merchantId: string, limit = 8): Promise<T
 }
 
 export async function dashboardStats(merchantId: string) {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  // "today" is the shop's own day, not the server's
+  const dayStart = await startOfLocalDay(merchantId);
 
   const row = await one<Record<string, number>>(
     `select
@@ -763,7 +843,7 @@ export async function dashboardStats(merchantId: string) {
        (select count(*) from cards where merchant_id = ? and status = 'active') as cards,
        (select coalesce(sum(points), 0) from transactions
          where merchant_id = ? and created_at >= ? and type = 'earn' and points > 0) as points_today`,
-    [merchantId, merchantId, merchantId, merchantId, merchantId, startOfDay.toISOString()]
+    [merchantId, merchantId, merchantId, merchantId, merchantId, dayStart]
   );
 
   return {
@@ -887,6 +967,7 @@ export async function listMerchantsOverview(): Promise<MerchantOverview[]> {
        (select count(*) from customers c where c.merchant_id = m.id) as customer_count,
        (select count(*) from cards k where k.merchant_id = m.id) as card_count
      from merchants m
+     where m.slug is distinct from 'platform-console'
      order by m.created_at desc`
   );
 }
@@ -1012,12 +1093,14 @@ export async function updateProgram(merchantId: string, programId: string, input
 }
 
 export async function setProgramLogo(merchantId: string, programId: string, logoUrl: string | null): Promise<void> {
+  const old = await one<{ logo_url: string | null }>('select logo_url from programs where id = ? and merchant_id = ?', [programId, merchantId]);
   await run('update programs set logo_url = ?, updated_at = ? where id = ? and merchant_id = ?', [
     logoUrl,
     ts(),
     programId,
     merchantId,
   ]);
+  if (old?.logo_url && old.logo_url !== logoUrl) await releaseMedia(old.logo_url);
 }
 
 export async function deleteProgram(merchantId: string, programId: string): Promise<void> {
@@ -1027,10 +1110,12 @@ export async function deleteProgram(merchantId: string, programId: string): Prom
   );
   if (Number(cards?.total ?? 0) > 0) throw new RepoError('program_has_cards');
 
+  const old = await one<{ logo_url: string | null }>('select logo_url from programs where id = ? and merchant_id = ?', [programId, merchantId]);
   await write([
     { sql: 'delete from program_rewards where program_id = ? and merchant_id = ?', params: [programId, merchantId] },
     { sql: 'delete from programs where id = ? and merchant_id = ?', params: [programId, merchantId] },
   ]);
+  await releaseMedia(old?.logo_url);
 }
 
 export async function listProgramRewards(merchantId: string, programId: string): Promise<ProgramReward[]> {
@@ -1145,19 +1230,28 @@ export async function getCardByCode(code: string): Promise<PublicCard | null> {
   };
 }
 
+/**
+ * Finds the customer from what the cashier typed or scanned: the card number
+ * printed on the card (LY-85F71B4E1FF1, with or without the dash or "LY",
+ * any letter case) or the long code inside the QR.
+ */
 export async function findCustomerByCardCode(merchantId: string, code: string): Promise<Customer | null> {
-  const clean = (code ?? '').trim().toLowerCase();
-  if (!/^[a-f0-9]{16,64}$/.test(clean)) return null;
+  const raw = (code ?? '').trim();
+  const compact = raw.replace(/[\s-]/g, '').toUpperCase();
+  const number = /^(LY)?[0-9A-F]{6,12}$/.test(compact) ? `LY${compact.replace(/^LY/, '')}` : null;
+  const qr = /^[a-f0-9]{16,64}$/i.test(raw) ? raw.toLowerCase() : null;
+  if (!number && !qr) return null;
 
   const row = await one<Record<string, unknown>>(
     `select cu.* from cards c join customers cu on cu.id = c.customer_id and cu.merchant_id = c.merchant_id
-     where c.merchant_id = ? and lower(c.card_code) = ?`,
-    [merchantId, clean]
+     where c.merchant_id = ? and (upper(replace(c.card_number, '-', '')) = ? or lower(c.card_code) = ?)
+     limit 1`,
+    [merchantId, number ?? '', qr ?? '']
   );
   return row ? mapCustomer(row) : null;
 }
 
-function normalizePhone(input: string): string {
+export function normalizePhone(input: string): string {
   const western = input
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
@@ -1186,8 +1280,7 @@ export async function joinProgram(input: {
 
   const merchantId = found.program.merchant_id;
   const time = ts();
-  let customer = await findCustomerByPhone(merchantId, phone);
-  let created = false;
+  const customer = await findCustomerByPhone(merchantId, phone);
 
   if (customer) {
     // The public form proves nothing about who owns this number, so an existing
@@ -1196,47 +1289,62 @@ export async function joinProgram(input: {
     throw new RepoError('join.verify_required');
   }
 
-  {
-    const customerId = newId();
-    await run(
-      `insert into customers (id, merchant_id, full_name, phone, total_visits, total_spent, marketing_opt_in,
-                              auth_provider, created_at, updated_at)
-       values (?, ?, ?, ?, 0, 0, ?, 'local', ?, ?)`,
-      [customerId, merchantId, fullName, phone, input.marketingOptIn ? 1 : 0, time, time]
-    );
-    const row = await one<Record<string, unknown>>('select * from customers where id = ?', [customerId]);
-    customer = mapCustomer(row as Record<string, unknown>);
-    created = true;
+  // The customer and the card are created together: never a customer without a card.
+  let cardId: string;
+  try {
+    cardId = await withTransaction(async (tx) => {
+      const customerId = newId();
+      await mutate(
+        tx,
+        `insert into customers (id, merchant_id, full_name, phone, total_visits, total_spent, marketing_opt_in,
+                                auth_provider, created_at, updated_at)
+         values (?, ?, ?, ?, 0, 0, ?, 'local', ?, ?)`,
+        [customerId, merchantId, fullName, phone, input.marketingOptIn ? 1 : 0, time, time]
+      );
+      return insertCardTx(tx, merchantId, customerId, found.program.id, time);
+    });
+  } catch (error) {
+    // the same number sent twice at once: the second one is an existing customer
+    if (isUniqueViolation(error)) throw new RepoError('join.verify_required');
+    throw error;
   }
+  const card = await one<{ card_code: string | null }>('select card_code from cards where id = ?', [cardId]);
+  return { cardCode: card?.card_code ?? '', created: true, programName: found.program.name };
+}
 
-  const existing = await one<Record<string, unknown>>(
-    'select * from cards where merchant_id = ? and customer_id = ? and program_id = ?',
-    [merchantId, customer.id, found.program.id]
-  );
+/** Records the loyalty card made from an order, so its tracking page can link to it. */
+export async function setOrderLoyaltyCard(merchantId: string, orderId: string, cardCode: string): Promise<void> {
+  await run('update orders set loyalty_card_code = ?, updated_at = ? where id = ? and merchant_id = ?', [
+    cardCode,
+    ts(),
+    orderId,
+    merchantId,
+  ]);
+}
 
-  if (existing) {
-    const card = mapCard(existing);
-    if (!card.card_code) {
-      const code = randomCardCode();
-      await run('update cards set card_code = ?, updated_at = ? where id = ? and merchant_id = ?', [
-        code,
-        time,
-        card.id,
-        merchantId,
-      ]);
-      return { cardCode: code, created: false, programName: found.program.name };
-    }
-    return { cardCode: card.card_code, created: false, programName: found.program.name };
-  }
+/** A guest rates their own order once, after the kitchen marked it ready. */
+export async function rateOrder(rawSlug: string, trackingToken: string, rating: number): Promise<boolean> {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return false;
+  const order = await getPublicOrder(rawSlug, trackingToken);
+  if (!order || (order.status !== 'ready' && order.status !== 'served')) return false;
+  await run('insert into order_ratings (order_id, merchant_id, rating, created_at) values (?, ?, ?, ?) on conflict (order_id) do nothing', [
+    order.id,
+    order.merchant_id,
+    rating,
+    ts(),
+  ]);
+  return true;
+}
 
-  const card = await createCard(merchantId, customer.id, found.program.id);
-  return { cardCode: card.card_code ?? '', created: true, programName: found.program.name };
+export async function getOrderRating(orderId: string): Promise<number | null> {
+  const row = await one<{ rating: number }>('select rating from order_ratings where order_id = ?', [orderId]);
+  return row ? Number(row.rating) : null;
 }
 
 export async function getAppBaseUrl(): Promise<string> {
   const configured = await getPlatformSetting('app_url');
   const fromEnv = process.env.NEXT_PUBLIC_APP_URL;
-  const base = configured || fromEnv || 'http://localhost:3000';
+  const base = configured || fromEnv || vercelBaseUrl() || 'http://localhost:3000';
   return base.replace(/\/+$/, '');
 }
 
@@ -1273,6 +1381,7 @@ function mapMenuItem(row: Record<string, unknown>): MenuItem {
     description_en: (row.description_en as string) ?? null,
     price: Number(row.price ?? 0),
     image_url: (row.image_url as string) ?? null,
+    icon: (row.icon as string) ?? null,
     badge: row.badge === 'new' || row.badge === 'featured' ? row.badge : null,
     prep_minutes: row.prep_minutes === null || row.prep_minutes === undefined ? null : Number(row.prep_minutes),
     calories: row.calories === null || row.calories === undefined ? null : Number(row.calories),
@@ -1414,6 +1523,8 @@ export interface MenuItemInput {
   badge?: 'new' | 'featured' | null;
   prep_minutes?: number | null;
   calories?: number | null;
+  /** A key from lib/menu-icons, or null to use the section's icon. */
+  icon?: string | null;
 }
 
 async function assertSection(merchantId: string, sectionId: string): Promise<void> {
@@ -1434,8 +1545,8 @@ export async function createMenuItem(merchantId: string, input: MenuItemInput): 
   const itemId = newId();
   await run(
     `insert into menu_items (id, merchant_id, section_id, name_ar, name_en, description_ar, description_en, price,
-                             image_url, badge, prep_minutes, calories, is_available, sort_order, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, ?, ?, ?)`,
+                             image_url, badge, prep_minutes, calories, is_available, sort_order, created_at, updated_at, icon)
+     values (?, ?, ?, ?, ?, ?, ?, ?, null, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       itemId,
       merchantId,
@@ -1452,6 +1563,7 @@ export async function createMenuItem(merchantId: string, input: MenuItemInput): 
       Number(last?.n ?? 0) + 1,
       time,
       time,
+      input.icon ?? null,
     ]
   );
   return itemId;
@@ -1465,7 +1577,7 @@ export async function updateMenuItem(
   await run(
     `update menu_items
         set name_ar = ?, name_en = ?, description_ar = ?, description_en = ?, price = ?, badge = ?,
-            prep_minutes = ?, calories = ?, is_available = ?, updated_at = ?
+            prep_minutes = ?, calories = ?, is_available = ?, icon = ?, updated_at = ?
       where id = ? and merchant_id = ?`,
     [
       input.name_ar,
@@ -1477,6 +1589,7 @@ export async function updateMenuItem(
       input.prep_minutes ?? null,
       input.calories ?? null,
       input.is_available ? 1 : 0,
+      input.icon ?? null,
       ts(),
       itemId,
       merchantId,
@@ -1516,16 +1629,20 @@ export async function setMenuItemImage(
   itemId: string,
   imageUrl: string | null
 ): Promise<void> {
+  const old = await one<{ image_url: string | null }>('select image_url from menu_items where id = ? and merchant_id = ?', [itemId, merchantId]);
   await run('update menu_items set image_url = ?, updated_at = ? where id = ? and merchant_id = ?', [
     imageUrl,
     ts(),
     itemId,
     merchantId,
   ]);
+  if (old?.image_url && old.image_url !== imageUrl) await releaseMedia(old.image_url);
 }
 
 export async function deleteMenuItem(merchantId: string, itemId: string): Promise<void> {
+  const old = await one<{ image_url: string | null }>('select image_url from menu_items where id = ? and merchant_id = ?', [itemId, merchantId]);
   await run('delete from menu_items where id = ? and merchant_id = ?', [itemId, merchantId]);
+  await releaseMedia(old?.image_url);
 }
 
 export async function menuUrlFor(menuSlug: string | null): Promise<string> {
@@ -1543,9 +1660,9 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
   if (!slug) return null;
 
   const branch = await one<Record<string, unknown>>(
-    `select b.id, b.name, b.city, b.phone, b.menu_slug, b.merchant_id,
+    `select b.id, b.name, b.city, b.address, b.phone, b.menu_slug, b.merchant_id,
             m.name as merchant_name, m.logo_url, m.currency, m.phone as merchant_phone,
-            m.menu_theme, m.brand_color
+            m.menu_theme, m.brand_color, m.country, m.timezone
        from branches b
        join merchants m on m.id = b.merchant_id
       where b.menu_slug = ? and b.is_active = 1`,
@@ -1607,6 +1724,16 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
   }
 
   const program = await getActiveProgram(merchantId);
+  const ratingRow = await one<{ n: number; avg: number | null }>(
+    'select count(*) as n, avg(rating)::float as avg from order_ratings where merchant_id = ?',
+    [merchantId]
+  );
+  const siblings = await all<{ name: string; city: string | null; menu_slug: string }>(
+    `select name, city, menu_slug from branches
+      where merchant_id = ? and is_active = 1 and menu_slug is not null and id <> ?
+      order by created_at asc`,
+    [merchantId, String(branch.id)]
+  );
 
   return {
     merchant: {
@@ -1614,6 +1741,8 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
       name: String(branch.merchant_name),
       logo_url: (branch.logo_url as string) ?? null,
       currency: String(branch.currency),
+      country: String(branch.country ?? ''),
+      timezone: String(branch.timezone ?? 'UTC'),
       phone: (branch.merchant_phone as string) ?? null,
       menu_theme: branch.menu_theme === 'light' ? 'light' : 'dark',
       brand_color: (branch.brand_color as string) ?? null,
@@ -1624,6 +1753,7 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
       city: (branch.city as string) ?? null,
       phone: (branch.phone as string) ?? null,
       menu_slug: String(branch.menu_slug),
+      address: (branch.address as string) ?? null,
     },
     sections: sections
       .map((section) => ({
@@ -1641,6 +1771,9 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
       }))
       .filter((section) => section.items.length > 0),
     loyalty_slug: program?.join_enabled ? program.slug : null,
+    // shown once a few guests have rated, so one early rating does not stand for the shop
+    rating: ratingRow && Number(ratingRow.n) >= 3 ? { average: Number(ratingRow.avg ?? 0), count: Number(ratingRow.n) } : null,
+    other_branches: siblings,
   };
 }
 
@@ -1691,11 +1824,14 @@ function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Order {
     branch_id: String(row.branch_id),
     branch_name: (row.branch_name as string) ?? undefined,
     order_number: Number(row.order_number ?? 0),
-    mode: row.mode === 'pickup' ? 'pickup' : 'dine_in',
+    mode: row.mode === 'pickup' || row.mode === 'delivery' ? row.mode : 'dine_in',
     table_label: (row.table_label as string) ?? null,
     customer_name: (row.customer_name as string) ?? null,
     customer_phone: (row.customer_phone as string) ?? null,
     note: (row.note as string) ?? null,
+    delivery_address: (row.delivery_address as string) ?? null,
+    delivery_fee: Number(row.delivery_fee ?? 0),
+    loyalty_card_code: (row.loyalty_card_code as string) ?? null,
     status: String(row.status ?? 'new') as OrderStatus,
     total: Number(row.total ?? 0),
     created_at: String(row.created_at),
@@ -1712,6 +1848,7 @@ export interface NewOrderInput {
   customer_name: string | null;
   customer_phone: string | null;
   note: string | null;
+  delivery_address?: string | null;
   items: { item_id: string; qty: number; option_ids?: string[] }[];
 }
 
@@ -1755,6 +1892,8 @@ export async function createOrder(
         name_en: (item.name_en as string) ?? null,
         unit_price: Number(item.price ?? 0),
         qty: line.qty,
+        // each cart line keeps its own choices, so the same item twice with different options stays two lines
+        option_ids: line.option_ids ?? [],
         options: [] as { group_name: string; option_name: string; price_delta: number }[],
       };
     })
@@ -1775,7 +1914,7 @@ export async function createOrder(
   const optionById = new Map(optionRows.map((row) => [String(row.id), row]));
 
   for (const line of lines) {
-    const chosen = (wanted.find((entry) => entry.item_id === line.item_id)?.option_ids ?? [])
+    const chosen = [...new Set(line.option_ids)]
       .map((id) => optionById.get(id))
       .filter((row): row is Record<string, unknown> => Boolean(row) && String(row!.item_id) === line.item_id);
     line.options = chosen.map((row) => ({
@@ -1786,63 +1925,77 @@ export async function createOrder(
     line.unit_price = line.unit_price + chosen.reduce((sum, row) => sum + Number(row.price_delta ?? 0), 0);
   }
 
-  const total = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0);
   const settings = await getAppSettings(merchantId);
-  // "restart daily" counts only the orders placed since local midnight
-  const last =
-    settings.cashier.numbering === 'daily'
-      ? await one<{ n: number }>(
-          'select coalesce(max(order_number), 0) as n from orders where merchant_id = ? and created_at >= ?',
-          [merchantId, await startOfLocalDay(merchantId)]
-        )
-      : await one<{ n: number }>('select coalesce(max(order_number), 0) as n from orders where merchant_id = ?', [
-          merchantId,
-        ]);
+  // The delivery fee comes from the shop's settings, never from the request.
+  if (input.mode === 'delivery' && !settings.menu.deliveryEnabled) throw new RepoError('orders.deliveryOff');
+  const deliveryFee = input.mode === 'delivery' ? Math.max(0, Number(settings.menu.deliveryFee) || 0) : 0;
+  const total = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0) + deliveryFee;
+  const dayStart = settings.cashier.numbering === 'daily' ? await startOfLocalDay(merchantId) : null;
   const orderId = newId();
-  const number = Number(last?.n ?? 0) + 1;
   // The public tracking page is opened with this token, never by guessing numbers.
   const trackingToken = randomBytes(16).toString('hex');
   const time = ts();
   // the shop can let new orders go straight to the kitchen board
   const initialStatus = settings.cashier.autoAccept ? 'preparing' : 'new';
 
-  await run(
-    `insert into orders (id, merchant_id, branch_id, order_number, mode, table_label, customer_name, customer_phone,
-                         note, status, total, tracking_token, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      orderId,
-      merchantId,
-      input.branch_id,
-      number,
-      input.mode,
-      input.table_label,
-      input.customer_name,
-      input.customer_phone,
-      input.note,
-      initialStatus,
-      total,
-      trackingToken,
-      time,
-      time,
-    ]
-  );
-
-  for (const line of lines) {
-    const orderItemId = newId();
-    await run(
-      `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty)
-       values (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [orderItemId, merchantId, orderId, line.item_id, line.name_ar, line.name_en, line.unit_price, line.qty]
+  // One transaction for the order and all its lines. The advisory lock makes two
+  // orders of the same shop take their numbers one after the other, so two
+  // orders placed at the same moment never share a number (daily or running).
+  const number = await withTransaction(async (tx) => {
+    await mutate(tx, 'select pg_advisory_xact_lock(hashtext(?::text))', [`order-number:${merchantId}`]);
+    const last = dayStart
+      ? await selectOne<{ n: number }>(
+          tx,
+          'select coalesce(max(order_number), 0) as n from orders where merchant_id = ? and created_at >= ?',
+          [merchantId, dayStart]
+        )
+      : await selectOne<{ n: number }>(tx, 'select coalesce(max(order_number), 0) as n from orders where merchant_id = ?', [
+          merchantId,
+        ]);
+    const next = Number(last?.n ?? 0) + 1;
+    await mutate(
+      tx,
+      `insert into orders (id, merchant_id, branch_id, order_number, mode, table_label, customer_name, customer_phone,
+                           note, status, total, tracking_token, delivery_address, delivery_fee, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        orderId,
+        merchantId,
+        input.branch_id,
+        next,
+        input.mode,
+        input.table_label,
+        input.customer_name,
+        input.customer_phone,
+        input.note,
+        initialStatus,
+        total,
+        trackingToken,
+        input.mode === 'delivery' ? input.delivery_address ?? null : null,
+        deliveryFee,
+        time,
+        time,
+      ]
     );
-    for (const option of line.options) {
-      await run(
-        `insert into order_item_options (id, merchant_id, order_id, order_item_id, group_name, option_name, price_delta)
-         values (?, ?, ?, ?, ?, ?, ?)`,
-        [newId(), merchantId, orderId, orderItemId, option.group_name, option.option_name, option.price_delta]
+    for (const line of lines) {
+      const orderItemId = newId();
+      await mutate(
+        tx,
+        `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty)
+         values (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [orderItemId, merchantId, orderId, line.item_id, line.name_ar, line.name_en, line.unit_price, line.qty]
       );
+      for (const option of line.options) {
+        await mutate(
+          tx,
+          `insert into order_item_options (id, merchant_id, order_id, order_item_id, group_name, option_name, price_delta)
+           values (?, ?, ?, ?, ?, ?, ?)`,
+          [newId(), merchantId, orderId, orderItemId, option.group_name, option.option_name, option.price_delta]
+        );
+      }
     }
-  }
+    return next;
+  });
 
   return { id: orderId, order_number: number, tracking_token: trackingToken };
 }
@@ -1852,7 +2005,7 @@ async function attachItems(rows: Record<string, unknown>[]): Promise<Order[]> {
   const ids = rows.map((row) => String(row.id));
   const items = (
     await all<Record<string, unknown>>(
-      `select * from order_items where order_id in (${ids.map(() => '?').join(',')}) order by rowid asc`,
+      `select * from order_items where order_id in (${ids.map(() => '?').join(',')}) order by seq asc`,
       ids
     )
   ).map(mapOrderItem);
@@ -1876,11 +2029,12 @@ export async function listLiveOrders(merchantId: string, branchId?: string | nul
   return attachItems(rows);
 }
 
-export async function listFinishedOrders(merchantId: string, limit = 20): Promise<Order[]> {
+export async function listFinishedOrders(merchantId: string, limit = 20, branchId?: string | null): Promise<Order[]> {
   const rows = await all<Record<string, unknown>>(
     `select o.*, b.name as branch_name, m.currency from orders o join branches b on b.id = o.branch_id join merchants m on m.id = o.merchant_id
-      where o.merchant_id = ? and o.status in ('served','cancelled') order by o.updated_at desc limit ?`,
-    [merchantId, limit]
+      where o.merchant_id = ? and o.status in ('served','cancelled') ${branchId ? 'and o.branch_id = ?' : ''}
+      order by o.updated_at desc limit ?`,
+    branchId ? [merchantId, branchId, limit] : [merchantId, limit]
   );
   return attachItems(rows);
 }
@@ -1903,7 +2057,7 @@ export async function getOrderById(merchantId: string, orderId: string): Promise
   );
   const [order] = await attachItems(rows);
   if (!order) return null;
-  return { ...order, currency: String(rows[0].currency ?? 'SAR'), merchant_name: String(rows[0].merchant_name) };
+  return { ...order, currency: String(rows[0].currency ?? 'EGP'), merchant_name: String(rows[0].merchant_name) };
 }
 
 /**
@@ -1925,12 +2079,24 @@ export async function setOrderStatus(
     ]);
     if (!row) return false;
   }
+  const time = ts();
   await run('update orders set status = ?, updated_at = ? where id = ? and merchant_id = ?', [
     status,
-    ts(),
+    time,
     orderId,
     merchantId,
   ]);
+  // the table's order is done: its open waiter calls are done too
+  if (status === 'served' || status === 'cancelled') {
+    await run(
+      `update waiter_calls w set status = 'done', done_at = ?
+         from orders o
+        where o.id = ? and o.merchant_id = ? and o.table_label is not null
+          and w.merchant_id = o.merchant_id and w.branch_id = o.branch_id and w.table_label = o.table_label
+          and w.status = 'open'`,
+      [time, orderId, merchantId]
+    );
+  }
   return true;
 }
 
@@ -1952,7 +2118,7 @@ export async function getPublicOrder(rawSlug: string, trackingToken: string): Pr
   );
   if (!row) return null;
   const items = (
-    await all<Record<string, unknown>>('select * from order_items where order_id = ? order by rowid asc', [String(row.id)])
+    await all<Record<string, unknown>>('select * from order_items where order_id = ? order by seq asc', [String(row.id)])
   ).map(mapOrderItem);
   const [withOptions] = await attachOrderOptions(String(row.merchant_id), [mapOrder(row, items)]);
   return {
@@ -2115,6 +2281,7 @@ export interface AlertRow {
   type: string;
   title: string;
   body: string | null;
+  params: string | null;
   severity: 'info' | 'warning' | 'critical';
   is_read: boolean;
   created_at: string;
@@ -2124,7 +2291,7 @@ export interface AlertRow {
 
 export async function listAlerts(merchantId: string, limit = 20): Promise<AlertRow[]> {
   const rows = await all<Record<string, unknown>>(
-    `select id, type, title, body, severity, is_read, created_at, related_card_id, related_customer_id
+    `select id, type, title, body, params, severity, is_read, created_at, related_card_id, related_customer_id
      from alerts where merchant_id = ? order by created_at desc limit ?`,
     [merchantId, limit]
   );
@@ -2133,6 +2300,7 @@ export async function listAlerts(merchantId: string, limit = 20): Promise<AlertR
     type: String(row.type),
     title: String(row.title),
     body: (row.body as string) ?? null,
+    params: (row.params as string) ?? null,
     severity: (row.severity as AlertRow['severity']) ?? 'info',
     is_read: Number(row.is_read) === 1,
     created_at: String(row.created_at),
@@ -2234,16 +2402,15 @@ export async function listBranchTables(merchantId: string, branchId: string): Pr
 
 /** Replaces the branch's table list with the labels the owner typed. */
 export async function saveBranchTables(merchantId: string, branchId: string, labels: string[]): Promise<void> {
-  await run('delete from branch_tables where merchant_id = ? and branch_id = ?', [merchantId, branchId]);
+  // replace the whole list at once: a failure halfway keeps the old tables
   const time = ts();
-  let order = 0;
-  for (const label of labels) {
-    order += 1;
-    await run(
-      'insert into branch_tables (id, merchant_id, branch_id, label, sort_order, is_active, created_at) values (?, ?, ?, ?, ?, 1, ?)',
-      [newId(), merchantId, branchId, label, order, time]
-    );
-  }
+  await write([
+    { sql: 'delete from branch_tables where merchant_id = ? and branch_id = ?', params: [merchantId, branchId] },
+    ...labels.map((label, index) => ({
+      sql: 'insert into branch_tables (id, merchant_id, branch_id, label, sort_order, is_active, created_at) values (?, ?, ?, ?, ?, 1, ?)',
+      params: [newId(), merchantId, branchId, label, index + 1, time],
+    })),
+  ]);
 }
 
 export async function createWaiterCall(
@@ -2268,14 +2435,16 @@ export async function createWaiterCall(
 }
 
 export async function listOpenWaiterCalls(
-  merchantId: string
+  merchantId: string,
+  branchId?: string | null
 ): Promise<{ id: string; table_label: string | null; created_at: string; branch_name: string }[]> {
   const rows = await all<Record<string, unknown>>(
     `select w.id, w.table_label, w.created_at, b.name as branch_name
        from waiter_calls w join branches b on b.id = w.branch_id
-      where w.merchant_id = ? and w.status = 'open'
+      where w.merchant_id = ? and w.status = 'open' and w.created_at >= ? ${branchId ? 'and w.branch_id = ?' : ''}
       order by w.created_at desc limit 20`,
-    [merchantId]
+    // a call nobody closed for an hour is stale: it no longer shows
+    branchId ? [merchantId, new Date(Date.now() - 3_600_000).toISOString(), branchId] : [merchantId, new Date(Date.now() - 3_600_000).toISOString()]
   );
   return rows.map((row) => ({
     id: String(row.id),
@@ -2406,7 +2575,7 @@ export async function planPriceMap(currency: string): Promise<Map<string, number
 }
 
 export async function setPlanPrice(planId: string, currency: string, price: number): Promise<void> {
-  await run('insert or replace into plan_prices (plan_id, currency, price) values (?, ?, ?)', [
+  await run('insert into plan_prices (plan_id, currency, price) values (?, ?, ?) on conflict (plan_id, currency) do update set price = excluded.price', [
     planId,
     currency.toUpperCase(),
     price,
@@ -2511,7 +2680,7 @@ export async function savePlansAdmin(plans: PlanAdminInput[], currencies: string
         });
       } else {
         statements.push({
-          sql: 'insert or replace into plan_prices (plan_id, currency, price) values (?, ?, ?)',
+          sql: 'insert into plan_prices (plan_id, currency, price) values (?, ?, ?) on conflict (plan_id, currency) do update set price = excluded.price',
           params: [plan.id, entry.code, entry.value],
         });
       }

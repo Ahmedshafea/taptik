@@ -1,7 +1,9 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createOrder, getPublicMenu, RepoError } from '@/lib/repo';
+import { createOrder, getAppSettings, getPublicMenu, joinProgram, normalizePhone, RepoError, setOrderLoyaltyCard } from '@/lib/repo';
+import { isValidPhone } from '@/lib/phone';
+import { EXISTING_CARD } from '@/lib/order-card';
 import { limitPublic } from '@/lib/guard';
 
 export type OrderState = { error?: string | null };
@@ -18,6 +20,8 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   if (!allowed.ok) return { error: allowed.message };
   const menu = await getPublicMenu(slug);
   if (!menu) return { error: 'orders.branchMissing' };
+  // the switch in menu settings is enforced here too, not only by hiding the button
+  if (!(await getAppSettings(menu.merchant.id)).menu.ordersEnabled) return { error: 'orders.ordersOff' };
 
   let lines: Line[] = [];
   try {
@@ -36,13 +40,22 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   }
   if (lines.length === 0) return { error: 'orders.empty' };
 
-  const mode = String(formData.get('mode') ?? 'dine_in') === 'pickup' ? 'pickup' : 'dine_in';
+  const rawMode = String(formData.get('mode') ?? 'dine_in');
+  const mode = rawMode === 'pickup' || rawMode === 'delivery' ? rawMode : 'dine_in';
   const table = String(formData.get('table_label') ?? '').trim();
-  const name = String(formData.get('customer_name') ?? '').trim();
-  const phone = String(formData.get('customer_phone') ?? '').trim();
-  const note = String(formData.get('note') ?? '').trim();
+  const name = String(formData.get('customer_name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  const phone = String(formData.get('customer_phone') ?? '').trim().slice(0, 30);
+  const address = String(formData.get('delivery_address') ?? '').trim().slice(0, 300);
+  const note = String(formData.get('note') ?? '').trim().slice(0, 500);
+  // The guest ticked "make me a loyalty card": the same name and phone make the card.
+  const wantsCard = formData.get('loyalty') === 'on' && Boolean(menu.loyalty_slug);
 
   if (mode === 'dine_in' && !table) return { error: 'orders.tableRequired' };
+  if (mode === 'delivery' || wantsCard) {
+    if (name.length < 2) return { error: 'orders.nameRequired' };
+    if (!isValidPhone(menu.merchant.country, normalizePhone(phone))) return { error: 'orders.phoneRequired' };
+  }
+  if (mode === 'delivery' && address.length < 5) return { error: 'orders.addressRequired' };
 
   let created: { id: string; order_number: number; tracking_token: string };
   try {
@@ -53,11 +66,27 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
       customer_name: name || null,
       customer_phone: phone || null,
       note: note || null,
+      delivery_address: mode === 'delivery' ? address : null,
       items: lines,
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: error.code };
     throw error;
+  }
+
+  // The order is placed whatever happens here. A number already on file gets no
+  // card link (anyone can type a phone number); the cashier finds that card.
+  if (wantsCard && menu.loyalty_slug) {
+    try {
+      const card = await joinProgram({ slug: menu.loyalty_slug, fullName: name, phone, marketingOptIn: false });
+      if (card.cardCode) await setOrderLoyaltyCard(menu.merchant.id, created.id, card.cardCode);
+    } catch (error) {
+      if (error instanceof RepoError && error.code === 'join.verify_required') {
+        await setOrderLoyaltyCard(menu.merchant.id, created.id, EXISTING_CARD);
+      } else if (!(error instanceof RepoError)) {
+        console.error('[order] loyalty card from order failed', error);
+      }
+    }
   }
 
   redirect(`/m/${encodeURIComponent(slug)}/order/${created.tracking_token}`);

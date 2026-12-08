@@ -1,18 +1,29 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = [
-  '/login',
-  '/signup',
-  '/forgot-password',
-  '/reset-password',
-  '/invite',
-  '/auth',
-  '/join',
-  '/card',
-  '/m',
-  '/api',
-  '/sw.js',
-  '/manifest.webmanifest',
+/**
+ * Screens that need a signed-in account. Only these send a visitor without a
+ * session to the login page; every other path is public, and a path that
+ * doesn't exist gets a real 404 instead of a login redirect.
+ */
+const PROTECTED_PREFIXES = [
+  '/admin',
+  '/alerts',
+  '/billing',
+  '/branches',
+  '/cashier',
+  '/customers',
+  '/dashboard',
+  '/digest',
+  '/log',
+  '/menu',
+  '/messages',
+  '/orders',
+  '/programs',
+  '/settings',
+  '/staff',
+  '/onboarding',
+  '/receipt',
+  '/print',
 ];
 const SESSION_COOKIE = 'loyalty_session';
 
@@ -23,12 +34,12 @@ const SESSION_COOKIE = 'loyalty_session';
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
-  const isPublic = PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  const isProtected = PROTECTED_PREFIXES.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
-  if (!hasSession && !isPublic && pathname !== '/') {
+  if (!hasSession && isProtected) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    url.search = pathname === '/' ? '' : `?next=${encodeURIComponent(pathname)}`;
+    url.search = `?next=${encodeURIComponent(pathname)}`;
     return NextResponse.redirect(url);
   }
 
@@ -36,5 +47,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 };

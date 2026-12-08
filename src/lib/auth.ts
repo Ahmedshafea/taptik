@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { isPlatformConsole } from '@/lib/platform';
 import { redirect } from 'next/navigation';
 import { getMerchant, getSessionUser, getStaffByUserId } from './repo';
 import type { Merchant, Role, Staff, UserRecord } from './types';
@@ -54,6 +55,11 @@ export function homeForRole(role: Role) {
   return role === 'cashier' ? '/cashier' : '/dashboard';
 }
 
+/** Where a signed-in person lands: platform admins open the admin console. */
+export function homeForStaff(staff: { role: Role; is_platform_admin: boolean }) {
+  return staff.is_platform_admin ? '/admin' : homeForRole(staff.role);
+}
+
 export async function requireUser(): Promise<UserRecord> {
   const user = await currentUser();
   if (!user) redirect('/login');
@@ -74,6 +80,8 @@ export async function requireApp() {
 
 export async function requireRole(roles: Role[]) {
   const context = await requireApp();
+  // The admin-only account has no restaurant screens.
+  if (isPlatformConsole(context.merchant)) redirect('/admin');
   if (!roles.includes(context.staff.role)) redirect(homeForRole(context.staff.role));
   return context;
 }

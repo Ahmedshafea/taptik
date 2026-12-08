@@ -33,7 +33,7 @@ export default async function SettingsPage() {
         </Link>
       </div>
 
-      <SettingsForm merchant={merchant} locale={locale} effectiveColor={brandColorFor(merchant)} />
+      <SettingsForm merchant={merchant} locale={locale} effectiveColor={await brandColorFor(merchant)} />
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { currentUser } from '@/lib/auth';
-import { getMerchant, getStaffByUserId } from '@/lib/repo';
-import { BranchForm, MerchantForm } from './forms';
+import { completeOnboarding, ensureDefaultBranch, getMerchant, getStaffByUserId } from '@/lib/repo';
+import { MerchantForm } from './forms';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,13 @@ export default async function OnboardingPage() {
 
   if (merchant?.onboarding_completed) redirect('/dashboard');
 
-  const step = merchant ? 2 : 1;
+  // Accounts made before onboarding became one step can be left half done:
+  // finish them here instead of asking for a branch.
+  if (merchant) {
+    await ensureDefaultBranch(merchant.id);
+    await completeOnboarding(merchant.id);
+    redirect('/dashboard');
+  }
 
   return (
     <div className="space-y-5">
@@ -26,29 +32,7 @@ export default async function OnboardingPage() {
         <h1 className="text-xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
-
-      <div className="flex items-center gap-2 text-xs">
-        <span
-          className={`flex-1 rounded-full px-3 py-1 text-center ${
-            step === 1 ? 'bg-primary text-primary-foreground' : 'bg-accent text-accent-foreground'
-          }`}
-        >
-          1. {t('step1')}
-        </span>
-        <span
-          className={`flex-1 rounded-full px-3 py-1 text-center ${
-            step === 2 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
-          }`}
-        >
-          2. {t('step2')}
-        </span>
-      </div>
-
-      {step === 1 ? (
-        <MerchantForm defaultName={user.full_name ?? ''} locale={locale} />
-      ) : (
-        <BranchForm merchantName={merchant?.name ?? ''} />
-      )}
+      <MerchantForm defaultName={user.full_name ?? ''} locale={locale} />
     </div>
   );
 }

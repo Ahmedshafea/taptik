@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { currentUser, homeForRole } from '@/lib/auth';
+import { currentUser, homeForStaff } from '@/lib/auth';
 import { getStaffByUserId } from '@/lib/repo';
 import SignupForm from './signup-form';
 
@@ -13,7 +13,7 @@ export default async function SignupPage() {
   const user = await currentUser();
   if (user) {
     const staff = await getStaffByUserId(user.id);
-    redirect(staff ? homeForRole(staff.role) : '/onboarding');
+    redirect(staff ? homeForStaff(staff) : '/onboarding');
   }
 
   return (

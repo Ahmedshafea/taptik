@@ -1,5 +1,4 @@
-import { all, mutate, newId, nowIso, run, selectOne, withTransaction } from './db';
-import type { Database } from 'sql.js';
+import { all, mutate, newId, nowIso, run, selectOne, withTransaction, type Tx } from './db';
 import { verifyPassword } from './password';
 import { refreshAlerts } from './alerts';
 import { cashierBlockReason } from './billing/entitlements';
@@ -135,8 +134,8 @@ interface CardRow {
   customer_name: string;
 }
 
-function queueWalletSync(db: Database, merchantId: string, cardId: string, reason: string) {
-  mutate(
+async function queueWalletSync(db: Tx, merchantId: string, cardId: string, reason: string) {
+  await mutate(
     db,
     `insert into wallet_sync_queue (id, merchant_id, card_id, platform, reason, status, created_at)
      values (?, ?, ?, 'google', ?, 'queued', ?)`,
@@ -152,14 +151,14 @@ function pointsPerUnit(program: ProgramRow): number {
   return 1;
 }
 
-function runOperation(
-  db: Database,
+async function runOperation(
+  db: Tx,
   actor: CashierActor,
   kind: OperationKind,
   input: EarnInput | RedeemInput
-): OperationSummary {
+): Promise<OperationSummary> {
   // 1. the cashier, and the branch they belong to
-  const staff = selectOne<{ id: string; role: string; branch_id: string | null; status: string }>(
+  const staff = await selectOne<{ id: string; role: string; branch_id: string | null; status: string }>(
     db,
     'select id, role, branch_id, status from staff where id = ? and merchant_id = ?',
     [actor.staffId, actor.merchantId]
@@ -169,7 +168,7 @@ function runOperation(
   let branchId = staff.branch_id;
   if (staff.role === 'cashier') {
     if (!branchId) throw new Refused('cashier_branch_required');
-    const branch = selectOne<{ id: string; is_active: number }>(
+    const branch = await selectOne<{ id: string; is_active: number }>(
       db,
       'select id, is_active from branches where id = ? and merchant_id = ?',
       [branchId, actor.merchantId]
@@ -177,7 +176,7 @@ function runOperation(
     if (!branch) throw new Refused('cashier_branch_required');
     if (!branch.is_active) throw new Refused('branch_inactive');
   } else if (branchId) {
-    const branch = selectOne<{ id: string }>(
+    const branch = await selectOne<{ id: string }>(
       db,
       'select id from branches where id = ? and merchant_id = ? and is_active = 1',
       [branchId, actor.merchantId]
@@ -190,7 +189,7 @@ function runOperation(
   if (!branchId && staff.role !== 'cashier') {
     const chosen = actor.branchId ?? null;
     if (chosen) {
-      const branch = selectOne<{ id: string; merchant_id: string; is_active: number }>(
+      const branch = await selectOne<{ id: string; merchant_id: string; is_active: number }>(
         db,
         'select id, merchant_id, is_active from branches where id = ?',
         [chosen]
@@ -200,12 +199,12 @@ function runOperation(
       if (!branch.is_active) throw new Refused('branch_inactive');
       branchId = chosen;
     } else {
-      const active = selectOne<{ id: string }>(
+      const active = await selectOne<{ id: string }>(
         db,
         'select id from branches where merchant_id = ? and is_active = 1 order by created_at asc limit 1',
         [actor.merchantId]
       );
-      const count = selectOne<{ total: number }>(
+      const count = await selectOne<{ total: number }>(
         db,
         'select count(*) as total from branches where merchant_id = ? and is_active = 1',
         [actor.merchantId]
@@ -216,19 +215,20 @@ function runOperation(
   }
 
   // 2. the card, scoped to this merchant
-  const card = selectOne<CardRow>(
+  const card = await selectOne<CardRow>(
     db,
     `select c.id, c.card_number, c.customer_id, c.program_id, c.points, c.stamps, c.status,
             c.welcome_granted, cu.full_name as customer_name
      from cards c
      join customers cu on cu.id = c.customer_id and cu.merchant_id = c.merchant_id
-     where c.id = ? and c.merchant_id = ?`,
+     where c.id = ? and c.merchant_id = ?
+     for update of c`,
     [input.cardId, actor.merchantId]
   );
   if (!card) throw new Refused('card_not_found');
   if (card.status !== 'active') throw new Refused('card_not_active');
 
-  const program = selectOne<ProgramRow>(
+  const program = await selectOne<ProgramRow>(
     db,
     `select id, type, currency_per_point, points_per_currency, stamps_required, reward_title,
             reward_cost_points, min_minutes_between_stamps, max_invoice_amount, invoice_required,
@@ -252,7 +252,7 @@ function runOperation(
     // 3. minimum interval on this card
     const interval = Number(program.min_minutes_between_stamps) || 0;
     if (interval > 0) {
-      const last = selectOne<{ created_at: string }>(
+      const last = await selectOne<{ created_at: string }>(
         db,
         `select created_at from transactions
          where merchant_id = ? and card_id = ? and type = 'earn'
@@ -270,7 +270,7 @@ function runOperation(
     // 4. invoice number
     if (program.invoice_required && !invoice) throw new Refused('invoice_required');
     if (invoice) {
-      const used = selectOne<{ id: string }>(
+      const used = await selectOne<{ id: string }>(
         db,
         'select id from transactions where merchant_id = ? and invoice_number = ?',
         [actor.merchantId, invoice]
@@ -286,7 +286,7 @@ function runOperation(
       if (!approval || !approval.email || !approval.password) {
         throw new Refused('needs_approval', { maxAmount: max });
       }
-      const manager = selectOne<{ id: string; role: string; status: string; password_hash: string }>(
+      const manager = await selectOne<{ id: string; role: string; status: string; password_hash: string }>(
         db,
         `select s.id, s.role, s.status, u.password_hash
          from staff s join users u on u.id = s.user_id
@@ -315,7 +315,7 @@ function runOperation(
     const newPoints = Number(card.points) + points + welcome;
     const newStamps = Number(card.stamps) + stamps;
 
-    mutate(
+    await mutate(
       db,
       `insert into transactions (id, merchant_id, card_id, branch_id, staff_id, type, amount, points,
                                  stamps, note, invoice_number, approved_by_staff_id, created_at,
@@ -338,20 +338,20 @@ function runOperation(
         newStamps,
       ]
     );
-    mutate(
+    await mutate(
       db,
       `update cards set points = ?, stamps = ?, balance = balance + ?, welcome_granted = 1,
                         last_visit_at = ?, updated_at = ?
        where id = ? and merchant_id = ?`,
       [newPoints, newStamps, amount, time, time, card.id, actor.merchantId]
     );
-    mutate(
+    await mutate(
       db,
       `update customers set total_visits = total_visits + 1, total_spent = total_spent + ?, updated_at = ?
        where id = ? and merchant_id = ?`,
       [amount, time, card.customer_id, actor.merchantId]
     );
-    queueWalletSync(db, actor.merchantId, card.id, 'earn');
+    await queueWalletSync(db, actor.merchantId, card.id, 'earn');
 
     const required = isStamps ? Number(program.stamps_required ?? 0) : Number(program.reward_cost_points);
     return {
@@ -386,7 +386,7 @@ function runOperation(
   } else {
     const requested = (input as RedeemInput).rewardId;
     if (requested) {
-      const reward = selectOne<{ id: string; title: string; cost_points: number }>(
+      const reward = await selectOne<{ id: string; title: string; cost_points: number }>(
         db,
         `select id, title, cost_points from program_rewards
          where id = ? and merchant_id = ? and program_id = ? and is_active = 1`,
@@ -408,7 +408,7 @@ function runOperation(
   const newPoints = isStamps ? Number(card.points) : Number(card.points) - cost;
   const newStamps = isStamps ? Number(card.stamps) - cost : Number(card.stamps);
 
-  mutate(
+  await mutate(
     db,
     `insert into transactions (id, merchant_id, card_id, branch_id, staff_id, type, amount, points,
                                stamps, note, created_at, points_after, stamps_after)
@@ -427,12 +427,12 @@ function runOperation(
       newStamps,
     ]
   );
-  mutate(
+  await mutate(
     db,
     `update cards set points = ?, stamps = ?, updated_at = ? where id = ? and merchant_id = ?`,
     [newPoints, newStamps, time, card.id, actor.merchantId]
   );
-  queueWalletSync(db, actor.merchantId, card.id, 'redeem');
+  await queueWalletSync(db, actor.merchantId, card.id, 'redeem');
 
   return {
     kind: 'redeem',

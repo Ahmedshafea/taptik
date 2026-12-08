@@ -8,6 +8,8 @@ import { ConfirmSubmit } from '@/components/confirm-submit';
 import { ActionMenu, ActionMenuItem } from '@/components/ui/action-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { IconPicker } from '@/components/icon-picker';
+import { menuIcon } from '@/lib/menu-icons';
 import type { MenuSectionWithItems } from '@/lib/types';
 import {
   addSectionAction,
@@ -19,40 +21,9 @@ import {
 
 const EMPTY: MenuState = {};
 
-const ICON_KEYS = [
-  'coffee',
-  'cold',
-  'tea',
-  'food',
-  'sandwich',
-  'dessert',
-  'salad',
-  'grill',
-  'pizza',
-  'breakfast',
-  'other',
-] as const;
-
-function IconSelect({ defaultValue, id }: { defaultValue?: string | null; id: string }) {
+function IconSelect({ defaultValue }: { defaultValue?: string | null; id: string }) {
   const t = useTranslations('menu');
-  const labels = t.raw('icons') as Record<string, string>;
-  return (
-    <div className="field">
-      <Label htmlFor={id}>{t('sectionIcon')}</Label>
-      <select
-        id={id}
-        name="icon"
-        defaultValue={defaultValue ?? 'other'}
-        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-      >
-        {ICON_KEYS.map((key) => (
-          <option key={key} value={key}>
-            {labels[key] ?? key}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
+  return <IconPicker defaultValue={defaultValue ?? 'other'} label={t('sectionIcon')} />;
 }
 
 function Feedback({ state }: { state: MenuState }) {
@@ -80,6 +51,14 @@ function SectionRow({ section }: { section: MenuSectionWithItems }) {
   return (
     <li className="rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+        {(() => {
+          const SectionIcon = menuIcon(section.icon ?? 'other');
+          return (
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden>
+              <SectionIcon className="h-[18px] w-[18px]" />
+            </span>
+          );
+        })()}
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-sm font-semibold">
             {section.name_ar}

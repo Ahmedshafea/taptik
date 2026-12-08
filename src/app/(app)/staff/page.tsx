@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { InviteDialog } from './invite-dialog';
-import { deleteStaffAction, saveStaffRolesAction, setStaffStatusAction } from './actions';
+import { deleteStaffAction, saveStaffRolesAction, setStaffStatusAction, staffAccessLinkAction } from './actions';
+import { LinkMaker } from '@/components/link-maker';
 import { ConfirmSubmit } from '@/components/confirm-submit';
 
 export const dynamic = 'force-dynamic';
@@ -100,7 +101,18 @@ export default async function StaffPage() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        {!isSelf && (row.status === 'invited' || (staff.role === 'owner' && row.status === 'active' && row.user_id)) &&
+                        (row.role !== 'owner' || staff.role === 'owner') ? (
+                          <LinkMaker
+                            action={staffAccessLinkAction}
+                            id={row.id}
+                            label={row.status === 'invited' ? t('inviteLink') : t('resetLink')}
+                            note={row.status === 'invited' ? t('inviteLinkNote') : t('resetLinkNote')}
+                            copyLabel={t('copyLink')}
+                            copiedLabel={t('copied')}
+                          />
+                        ) : null}
                         {!isSelf && row.status !== 'invited' ? (
                           <form action={setStaffStatusAction}>
                             <input type="hidden" name="id" value={row.id} />

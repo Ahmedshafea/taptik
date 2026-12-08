@@ -3,7 +3,13 @@
 import { revalidatePath } from 'next/cache';
 import { currentUser, requirePlatformAdmin } from '@/lib/auth';
 import { PRODUCT_KEYS, PRODUCT_LABELS } from '@/lib/product';
-import { saveLogo } from '@/lib/uploads';
+import { releaseMedia, saveLogo } from '@/lib/uploads';
+import { createPasswordReset, getAppBaseUrl, getPlatformSetting } from '@/lib/repo';
+import { deliverMail } from '@/lib/email';
+import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
+import { one } from '@/lib/db';
+import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import {
   createPlatformLink,
@@ -69,6 +75,7 @@ export async function saveProductIdentityAction(_prev: AdminState, formData: For
   await setPlatformValue({ key: PRODUCT_KEYS.taglineEn, label: PRODUCT_LABELS.taglineEn, value: field('tagline_en'), userId: user.id });
 
   const file = formData.get('logo');
+  const oldLogo = await getPlatformSetting(PRODUCT_KEYS.logoUrl);
   if (file instanceof File && file.size > 0) {
     try {
       const url = await saveLogo(file, 'brand');
@@ -82,6 +89,8 @@ export async function saveProductIdentityAction(_prev: AdminState, formData: For
   } else if (String(formData.get('remove_logo') ?? '') !== '') {
     await setPlatformValue({ key: PRODUCT_KEYS.logoUrl, label: PRODUCT_LABELS.logoUrl, value: null, userId: user.id });
   }
+  // the previous brand logo goes once nothing uses it
+  if (oldLogo && oldLogo !== (await getPlatformSetting(PRODUCT_KEYS.logoUrl))) await releaseMedia(oldLogo);
 
   revalidatePath('/', 'layout');
   revalidatePath('/admin/brand');
@@ -258,4 +267,50 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
   revalidatePath('/billing');
   revalidatePath('/settings');
   return { ok: true };
+}
+
+/**
+ * Email through a Gmail account (app password) until a domain is verified on
+ * Resend. An empty password field keeps the stored one; "remove" clears both.
+ */
+export async function saveMailAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin();
+  if (String(formData.get('remove') ?? '') === '1') {
+    await deletePlatformSetting('smtp_user');
+    await deletePlatformSetting('smtp_pass');
+  } else {
+    const address = String(formData.get('smtp_user') ?? '').trim();
+    const pass = String(formData.get('smtp_pass') ?? '').replace(/\s+/g, '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) redirect('/admin?mail=bad_address#mail');
+    if (!pass && !(await getPlatformSetting('smtp_pass'))) redirect('/admin?mail=no_pass#mail');
+    await savePlatformSetting({ key: 'smtp_user', label: 'Gmail (SMTP)', value: address, isSecret: false, userId: user.id });
+    if (pass) await savePlatformSetting({ key: 'smtp_pass', label: 'Gmail app password', value: pass, isSecret: true, userId: user.id });
+  }
+  revalidatePath('/admin');
+  redirect('/admin?mail=saved#mail');
+}
+
+/** Sends a short test message to the signed-in admin. */
+export async function testMailAction(): Promise<void> {
+  const { user } = await requirePlatformAdmin();
+  const result = await deliverMail({
+    to: user.email,
+    subject: 'تجربة البريد / Email test',
+    text: 'لو الرسالة دي وصلتك، الإيميلات من المنصة شغالة.\nIf you got this, email from the platform works.',
+  });
+  redirect(`/admin?mail=${result.sent ? 'test_ok' : `test_failed_${result.reason}`}#mail`);
+}
+
+/** One-hour reset link for a restaurant owner, for the admin to send by hand. */
+export async function ownerResetLinkAction(_prev: LinkState, formData: FormData): Promise<LinkState> {
+  await requirePlatformAdmin();
+  const t = await getTranslations('admin');
+  const owner = await one<{ user_id: string }>(
+    `select user_id from staff where merchant_id = ? and role = 'owner' and status = 'active' and user_id is not null
+      order by created_at asc limit 1`,
+    [String(formData.get('id') ?? '')]
+  );
+  if (!owner) return { error: t('noOwnerAccount') };
+  const token = await createPasswordReset(owner.user_id);
+  return { link: `${(await getAppBaseUrl()).replace(/\/$/, '')}/reset-password/${token}` };
 }

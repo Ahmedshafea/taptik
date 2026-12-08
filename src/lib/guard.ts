@@ -11,6 +11,6 @@ export type GuardResult = { ok: true } | { ok: false; message: string };
 export async function limitPublic(bucket: string, options: LimitOptions, extraKey?: string): Promise<GuardResult> {
   const ip = clientIp(await headers());
   const key = extraKey ? `${ip}|${extraKey}` : ip;
-  const result = hit(bucket, key, options);
+  const result = await hit(bucket, key, options);
   return result.ok ? { ok: true } : { ok: false, message: RATE_MESSAGE_AR };
 }

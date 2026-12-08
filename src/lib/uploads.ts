@@ -1,14 +1,15 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { one, run } from './db';
 
 /**
- * Logos are stored as files under data/uploads and served back through
- * /api/media/<file>. No cloud storage, no key: the folder travels with the
- * project like the database does.
+ * Uploaded images (logos, menu item photos) are kept in the database table
+ * `media_files` and served back through /api/media/<name>. Serverless hosts
+ * such as Vercel have no lasting disk, and the images are small (1.5 MB cap),
+ * so one table keeps every deployment self-contained with no extra keys.
  */
 
-export const UPLOAD_DIR = path.join(process.cwd(), 'data', 'uploads');
 export const MAX_LOGO_BYTES = 1_500_000;
+/** Header pictures are wide photos, so they get a little more room. */
+export const MAX_COVER_BYTES = 2_500_000;
 
 const EXTENSIONS: Record<string, 'png' | 'jpg'> = {
   'image/png': 'png',
@@ -21,49 +22,72 @@ export function sniffImageType(bytes: Buffer): 'png' | 'jpg' | null {
   return null;
 }
 
-/** Saves an uploaded logo and returns the public URL to store in the database. */
-export async function saveLogo(file: File, prefix: string): Promise<string> {
+/** Saves an uploaded image and returns the public URL to store in the database. */
+export async function saveLogo(file: File, prefix: string, maxBytes = MAX_LOGO_BYTES): Promise<string> {
   const declared = EXTENSIONS[file.type];
   if (!declared) throw new Error('logo_type');
-  if (file.size > MAX_LOGO_BYTES) throw new Error('logo_too_large');
+  if (file.size > maxBytes) throw new Error('logo_too_large');
 
   const bytes = Buffer.from(await file.arrayBuffer());
   const real = sniffImageType(bytes);
   if (!real) throw new Error('logo_type');
 
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-  const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}.${real}`;
-  fs.writeFileSync(path.join(UPLOAD_DIR, name), bytes);
+  const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${real}`;
+  await run('insert into media_files (name, content_type, bytes) values (?, ?, ?)', [name, uploadContentType(name), bytes]);
   return `/api/media/${name}`;
 }
 
-/** Resolves a stored /api/media URL to a file on disk, refusing anything else. */
-export function mediaFile(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const match = /^\/api\/media\/([a-zA-Z0-9._-]+)$/.exec(url.trim());
-  if (!match) return null;
-  const file = path.join(UPLOAD_DIR, match[1]);
-  if (!file.startsWith(UPLOAD_DIR + path.sep)) return null;
-  return fs.existsSync(file) ? file : null;
+/**
+ * Deletes an uploaded image once nothing points at it any more (called after
+ * a picture is replaced or removed). It is kept if any logo, menu photo, cover
+ * or platform setting still mentions it, so shared pictures are never lost.
+ * Failures are ignored: an orphan picture costs a little space, nothing else.
+ */
+export async function releaseMedia(url: string | null | undefined): Promise<void> {
+  const name = nameFromUrl(url?.split('?')[0]);
+  if (!name) return;
+  const pattern = `%${name}%`;
+  await run(
+    `delete from media_files where name = ?
+       and not exists (select 1 from merchants where logo_url like ? or app_settings like ?)
+       and not exists (select 1 from programs where logo_url like ?)
+       and not exists (select 1 from menu_items where image_url like ?)
+       and not exists (select 1 from platform_settings where value like ?)`,
+    [name, pattern, pattern, pattern, pattern, pattern]
+  ).catch(() => undefined);
 }
 
-export function safeUploadName(name: string): string | null {
+function nameFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const match = /^\/api\/media\/([a-zA-Z0-9._-]+)$/.exec(url.trim());
+  return match && !match[1]!.includes('..') ? match[1]! : null;
+}
+
+/** The stored bytes for a /api/media URL, or null. */
+export async function readMedia(url: string | null | undefined): Promise<Buffer | null> {
+  const name = nameFromUrl(url);
+  return name ? readMediaByName(name) : null;
+}
+
+export async function readMediaByName(name: string): Promise<Buffer | null> {
   if (!/^[a-zA-Z0-9._-]+$/.test(name) || name.includes('..')) return null;
-  const file = path.join(UPLOAD_DIR, name);
-  return fs.existsSync(file) ? file : null;
+  const row = await one<{ bytes: Buffer }>('select bytes from media_files where name = ?', [name]);
+  return row ? Buffer.from(row.bytes) : null;
 }
 
 export function uploadContentType(name: string): string {
   if (name.endsWith('.png')) return 'image/png';
   if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+  if (name.endsWith('.webp')) return 'image/webp';
+  // drawings that ship with the demo menu; uploads are still PNG/JPEG only
+  if (name.endsWith('.svg')) return 'image/svg+xml';
   return 'application/octet-stream';
 }
 
 /** Reads a logo for embedding in a PDF. */
-export function logoForPdf(url: string | null | undefined): { bytes: Buffer; type: 'png' | 'jpg' } | null {
-  const file = mediaFile(url);
-  if (!file) return null;
-  const bytes = fs.readFileSync(file);
+export async function logoForPdf(url: string | null | undefined): Promise<{ bytes: Buffer; type: 'png' | 'jpg' } | null> {
+  const bytes = await readMedia(url);
+  if (!bytes) return null;
   const type = sniffImageType(bytes);
   return type ? { bytes, type } : null;
 }

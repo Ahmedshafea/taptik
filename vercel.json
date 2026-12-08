@@ -8,5 +8,8 @@
       "path": "/api/cron/billing",
       "schedule": "0 5 * * *"
     }
+  ],
+  "regions": [
+    "fra1"
   ]
 }

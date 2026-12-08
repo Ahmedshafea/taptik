@@ -4,7 +4,9 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { SESSION_COOKIE, requireUser } from '@/lib/auth';
-import { deleteOtherSessions, deleteSessionForUser, deleteSession } from '@/lib/repo';
+import { deleteOtherSessions, deleteSessionForUser, deleteSession, setUserPassword } from '@/lib/repo';
+import { hashPassword, verifyPassword } from '@/lib/password';
+import { checkPassword, passwordErrorKey } from '@/lib/password-policy';
 
 /** Ends one of the signed-in user's own sessions. Ending the current one signs out. */
 export async function revokeSessionAction(formData: FormData): Promise<void> {
@@ -26,4 +28,24 @@ export async function revokeOtherSessionsAction(): Promise<void> {
   const current = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
   await deleteOtherSessions(user.id, current);
   revalidatePath('/settings/sessions');
+}
+
+export type PasswordState = { ok?: boolean; error?: string | null };
+
+/** Changes the signed-in user's password; the current one is required. Other sessions end. */
+export async function changePasswordAction(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
+  const user = await requireUser();
+  const currentPassword = String(formData.get('current') ?? '');
+  const next = String(formData.get('password') ?? '');
+  const confirm = String(formData.get('confirm') ?? '');
+
+  if (!verifyPassword(currentPassword, user.password_hash)) return { error: 'password.wrongCurrent' };
+  if (next !== confirm) return { error: 'password.mismatch' };
+  const problem = checkPassword(next, user.email);
+  if (problem) return { error: passwordErrorKey(problem) };
+
+  await setUserPassword(user.id, hashPassword(next));
+  const current = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
+  await deleteOtherSessions(user.id, current);
+  return { ok: true };
 }

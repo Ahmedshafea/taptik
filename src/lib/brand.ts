@@ -1,7 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import zlib from 'node:zlib';
-import { UPLOAD_DIR } from './uploads';
+import { readMedia } from './uploads';
 
 /**
  * The customer menu wears the merchant's own colours. The colour comes from
@@ -186,25 +184,12 @@ export function dominantColorOfPng(bytes: Buffer): string | null {
   return readableAccent(`#${hex(best.r)}${hex(best.g)}${hex(best.b)}`);
 }
 
-/** Resolves a stored /api/media/<file> URL to bytes, refusing anything else. */
-function readStoredMedia(url: string | null): Buffer | null {
-  if (!url) return null;
-  const match = /^\/api\/media\/([a-zA-Z0-9._-]+)$/.exec(url.trim());
-  if (!match) return null;
-  const file = path.join(UPLOAD_DIR, match[1]);
-  if (!fs.existsSync(file)) return null;
-  try {
-    return fs.readFileSync(file);
-  } catch {
-    return null;
-  }
-}
 
 /** Shop colour, then the logo's colour, then the default. Never throws. */
-export function brandColorFor(merchant: { brand_color: string | null; logo_url: string | null }): string {
+export async function brandColorFor(merchant: { brand_color: string | null; logo_url: string | null }): Promise<string> {
   if (isBrandColor(merchant.brand_color)) return normaliseHex(merchant.brand_color);
   try {
-    const bytes = readStoredMedia(merchant.logo_url);
+    const bytes = await readMedia(merchant.logo_url);
     if (bytes) {
       const fromLogo = dominantColorOfPng(bytes);
       if (fromLogo) return fromLogo;

@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { clearSessionCookie, currentUser, homeForRole, SESSION_COOKIE, setSessionCookie } from '@/lib/auth';
-import { hashPassword, verifyPassword } from '@/lib/password';
+import { hashPassword } from '@/lib/password';
 import { checkPassword, passwordErrorKey } from '@/lib/password-policy';
 import {
   acceptInvite,
@@ -17,12 +17,11 @@ import {
   findUserById,
   getAppBaseUrl,
   getInviteByToken,
-  getPlatformSetting,
   getStaffByUserId,
   RepoError,
   setUserPassword,
 } from '@/lib/repo';
-import { sendEmail } from '@/lib/email';
+import { deliverMail } from '@/lib/email';
 import { limitPublic } from '@/lib/guard';
 import type { Role } from '@/lib/types';
 
@@ -48,19 +47,12 @@ export async function requestResetAction(_prev: ResetRequestState, formData: For
   const token = await createPasswordReset(user.id);
   const link = `${await getAppBaseUrl()}/reset-password/${token}`;
 
-  const apiKey = (await getPlatformSetting('resend_api_key')) || process.env.RESEND_API_KEY || null;
-  if (apiKey) {
-    const fromEmail =
-      (await getPlatformSetting('resend_from_email')) || process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-    const result = await sendEmail({
-      to: user.email,
-      from: fromEmail,
-      subject: 'إعادة تعيين كلمة المرور',
-      text: `افتح الرابط ده عشان تحدد كلمة مرور جديدة. الرابط صالح لمدة ساعة ولمرة واحدة:\n${link}`,
-      apiKey,
-    });
-    if (result.sent) return { ok: true, link: null };
-  }
+  const result = await deliverMail({
+    to: user.email,
+    subject: 'إعادة تعيين كلمة المرور',
+    text: `افتح الرابط ده عشان تحدد كلمة مرور جديدة. الرابط صالح لمدة ساعة ولمرة واحدة:\n${link}`,
+  });
+  if (result.sent) return { ok: true, link: null };
 
   // No email went out. The link is never shown to whoever typed the address:
   // that would let anyone reset anyone's password. It is written to the server
@@ -83,27 +75,6 @@ export async function resetPasswordAction(_prev: ResetState, formData: FormData)
   await setUserPassword(userId, hashPassword(password));
   await deleteSessionsForUser(userId);
   redirect('/login?reset=1');
-}
-
-export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const email = String(formData.get('email') ?? '').trim();
-  const password = String(formData.get('password') ?? '');
-
-  if (!email || !password) return { error: 'auth.invalidCredentials' };
-
-  const user = await findUserByEmail(email);
-  if (!user || !verifyPassword(password, user.password_hash)) {
-    return { error: 'auth.invalidCredentials' };
-  }
-
-  const staff = await getStaffByUserId(user.id);
-  if (staff && staff.status === 'disabled') return { error: 'errors.account_disabled' };
-
-  const token = await createSession(user.id);
-  await setSessionCookie(token);
-
-  if (!staff) redirect('/onboarding');
-  redirect(homeForRole(staff.role));
 }
 
 export async function signupAction(_prev: FormState, formData: FormData): Promise<FormState> {
