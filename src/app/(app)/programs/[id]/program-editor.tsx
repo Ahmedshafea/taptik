@@ -1,5 +1,6 @@
 'use client';
 
+import { shrinkInputFile } from '@/lib/client-image';
 import { useActionState, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, Trash2 } from 'lucide-react';
@@ -253,10 +254,10 @@ export function ProgramEditor({
                   id="logo"
                   name="logo"
                   type="file"
-                  accept="image/png,image/jpeg"
+                  accept="image/png,image/jpeg,image/webp"
                   className="block w-full text-sm"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
+                  onChange={async (event) => {
+                    const file = await shrinkInputFile(event.currentTarget, 1000);
                     if (!file) return;
                     setRemoveLogo(false);
                     setLogoPreview(URL.createObjectURL(file));

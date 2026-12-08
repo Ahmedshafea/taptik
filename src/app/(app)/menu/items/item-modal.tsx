@@ -1,5 +1,6 @@
 'use client';
 
+import { shrinkInputFile } from '@/lib/client-image';
 import { formatMoney } from '@/lib/format';
 
 import Link from 'next/link';
@@ -110,14 +111,15 @@ export function ItemModal({
               <input
                 type="file"
                 name="image"
-                accept="image/png,image/jpeg"
+                accept="image/png,image/jpeg,image/webp"
                 className="absolute inset-0 cursor-pointer opacity-0"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  // checked here too: a file over the host's request limit never reaches the server
+                onChange={async (event) => {
+                  const input = event.currentTarget;
+                  // shrunk in the browser first; still checked, so a file over the host's limit never reaches the server
+                  const file = await shrinkInputFile(input, 1000);
                   if (file && file.size > 4_000_000) {
                     window.alert(t('imageTooLarge'));
-                    event.target.value = '';
+                    input.value = '';
                     return;
                   }
                   if (file) {

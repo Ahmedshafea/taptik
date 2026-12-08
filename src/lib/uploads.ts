@@ -13,14 +13,30 @@ export const MAX_LOGO_BYTES = 4_000_000;
 /** Header pictures are wide photos, so they get a little more room. */
 export const MAX_COVER_BYTES = 4_000_000;
 
-const EXTENSIONS: Record<string, 'png' | 'jpg'> = {
+const EXTENSIONS: Record<string, 'png' | 'jpg' | 'webp'> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
+  'image/webp': 'webp',
 };
 
-export function sniffImageType(bytes: Buffer): 'png' | 'jpg' | null {
+/**
+ * Where the server cannot re-encode pictures (Cloudflare Workers has no
+ * sharp), it keeps what the browser already shrank, up to this size. Browsers
+ * shrink every picture before upload (src/lib/client-image.ts), so a normal
+ * photo arrives at 100-300 KB.
+ */
+const MAX_STORED_AS_IS_BYTES = 1_500_000;
+
+export function sniffImageType(bytes: Buffer): 'png' | 'jpg' | 'webp' | null {
   if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
+  if (
+    bytes.length > 12 &&
+    bytes.toString('ascii', 0, 4) === 'RIFF' &&
+    bytes.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'webp';
+  }
   return null;
 }
 
@@ -34,20 +50,41 @@ export async function saveLogo(file: File, prefix: string, maxBytes = MAX_LOGO_B
   const real = sniffImageType(bytes);
   if (!real) throw new Error('logo_type');
 
-  const stored = await compressImage(bytes, prefix === 'cover' ? 1600 : 1000);
-  const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.webp`;
+  const compressed = await compressImage(bytes, prefix === 'cover' ? 1600 : 1000);
+  let stored: Buffer;
+  let extension: string;
+  if (compressed) {
+    stored = compressed;
+    extension = 'webp';
+  } else {
+    if (bytes.length > MAX_STORED_AS_IS_BYTES) throw new Error('logo_too_large');
+    stored = bytes;
+    extension = real;
+  }
+  const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${extension}`;
   await run('insert into media_files (name, content_type, bytes) values (?, ?, ?)', [name, uploadContentType(name), stored]);
   return `/api/media/${name}`;
 }
 
+/** True on Cloudflare Workers, where native modules such as sharp cannot load. */
+function onWorkers(): boolean {
+  return typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+}
+
 /**
- * Every upload is re-encoded before it is stored: at most `maxSide` pixels on
- * its long side, WebP at quality 80 (transparency kept). A 2.5 MB phone photo
- * comes out around 100-250 KB, so pictures can't fill the database. Images
- * larger than 40 megapixels are refused rather than decoded.
+ * Re-encodes an upload where sharp is available (Node hosts): at most
+ * `maxSide` pixels on its long side, WebP at quality 80 (transparency kept).
+ * Images larger than 40 megapixels are refused rather than decoded. Returns
+ * null where sharp cannot run; the caller then keeps the browser's copy.
  */
-async function compressImage(bytes: Buffer, maxSide: number): Promise<Buffer> {
-  const sharp = (await import('sharp')).default;
+async function compressImage(bytes: Buffer, maxSide: number): Promise<Buffer | null> {
+  if (onWorkers()) return null;
+  let sharp: typeof import('sharp').default;
+  try {
+    sharp = (await import('sharp')).default;
+  } catch {
+    return null;
+  }
   try {
     return await sharp(bytes, { limitInputPixels: 40_000_000 })
       .rotate() // honour the phone's orientation flag before it is dropped
@@ -111,5 +148,5 @@ export async function logoForPdf(url: string | null | undefined): Promise<{ byte
   const bytes = await readMedia(url);
   if (!bytes) return null;
   const type = sniffImageType(bytes);
-  return type ? { bytes, type } : null;
+  return type === 'png' || type === 'jpg' ? { bytes, type } : null;
 }

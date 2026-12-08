@@ -412,7 +412,9 @@ export interface RenewalRun {
 
 function outboxDir() {
   // Serverless hosts only allow writing to the temp folder; the database row is the real record there.
-  if (process.env.VERCEL === '1') return path.join(os.tmpdir(), 'outbox');
+  if (process.env.VERCEL === '1' || (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers')) {
+    return path.join(os.tmpdir(), 'outbox');
+  }
   return path.join(process.cwd(), 'data', 'outbox');
 }
 
@@ -501,9 +503,14 @@ export async function runRenewals(now = new Date()): Promise<RenewalRun[]> {
       `بعد انتهاء الاشتراك فيه ${7} أيام سماح، وبعدها شاشة الكاشير بتقف. بيانات العملاء والأرصدة بتفضل زي ما هي.`,
     ].join('\n');
 
-    fs.mkdirSync(outboxDir(), { recursive: true });
     const file = path.join(outboxDir(), `billing-${sub.merchant_id.slice(0, 8)}-${now.toISOString().slice(0, 10)}.txt`);
-    fs.writeFileSync(file, `To: ${owner?.email ?? '(owner email missing)'}\nSubject: ${subject}\n\n${bodyText}\n`, 'utf8');
+    try {
+      fs.mkdirSync(outboxDir(), { recursive: true });
+      fs.writeFileSync(file, `To: ${owner?.email ?? '(owner email missing)'}\nSubject: ${subject}\n\n${bodyText}\n`, 'utf8');
+    } catch (writeError) {
+      // best effort: Workers may have no disk; the database row is the record
+      console.warn('[billing] could not write the local copy', writeError);
+    }
 
     let emailed = false;
     if (owner?.email) {

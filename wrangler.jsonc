@@ -1,0 +1,13 @@
+// Cloudflare Workers settings (OpenNext). Build with `npm run cf:build`.
+// Secrets (DATABASE_URL, CRON_SECRET) are set in the Cloudflare dashboard,
+// never here. A Hyperdrive binding named HYPERDRIVE is used when present.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "menuos",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "vars": { "DB_POOL_MAX": "1" },
+  "observability": { "enabled": true }
+}

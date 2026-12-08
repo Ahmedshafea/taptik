@@ -13,16 +13,37 @@ import { drawLine, drawParagraph, measureText, type BidiFonts } from './pdf-text
  */
 
 const FONTS_DIR = path.join(process.cwd(), 'assets', 'fonts');
+const FONT_NAMES = { regular: 'NotoSansArabic-Regular.ttf', bold: 'NotoSansArabic-Bold.ttf' } as const;
 
-let cachedFonts: { regular: Buffer; bold: Buffer } | null = null;
+let cachedFonts: { regular: Uint8Array; bold: Uint8Array } | null = null;
 
-function fontFiles() {
-  if (!cachedFonts) {
+type AssetsContext = { env?: { ASSETS?: { fetch(input: string): Promise<Response> } } };
+
+/**
+ * The two Arabic fonts. Read from assets/fonts on Node hosts. Cloudflare
+ * Workers has no project folder, so there they come from the copies served
+ * under /fonts (public/fonts), through the Worker's static-assets binding.
+ */
+async function fontFiles(): Promise<{ regular: Uint8Array; bold: Uint8Array }> {
+  if (cachedFonts) return cachedFonts;
+  const onWorkers = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+  if (!onWorkers) {
     cachedFonts = {
-      regular: fs.readFileSync(path.join(FONTS_DIR, 'NotoSansArabic-Regular.ttf')),
-      bold: fs.readFileSync(path.join(FONTS_DIR, 'NotoSansArabic-Bold.ttf')),
+      regular: fs.readFileSync(path.join(FONTS_DIR, FONT_NAMES.regular)),
+      bold: fs.readFileSync(path.join(FONTS_DIR, FONT_NAMES.bold)),
     };
+    return cachedFonts;
   }
+  const context = (globalThis as Record<symbol, unknown>)[Symbol.for('__cloudflare-context__')] as AssetsContext | undefined;
+  const assets = context?.env?.ASSETS;
+  if (!assets) throw new Error('fonts_unavailable');
+  const load = async (name: string) => {
+    const response = await assets.fetch(`https://assets.local/fonts/${name}`);
+    if (!response.ok) throw new Error('fonts_unavailable');
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  const [regular, bold] = await Promise.all([load(FONT_NAMES.regular), load(FONT_NAMES.bold)]);
+  cachedFonts = { regular, bold };
   return cachedFonts;
 }
 
@@ -47,7 +68,7 @@ const A5 = { width: 420, height: 595 };
 const STAND = { width: 595, height: 420 };
 
 export async function buildPosterPdf(input: PosterInput): Promise<Uint8Array> {
-  const fonts = fontFiles();
+  const fonts = await fontFiles();
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
 

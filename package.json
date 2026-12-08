@@ -15,7 +15,10 @@
     "billing": "node scripts/billing.mjs",
     "admin:grant": "node scripts/grant-admin.mjs",
     "admin:create": "node scripts/create-platform-admin.mjs",
-    "db:check": "node scripts/check-migrations.mjs"
+    "db:check": "node scripts/check-migrations.mjs",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "overrides": {
     "postcss": "8.5.34"
@@ -48,6 +51,7 @@
     "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.20.20",
     "@types/node": "^22.10.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
@@ -57,6 +61,7 @@
     "postcss": "8.5.34",
     "tailwindcss": "^3.4.17",
     "tailwindcss-animate": "^1.0.7",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "wrangler": "^4.171.1"
   }
 }

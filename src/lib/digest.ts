@@ -171,9 +171,13 @@ export async function buildDigest(merchantId: string, dayKey?: string, now = new
   };
 }
 
+function onWorkers(): boolean {
+  return typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+}
+
 export function outboxDir(): string {
   // Serverless hosts only allow writing to the temp folder; the database row is the real record there.
-  if (process.env.VERCEL === '1') return path.join(os.tmpdir(), 'outbox');
+  if (process.env.VERCEL === '1' || onWorkers()) return path.join(os.tmpdir(), 'outbox');
   return path.join(process.cwd(), 'data', 'outbox');
 }
 
@@ -201,17 +205,21 @@ export async function runDigest(merchantId: string, opts: { dayKey?: string; for
     return { merchantId, dayKey: day, outboxPath: existing.outbox_path ?? '', status: 'skipped', recipient: built.recipient };
   }
 
-  // 1. the local copy, always
+  // 1. a local copy where the host has a disk (best effort: Workers may have none)
   const dir = outboxDir();
-  fs.mkdirSync(dir, { recursive: true });
   const slug = built.data.merchantName.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40) || merchantId.slice(0, 8);
   const file = path.join(dir, `${day}-${slug}.txt`);
-  fs.writeFileSync(
-    file,
-    `To: ${built.recipient ?? '(owner email missing)'}\nSubject: ${built.subject}\n\n${built.text}\n`,
-    'utf8'
-  );
-  fs.writeFileSync(path.join(dir, `${day}-${slug}.html`), built.html, 'utf8');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      file,
+      `To: ${built.recipient ?? '(owner email missing)'}\nSubject: ${built.subject}\n\n${built.text}\n`,
+      'utf8'
+    );
+    fs.writeFileSync(path.join(dir, `${day}-${slug}.html`), built.html, 'utf8');
+  } catch (writeError) {
+    console.warn('[digest] could not write the local copy', writeError);
+  }
 
   // 2. Email, only when a provider is set up (Gmail SMTP or Resend)
   let status: DigestRun['status'] = 'written';

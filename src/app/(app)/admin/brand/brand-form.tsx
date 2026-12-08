@@ -1,5 +1,6 @@
 'use client';
 
+import { shrinkInputFile } from '@/lib/client-image';
 import { useActionState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/input';
@@ -70,7 +71,8 @@ export function BrandForm({
               id="logo"
               name="logo"
               type="file"
-              accept="image/png,image/jpeg"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => void shrinkInputFile(event.currentTarget, 1000)}
               className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs file:me-2 file:rounded file:border-0 file:bg-accent file:px-2 file:py-1 file:text-xs"
             />
             <p className="mt-1 text-[11px] text-muted-foreground">{t('brandLogoHint')}</p>

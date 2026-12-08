@@ -12,3 +12,8 @@ data/*.db
 data/*.db.tmp
 data/uploads/
 data/
+
+# Cloudflare Workers build output
+.open-next
+.wrangler
+.dev.vars
