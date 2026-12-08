@@ -9,5 +9,8 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "vars": { "DB_POOL_MAX": "1" },
+  // Hyperdrive config "menuos-db" (Supabase session pooler, port 5432, caching off
+  // so orders and points are always read fresh)
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "1b78c1e795224e7baa6b02c3bb9c3757" }],
   "observability": { "enabled": true }
 }
