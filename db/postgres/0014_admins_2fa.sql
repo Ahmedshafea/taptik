@@ -3,8 +3,12 @@
 -- A platform admin is "full" (everything) or "support" (helps shops: no money,
 -- plans, settings or deleting).
 alter table staff add column if not exists admin_role text not null default 'full';
-alter table staff drop constraint if exists staff_admin_role_check;
-alter table staff add constraint staff_admin_role_check check (admin_role in ('full', 'support'));
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'staff_admin_role_check') then
+    alter table staff add constraint staff_admin_role_check check (admin_role in ('full', 'support'));
+  end if;
+end $$;
 
 -- Two-step sign-in with an authenticator app (TOTP). The secret is kept while
 -- setting up and switched on once a code from the app matches. Recovery codes
@@ -31,7 +35,8 @@ do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'menuos_app') then
     grant select, insert, update, delete on login_challenges to menuos_app;
-    drop policy if exists app_all on login_challenges;
-    create policy app_all on login_challenges for all to menuos_app using (true) with check (true);
+    if not exists (select 1 from pg_policies where tablename = 'login_challenges' and policyname = 'app_all') then
+      create policy app_all on login_challenges for all to menuos_app using (true) with check (true);
+    end if;
   end if;
 end $$;
