@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Check } from 'lucide-react';
 import { currentUser, homeForStaff } from '@/lib/auth';
@@ -57,13 +56,14 @@ function Phone({ src, alt, className = '', eager = false }: { src: string; alt: 
 }
 
 export default async function LandingPage() {
+  // The landing page is public for everyone, signed in or not. A session only
+  // changes the header: the account's own name and the door to their app.
   const user = await currentUser();
-  if (user) {
-    const staff = await getStaffByUserId(user.id);
-    redirect(staff ? homeForStaff(staff) : '/onboarding');
-  }
+  const staff = user ? await getStaffByUserId(user.id) : null;
+  const homeHref = staff ? homeForStaff(staff) : '/onboarding';
 
   const t = await getTranslations('landing');
+  const tNav = await getTranslations('nav');
   const locale = await getLocale();
   const plans = await listPlans();
   const texts = await getLandingTexts(locale);
@@ -107,12 +107,32 @@ export default async function LandingPage() {
           </nav>
           <div className="flex items-center gap-2">
             <LocaleSwitcher />
-            <Link href="/login" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-[#4a5b58] hover:text-[#10201e] sm:block">
-              {t('nav.login')}
-            </Link>
-            <Link href="/signup" className="whitespace-nowrap rounded-lg bg-primary px-3.5 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90">
-              {t('nav.start')}
-            </Link>
+            {user ? (
+              <>
+                <span
+                  data-testid="landing-account-name"
+                  className="max-w-[6.5rem] truncate text-sm font-semibold text-[#10201e] sm:max-w-[11rem]"
+                >
+                  {user.full_name || user.email}
+                </span>
+                <Link
+                  href={homeHref}
+                  data-testid="landing-account-home"
+                  className="whitespace-nowrap rounded-lg bg-primary px-3.5 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90"
+                >
+                  {!staff ? t('nav.start') : staff.is_platform_admin ? tNav('admin') : tNav('dashboard')}
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-[#4a5b58] hover:text-[#10201e] sm:block">
+                  {t('nav.login')}
+                </Link>
+                <Link href="/signup" className="whitespace-nowrap rounded-lg bg-primary px-3.5 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90">
+                  {t('nav.start')}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
