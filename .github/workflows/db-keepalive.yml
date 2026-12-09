@@ -25,5 +25,6 @@ jobs:
             echo "::error::Add the DATABASE_URL repository secret first."
             exit 1
           fi
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tAc "select count(*) from merchants" > /dev/null
+          # psql does not understand driver options such as pgbouncer=true
+          psql "${DATABASE_URL%%\?*}?sslmode=require" -v ON_ERROR_STOP=1 -tAc "select count(*) from merchants" > /dev/null
           echo "Database answered."

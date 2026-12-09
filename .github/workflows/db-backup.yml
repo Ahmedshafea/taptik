@@ -58,8 +58,11 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          # Options meant for the app's driver (pgbouncer=true and the like) are
+          # not understood by pg_dump: keep the address alone, with TLS required.
+          BASE_URL="${DATABASE_URL%%\?*}"
           # Session-mode pooler (5432) instead of transaction mode (6543).
-          SESSION_URL="${DATABASE_URL/:6543\//:5432/}"
+          SESSION_URL="${BASE_URL/:6543\//:5432/}?sslmode=require"
           STAMP="$(date -u +%Y-%m-%d)"
           echo "STAMP=$STAMP" >> "$GITHUB_ENV"
           # The app role reads through row-level security policies, so the dump
