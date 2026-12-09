@@ -13,6 +13,7 @@ import { one } from '@/lib/db';
 import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import { logAdmin } from '@/lib/admin-audit';
+import { parsePlanTrialInput } from '@/lib/billing/trial';
 import { BILLING_KEYS, parseReminderDays } from '@/lib/platform-config';
 import { cleanTexts, getLandingContent, LANDING_KEY, LANDING_TEXT_FIELDS } from '@/lib/landing-content';
 import {
@@ -196,9 +197,9 @@ function readPlan(formData: FormData, prefix: string, isNew: boolean): ReadPlan 
   if (!Number.isInteger(sort) || sort < 0) return { ok: false, error: 'admin.planErrSort' };
 
   // blank follows the platform trial, 0 means no trial on this plan, a number is that many days
-  const trialText = field('trial');
-  const trial = trialText === '' ? null : Number(trialText);
-  if (trial !== null && (!Number.isInteger(trial) || trial < 0 || trial > 90)) return { ok: false, error: 'admin.planErrTrial' };
+  const parsedTrial = parsePlanTrialInput(field('trial'));
+  if (parsedTrial.kind === 'invalid') return { ok: false, error: 'admin.planErrTrial' };
+  const trial = parsedTrial.kind === 'days' ? parsedTrial.days : null;
 
   // ticked boxes arrive as several values; an older form sent one comma list
   const features = [...new Set(formData.getAll(`${prefix}features`).flatMap((value) => String(value).split(',')))]

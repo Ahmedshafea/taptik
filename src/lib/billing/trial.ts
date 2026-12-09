@@ -53,3 +53,29 @@ export function resolveTrial(platform: PlatformTrial, planTrialDays: number | nu
 export function resolveTrialDays(platform: PlatformTrial, planTrialDays: number | null | undefined): number {
   return resolveTrial(platform, planTrialDays).days;
 }
+
+/**
+ * Arabic-Indic (٠-٩) and Persian (۰-۹) digits as plain 0-9. A phone with an Arabic
+ * keyboard types these, and a number field hands them over as an empty value,
+ * which used to be read as "follow the platform" instead of the 0 the admin typed.
+ */
+export function normalizeDigits(raw: string): string {
+  return raw
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+export type PlanTrialInput = { kind: 'inherit' } | { kind: 'days'; days: number } | { kind: 'invalid' };
+
+/**
+ * What the admin typed in a plan's trial field: nothing means follow the platform,
+ * a whole number from 0 to 90 is that many days (0 is no trial), anything else is
+ * refused so a typo is never saved as "follow the platform".
+ */
+export function parsePlanTrialInput(raw: unknown): PlanTrialInput {
+  const text = normalizeDigits(String(raw ?? '')).trim();
+  if (text === '') return { kind: 'inherit' };
+  if (!/^\d{1,3}$/.test(text)) return { kind: 'invalid' };
+  const n = Number(text);
+  return n > MAX_TRIAL_DAYS ? { kind: 'invalid' } : { kind: 'days', days: n };
+}

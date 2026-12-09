@@ -6,6 +6,7 @@ import { requirePlatformAdmin } from '@/lib/auth';
 import { logAdmin } from '@/lib/admin-audit';
 import { all, nowIso, run } from '@/lib/db';
 import { startTrial } from '@/lib/billing/service';
+import { normalizeDigits, parsePlanTrialInput } from '@/lib/billing/trial';
 import { BILLING_KEYS, getBillingConfig } from '@/lib/platform-config';
 import { listPlansAdmin, savePlatformSetting } from '@/lib/repo';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
@@ -19,7 +20,7 @@ function done(msg: string): never {
 }
 
 const days = (raw: FormDataEntryValue | null, max = 90) => {
-  const n = Math.round(Number(raw ?? 0));
+  const n = Math.round(Number(normalizeDigits(String(raw ?? '0'))));
   return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0;
 };
 
@@ -36,13 +37,19 @@ export async function saveTrialSettingsAction(formData: FormData): Promise<void>
   const platformDays = days(formData.get('days'));
   if (enabled && platformDays < 1) done('bad_days');
 
+  // read every plan's field first: one unreadable entry saves nothing, so a typo can
+  // never turn into "follow the platform" on that plan
+  const overrides: Record<string, number | null> = {};
+  for (const plan of plans) {
+    const parsed = parsePlanTrialInput(formData.get(`plan_days_${plan.id}`));
+    if (parsed.kind === 'invalid') done('bad_plan_days');
+    overrides[plan.id] = parsed.kind === 'days' ? parsed.days : null;
+  }
+
   await savePlatformSetting({ key: BILLING_KEYS.trialEnabled, label: 'Free trial for new shops (1 on, 0 off)', value: enabled ? '1' : '0', isSecret: false, userId: user.id });
   await savePlatformSetting({ key: BILLING_KEYS.trialDays, label: 'Free trial days for new shops', value: String(platformDays), isSecret: false, userId: user.id });
 
-  const overrides: Record<string, number | null> = {};
   for (const plan of plans) {
-    const raw = String(formData.get(`plan_days_${plan.id}`) ?? '').trim();
-    overrides[plan.id] = raw === '' ? null : days(raw);
     await run('update plans set trial_days = ? where id = ?', [overrides[plan.id], plan.id]);
   }
   const scope = String(formData.get('trial_scope') ?? '') === 'all' ? 'all' : 'plan';

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { resolveTrial, type PlatformTrial } from '@/lib/billing/trial';
+import { normalizeDigits, resolveTrial, type PlatformTrial } from '@/lib/billing/trial';
 
 type Row = { id: string; name: string; hidden: boolean; override: number | null };
 
@@ -97,21 +97,21 @@ export function PlansTrialEditor({ rows, platform }: { rows: Row[]; platform: Pl
               <span className="flex flex-wrap items-center gap-3 text-sm">
                 <label className="flex items-center gap-2">
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
                     name={`plan_days_${row.id}`}
-                    min={0}
-                    max={90}
+                    maxLength={3}
                     dir="ltr"
                     value={overrides[row.id] ?? ''}
-                    placeholder="—"
+                    placeholder={t('trialInheritPlaceholder')}
                     data-testid={`trial-override-${row.id}`}
-                    onChange={(event) =>
-                      setOverrides((list) => ({
-                        ...list,
-                        [row.id]: event.target.value.trim() === '' ? null : Math.max(0, Math.min(90, Number(event.target.value) || 0)),
-                      }))
-                    }
-                    className="h-9 w-20 rounded-md border bg-background px-2 text-sm"
+                    onChange={(event) => {
+                      // Arabic-Indic digits count as digits; anything else is dropped as it is typed
+                      const digits = normalizeDigits(event.target.value).replace(/\D/g, '');
+                      setOverrides((list) => ({ ...list, [row.id]: digits === '' ? null : Math.min(90, Number(digits)) }));
+                    }}
+                    className="h-9 w-24 rounded-md border bg-background px-2 text-sm"
                   />
                   {t('daysWord')}
                 </label>

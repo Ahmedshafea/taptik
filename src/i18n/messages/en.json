@@ -881,6 +881,7 @@
       "ended": "Trial ended; the shop is waiting for activation again.",
       "pick_plan": "Tick at least one plan, or switch the trial off.",
       "bad_days": "Enter a valid number of days.",
+      "bad_plan_days": "A plan's trial days must be a number from 0 to 90, or blank. Nothing was saved.",
       "none_selected": "No shops match that choice."
     },
     "trialTitle": "Free trial",
@@ -1003,6 +1004,7 @@
     "trialResolvedPlatform": "Platform setting ({n})",
     "trialResolvedPlan": "Plan override ({n})",
     "trialClearAll": "Follow the platform setting on every plan",
+    "trialInheritPlaceholder": "Platform",
     "trialOverrideHint": "Blank follows the platform setting, 0 means no trial, a number is that many days.",
     "landingRefunds": "Refund and exchange policy",
     "contactTitle": "Contact details",
