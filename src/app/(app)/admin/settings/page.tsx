@@ -246,7 +246,7 @@ export default async function AdminSettingsPage({
           message={sp.sec ?? null}
           totpEnabled={totp.enabled}
           scanning={scanning}
-          qr={scanning && totp.secret ? qrSvg(otpauthUrl(totp.secret, user.email, 'Sufra')) : null}
+          qr={scanning && totp.secret ? qrSvg(otpauthUrl(totp.secret, user.email, 'TapTik')) : null}
           secret={scanning ? totp.secret : null}
           full={full}
           me={staff.id}

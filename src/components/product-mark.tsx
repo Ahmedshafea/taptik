@@ -28,13 +28,11 @@ export async function ProductMark({
   }
 
   return (
-    <span
-      className={cn(
-        'grid shrink-0 place-items-center rounded-lg bg-primary font-bold text-primary-foreground',
-        className
-      )}
-    >
-      {name.slice(0, 1)}
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/brand/taptik-icon.svg"
+      alt={name}
+      className={cn('shrink-0 rounded-lg object-contain', className)}
+    />
   );
 }
