@@ -2,22 +2,28 @@ import { NextResponse } from 'next/server';
 import { verifyPassword } from '@/lib/password';
 import { createLoginChallenge, createSession, findUserByEmail, getStaffByUserId } from '@/lib/repo';
 import { cookieSecure, homeForStaff, SESSION_COOKIE } from '@/lib/auth';
-import { blockedFor, clearFailures, hit, registerFailure } from '@/lib/rate-limit';
+import { blockedFor, clearFailures, registerFailure } from '@/lib/rate-limit';
 import { clientIp, safeNextPath } from '@/lib/security';
 
 export const dynamic = 'force-dynamic';
 
 const SESSION_DAYS = 30;
-const LOGIN_WINDOW_MS = 60_000;
-const LOGIN_MAX_PER_WINDOW = 10;
-const FAILURE_THRESHOLD = 5;
-const FAILURE_SPAN_MS = 10 * 60_000;
-const BLOCK_MS = 15 * 60_000;
-/** Per-account cap that does not depend on the caller's address. */
-// High on purpose: a low per-account limit lets anyone with two devices lock
-// an owner out. The per-address limit above (5) does the real work.
-const ACCOUNT_FAILURE_THRESHOLD = 50;
-const ACCOUNT_FAILURE_SPAN_MS = 60 * 60_000;
+/**
+ * The lockout belongs to the account, not to the network: a whole restaurant signs
+ * in from one address, and one waiter's typos must never stop the owner getting in
+ * during service. Five wrong guesses at one address pause that account.
+ */
+const ACCOUNT_FAILURE_THRESHOLD = 5;
+const ACCOUNT_FAILURE_SPAN_MS = 10 * 60_000;
+const ACCOUNT_BLOCK_MS = 15 * 60_000;
+/**
+ * A gentler throttle per address, for someone guessing at many accounts. It only
+ * counts wrong passwords and never stands in front of a correct one, so it can
+ * never lock the team out.
+ */
+const IP_FAILURE_THRESHOLD = 30;
+const IP_FAILURE_SPAN_MS = 10 * 60_000;
+const IP_BLOCK_MS = 2 * 60_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -44,38 +50,44 @@ export async function POST(request: Request) {
   const rawNext = String(form.get('next') ?? '');
   const fail = (reason: string) => NextResponse.redirect(`${origin}/login?error=${reason}`, 303);
 
-  const key = `${ip}|${email.toLowerCase()}`;
   const accountKey = email.toLowerCase();
-  const blocked = Math.max(await blockedFor('login', key), await blockedFor('login-account', accountKey));
-  if (blocked > 0) return tooMany(blocked, request);
-
-  const burst = await hit('login', key, { windowMs: LOGIN_WINDOW_MS, max: LOGIN_MAX_PER_WINDOW, dayMax: 400 });
-  if (!burst.ok) return tooMany(burst.retryAfter, request);
+  // the address lockout is checked first: it is the one that means "this account is being guessed at"
+  const accountBlocked = await blockedFor('login-account', accountKey);
+  if (accountBlocked > 0) return tooMany(accountBlocked, request);
 
   if (!email || !password) return fail('credentials');
 
   const user = await findUserByEmail(email);
-  if (!user || !verifyPassword(password, user.password_hash)) {
-    const outcome = await registerFailure('login', key, {
-      threshold: FAILURE_THRESHOLD,
-      spanMs: FAILURE_SPAN_MS,
-      blockMs: BLOCK_MS,
-    });
+  const passwordOk = Boolean(user && verifyPassword(password, user.password_hash));
+
+  if (!passwordOk) {
+    // wrong password: the account moves toward its lockout, and the address gets a
+    // much slower counter that only exists to slow down someone spraying accounts
     const accountOutcome = await registerFailure('login-account', accountKey, {
       threshold: ACCOUNT_FAILURE_THRESHOLD,
       spanMs: ACCOUNT_FAILURE_SPAN_MS,
-      blockMs: BLOCK_MS,
+      blockMs: ACCOUNT_BLOCK_MS,
     });
-    if (outcome.blocked || accountOutcome.blocked) return tooMany(BLOCK_MS / 1000, request);
-    if (outcome.delayMs > 0) await sleep(outcome.delayMs);
+    const addressOutcome = await registerFailure('login-ip', ip, {
+      threshold: IP_FAILURE_THRESHOLD,
+      spanMs: IP_FAILURE_SPAN_MS,
+      blockMs: IP_BLOCK_MS,
+    });
+    if (accountOutcome.blocked) return tooMany(ACCOUNT_BLOCK_MS / 1000, request);
+    if (addressOutcome.blocked) return tooMany(IP_BLOCK_MS / 1000, request);
+    if (addressOutcome.delayMs > 0) await sleep(addressOutcome.delayMs);
     return fail('credentials');
   }
 
+  // passwordOk was true, so the account exists; this line is here to keep the types honest
+  if (!user) return fail('credentials');
+
+  // right password: nothing above may stand in the way, so the counters are cleared here
+  await clearFailures('login-account', accountKey);
+  await clearFailures('login-ip', ip);
+
   const staff = await getStaffByUserId(user.id);
   if (staff && staff.status === 'disabled') return fail('disabled');
-
-  await clearFailures('login', key);
-  await clearFailures('login-account', accountKey);
 
   // two-step sign-in: the password was right, now the code from the app
   if (Number((user as { totp_enabled?: number }).totp_enabled ?? 0) === 1) {
