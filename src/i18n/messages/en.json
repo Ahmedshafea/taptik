@@ -1380,7 +1380,11 @@
       "menuNight": "Menu in the Night design",
       "menuBakery": "Menu in the Bakery design",
       "cashier": "Cashier screen adding a stamp",
-      "card": "Loyalty card on the guest's phone"
+      "card": "Loyalty card on the guest's phone",
+      "menuGrill": "Grill restaurant menu on a phone",
+      "itemSheet": "Item page with photo and price",
+      "orderTrack": "Order tracking on the guest's phone",
+      "ordersBoard": "Restaurant orders board on the cashier screen"
     },
     "pricing": {
       "title": "Simple prices",

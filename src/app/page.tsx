@@ -26,16 +26,22 @@ export async function generateMetadata() {
 }
 
 const STEPS = [
-  { key: 'scan', img: 'menu-classic' },
-  { key: 'order', img: 'cart' },
-  { key: 'receive', img: 'tracking' },
+  { key: 'scan', img: 'grill-menu' },
+  { key: 'order', img: 'order-cart' },
+  { key: 'receive', img: 'order-track' },
 ] as const;
 const FAQS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6'] as const;
 
-/** A phone with a real screenshot inside. Screens are 600×1298. */
+/**
+ * A phone with a real screenshot inside. Screens are 600×1298.
+ * The frame is deliberately plain: a thin metal rim, one soft shadow, no gloss,
+ * so the screen inside is what the eye lands on.
+ */
 function Phone({ src, alt, className = '', eager = false }: { src: string; alt: string; className?: string; eager?: boolean }) {
   return (
-    <div className={`rounded-[2.2rem] bg-[#0f1716] p-[7px] shadow-[0_30px_60px_-20px_rgba(8,40,36,0.45)] ${className}`}>
+    <div
+      className={`rounded-[2.4rem] bg-gradient-to-b from-[#243330] to-[#0b1412] p-[6px] ring-1 ring-black/10 shadow-[0_2px_1px_0_rgba(255,255,255,0.14)_inset,0_36px_70px_-28px_rgba(8,40,36,0.6)] ${className}`}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`/landing/${src}.webp`}
@@ -44,7 +50,7 @@ function Phone({ src, alt, className = '', eager = false }: { src: string; alt: 
         height={1298}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
-        className="block h-auto w-full rounded-[1.8rem]"
+        className="block h-auto w-full rounded-[2rem]"
       />
     </div>
   );
@@ -114,7 +120,7 @@ export default async function LandingPage() {
       {/* Hero: three real menus, three templates */}
       <section className="relative overflow-hidden bg-[radial-gradient(120%_90%_at_80%_0%,#e3f1ee_0%,#ffffff_60%)]">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:pb-24">
-          <div className="space-y-6">
+          <div className="landing-rise space-y-6">
             <p className="text-sm font-bold text-primary">{t('hero.eyebrow')}</p>
             <h1 className="text-[2.35rem] font-black leading-[1.15] tracking-tight md:text-[3.25rem]">{texts.heroTitle || t('hero.title')}</h1>
             <p className="max-w-xl text-lg leading-relaxed text-[#4a5b58]">{texts.heroSubtitle || t('hero.subtitle')}</p>
@@ -129,10 +135,28 @@ export default async function LandingPage() {
             <p className="text-sm text-[#5b6b68]">{heroNote}</p>
           </div>
 
-          <div className="relative mx-auto h-[470px] w-full max-w-[520px] sm:h-[560px]" aria-label={t('hero.phonesAlt')}>
-            <Phone src="menu-night" alt={t('alt.menuNight')} className="absolute start-0 top-14 w-[38%] -rotate-6 opacity-95" />
-            <Phone src="menu-bakery" alt={t('alt.menuBakery')} className="absolute end-0 top-14 w-[38%] rotate-6 opacity-95" />
-            <Phone src="menu-classic" alt={t('alt.menuClassic')} className="absolute start-1/2 top-0 z-10 w-[44%] -translate-x-1/2 rtl:translate-x-1/2" eager />
+          <div className="landing-rise-late relative mx-auto h-[480px] w-full max-w-[540px] sm:h-[580px]" aria-label={t('hero.phonesAlt')}>
+            {/* one soft light behind the screens, so the frames sit on something */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-6 bottom-8 top-4 rounded-[3rem] bg-[radial-gradient(65%_60%_at_50%_30%,#dcefe9_0%,#f5faf8_62%,transparent_100%)]"
+            />
+            {/* the guest's side: the order they track, the menu itself, and the item page */}
+            <div className="absolute start-0 top-16 w-[34%] -rotate-2">
+              <div className="landing-float-slow">
+                <Phone src="order-track" alt={t('alt.orderTrack')} />
+              </div>
+            </div>
+            <div className="absolute end-0 top-16 w-[34%] rotate-2">
+              <div className="landing-float-slow">
+                <Phone src="grill-item" alt={t('alt.itemSheet')} />
+              </div>
+            </div>
+            <div className="absolute start-1/2 top-0 z-10 w-[46%] -translate-x-1/2 rtl:translate-x-1/2">
+              <div className="landing-float">
+                <Phone src="grill-menu" alt={t('alt.menuGrill')} eager />
+              </div>
+            </div>
           </div>
         </div>
       </section>
