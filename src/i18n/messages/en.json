@@ -1002,7 +1002,16 @@
     "trialResolvedPlatform": "Platform setting ({n})",
     "trialResolvedPlan": "Plan override ({n})",
     "trialClearAll": "Follow the platform setting on every plan",
-    "trialOverrideHint": "Blank follows the platform setting, 0 means no trial, a number is that many days."
+    "trialOverrideHint": "Blank follows the platform setting, 0 means no trial, a number is that many days.",
+    "landingRefunds": "Refund and exchange policy",
+    "contactTitle": "Contact details",
+    "contactHelp": "The address, phone and email shown in the footer and on the terms, privacy and refund pages. An empty field falls back to the default, and a change here shows everywhere at once.",
+    "contactAddress": "Address",
+    "contactPhone": "Phone",
+    "contactEmail": "Email",
+    "contactSaved": "Contact details saved.",
+    "contactBadPhone": "That phone number is not valid. Use an Egyptian mobile such as 01228160348.",
+    "contactBadEmail": "That email address is not valid."
   },
   "programs": {
     "title": "Loyalty programs",
@@ -1420,7 +1429,13 @@
       "rights": "All rights reserved",
       "terms": "Terms and conditions",
       "privacy": "Privacy policy",
-      "home": "Home"
+      "home": "Home",
+      "refunds": "Refund and exchange policy",
+      "contactTitle": "Contact us",
+      "address": "Address",
+      "phone": "Phone",
+      "email": "Email",
+      "emailNotSet": "to be set before launch"
     },
     "how": {
       "title": "Just 3 steps",

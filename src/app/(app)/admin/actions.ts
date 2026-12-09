@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { currentUser, requirePlatformAdmin } from '@/lib/auth';
 import { PRODUCT_KEYS, PRODUCT_LABELS } from '@/lib/product';
+import { CONTACT_KEYS, CONTACT_LABELS, normaliseEmail, normalisePhone } from '@/lib/contact';
 import { releaseMedia, saveLogo } from '@/lib/uploads';
 import { createPasswordReset, getAppBaseUrl, getPlatformSetting } from '@/lib/repo';
 import { deliverMail } from '@/lib/email';
@@ -383,6 +384,37 @@ export async function savePaymentDetailsAction(formData: FormData): Promise<void
   revalidatePath('/admin', 'layout');
   revalidatePath('/billing');
   redirect('/admin/settings?tab=payment&pay=saved');
+}
+
+/**
+ * The contact details every public page shows. An empty field clears the setting so the
+ * default shows again; a phone or an email that does not parse is refused, not saved.
+ */
+export async function saveContactAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin('full');
+  const address = String(formData.get('contact_address') ?? '').trim().slice(0, 200);
+  const phoneRaw = String(formData.get('contact_phone') ?? '').trim();
+  const emailRaw = String(formData.get('contact_email') ?? '').trim();
+  const phone = phoneRaw ? normalisePhone(phoneRaw) : '';
+  const email = emailRaw ? normaliseEmail(emailRaw) : '';
+  if (phoneRaw && !phone) redirect('/admin/settings?tab=identity&contact=bad_phone');
+  if (emailRaw && !email) redirect('/admin/settings?tab=identity&contact=bad_email');
+
+  const save = async (key: string, label: string, value: string) => {
+    if (!value) await deletePlatformSetting(key);
+    else await savePlatformSetting({ key, label, value, isSecret: false, userId: user.id });
+  };
+  await save(CONTACT_KEYS.address, CONTACT_LABELS.address, address);
+  await save(CONTACT_KEYS.phone, CONTACT_LABELS.phone, phone ?? '');
+  await save(CONTACT_KEYS.email, CONTACT_LABELS.email, email ?? '');
+
+  await logAdmin({ admin: { id: user.id, email: user.email }, action: 'contact_details' });
+  revalidatePath('/admin', 'layout');
+  revalidatePath('/');
+  revalidatePath('/terms');
+  revalidatePath('/privacy');
+  revalidatePath('/refunds');
+  redirect('/admin/settings?tab=identity&contact=saved');
 }
 
 /** Saves the home page texts for one language; empty fields fall back to the built-in text. */

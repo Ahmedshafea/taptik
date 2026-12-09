@@ -1,12 +1,12 @@
 import { productName } from './product';
 
 /**
- * Built-in terms and privacy text, shown until the platform admin writes their
- * own from the landing page console. A shop pays every month and guests hand
+ * Built-in terms, privacy and refund text, shown until the platform admin writes
+ * their own from the landing page console. A shop pays every month and guests hand
  * over a name and a phone number, so neither page may be a 404 while the admin
  * has not got round to writing one. The admin's own text always wins.
  */
-export type LegalKind = 'terms' | 'privacy';
+export type LegalKind = 'terms' | 'privacy' | 'refunds';
 
 const AR: Record<LegalKind, string> = {
   terms: `الخدمة
@@ -44,6 +44,32 @@ const AR: Record<LegalKind, string> = {
 
 التواصل
 لأي طلب متعلق بالبيانات، كلّمنا على الرقم الموجود في صفحة الاشتراك.`,
+  refunds: `طبيعة الخدمة
+{app} خدمة اشتراك شهرية مدفوعة مقدماً: منيو إلكتروني وطلبات وبرامج ولاء حسب الباقة المختارة. مفيش عمولة على الطلبات، والسعر بيغطي استخدام الخدمة خلال المدة المدفوعة.
+
+قبل التفعيل
+لو دفعت وما اتشغّلش حسابك، بنرد المبلغ كامل.
+
+أول 14 يوم
+لو فيه عيب جوهري في الخدمة بيمنعك من استخدامها وإحنا مش قادرين نصلحه، تقدر تطلب استرداد كامل خلال 14 يوم من أول دفعة.
+
+بعد كده
+الاشتراك الشهري مش بيترد بعد استهلاك المدة. أي مبلغ مدفوع لمدة لسه ما بدأتش يتحول رصيد للمدة الجديدة، أو يترد لو طلبت ده قبل بداية المدة.
+
+التجديد والإلغاء
+الاشتراك بيتجدد في نهاية كل مدة. لو مش عايز تجدد، بلّغنا قبل موعد التجديد بـ 48 ساعة على الأقل. مفيش غرامة على الإلغاء ومفيش التزام بمدة.
+
+تغيير الباقة
+لو نزلت لباقة أرخص، التغيير بيسري من أول مدة جديدة والفرق المدفوع لمدة لسه ما بدأتش يتحول رصيد. لو طلعت لباقة أغلى، بتدفع الفرق.
+
+الاستبدال
+الخدمة رقمية ومفيش فيها سلع تتبدل، فالاستبدال المتاح هو تغيير الباقة أو ترحيل المبلغ رصيد.
+
+طريقة الاسترداد
+بنرد بنفس وسيلة الدفع خلال 14 يوم عمل من قبول الطلب. لو الدفع كان بتحويل بنكي، بنرد على نفس الحساب اللي حوّلت منه.
+
+إزاي تطلب استرداد
+كلّمنا على بيانات التواصل الموجودة أسفل الصفحة، وابعت اسم المحل ورقم الحساب أو رقم عملية الدفع.`,
 };
 
 const EN: Record<LegalKind, string> = {
@@ -82,6 +108,32 @@ You can ask for a copy of your data, ask us to correct it, or ask us to delete i
 
 Contact
 For any data request, use the number on the subscription page.`,
+  refunds: `The service
+{app} is a monthly subscription paid in advance: a digital menu, orders and loyalty programmes depending on the plan you choose. There is no commission on orders, and the price covers using the service for the paid period.
+
+Before activation
+If you paid and your account was never activated, we refund the full amount.
+
+The first 14 days
+If a serious fault in the service stops you using it and we cannot fix it, you can ask for a full refund within 14 days of the first payment.
+
+After that
+A monthly subscription is not refunded once the period has been used. Money paid for a period that has not started yet is carried as credit to the next period, or refunded if you ask before that period begins.
+
+Renewal and cancelling
+The subscription renews at the end of each period. If you do not want to renew, tell us at least 48 hours before the renewal date. There is no cancellation fee and no minimum term.
+
+Changing plan
+Moving to a cheaper plan takes effect from the next period, and money already paid for a period that has not started is carried as credit. Moving to a dearer plan means paying the difference.
+
+Exchanges
+The service is digital and has no goods to exchange, so the exchange available is changing the plan or carrying the amount as credit.
+
+How a refund is paid
+We refund to the same payment method within 14 working days of approving the request. If you paid by bank transfer, we refund to the account you transferred from.
+
+How to ask
+Use the contact details at the bottom of this page, and send the shop name plus the account or payment reference.`,
 };
 
 export async function defaultLegalText(kind: LegalKind, locale: string): Promise<string> {

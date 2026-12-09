@@ -25,9 +25,10 @@ export interface LandingTexts {
   bannerLink: string;
   seoTitle: string;
   seoDescription: string;
-  /** plain text; a page and a footer link appear only when it is filled */
+  /** plain text; the built-in draft shows until the admin writes their own */
   terms: string;
   privacy: string;
+  refunds: string;
 }
 
 export type LandingLocale = 'ar' | 'en';
@@ -48,6 +49,7 @@ export const LANDING_TEXT_FIELDS = [
   'seoDescription',
   'terms',
   'privacy',
+  'refunds',
 ] as const satisfies readonly (keyof LandingTexts)[];
 
 const LIMITS: Record<(typeof LANDING_TEXT_FIELDS)[number], number> = {
@@ -64,6 +66,7 @@ const LIMITS: Record<(typeof LANDING_TEXT_FIELDS)[number], number> = {
   seoDescription: 300,
   terms: 20000,
   privacy: 20000,
+  refunds: 20000,
 };
 
 export function emptyTexts(): LandingTexts {
@@ -82,6 +85,7 @@ export function emptyTexts(): LandingTexts {
     seoDescription: '',
     terms: '',
     privacy: '',
+    refunds: '',
   };
 }
 

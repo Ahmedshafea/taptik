@@ -13,6 +13,7 @@ import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { ProductMark } from '@/components/product-mark';
 import { productName, productTagline } from '@/lib/product';
+import { ContactDetails, LegalLinks } from '@/components/legal-footer';
 
 export const dynamic = 'force-dynamic';
 
@@ -251,19 +252,19 @@ export default async function LandingPage() {
       </section>
 
       <footer className="border-t border-[#e3ecea]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-sm text-[#5b6b68] sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            {appName} · {t('footer.madeFor')}
-          </p>
-          <div className="flex items-center gap-4">
-            <Link href="/login" className="hover:text-[#10201e]">{t('nav.login')}</Link>
-            <Link href="/signup" className="hover:text-[#10201e]">{t('nav.start')}</Link>
-            <Link href="/terms" className="hover:text-[#10201e]">{t('footer.terms')}</Link>
-            <Link href="/privacy" className="hover:text-[#10201e]">{t('footer.privacy')}</Link>
-            <span>
-              © {new Date().getFullYear()} {t('footer.rights')}
-            </span>
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#5b6b68]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p>
+              {appName} · {t('footer.madeFor')}
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link href="/login" className="hover:text-[#10201e]">{t('nav.login')}</Link>
+              <Link href="/signup" className="hover:text-[#10201e]">{t('nav.start')}</Link>
+              <LegalLinks />
+              <span>© {new Date().getFullYear()} {t('footer.rights')}</span>
+            </div>
           </div>
+          <ContactDetails className="text-xs" />
         </div>
       </footer>
     </div>

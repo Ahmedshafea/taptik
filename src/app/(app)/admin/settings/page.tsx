@@ -7,9 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { WalletPanel } from '../wallet-panel';
 import { AddSettingForm, SettingRow } from '../setting-row';
 import { mailProvider } from '@/lib/email';
-import { saveMailAction, savePaymentDetailsAction, saveSubscriptionRulesAction, testMailAction } from '../actions';
+import { saveContactAction, saveMailAction, savePaymentDetailsAction, saveSubscriptionRulesAction, testMailAction } from '../actions';
 import { BILLING_KEYS, getBillingConfig } from '@/lib/platform-config';
 import { DEFAULT_PRODUCT, getProduct } from '@/lib/product';
+import { getContact } from '@/lib/contact';
 import { BrandForm } from '../brand/brand-form';
 import { SecurityPanel } from './security-panel';
 import { qrSvg } from '@/lib/qr-svg';
@@ -23,7 +24,7 @@ type Tab = (typeof TABS)[number];
 export default async function AdminSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; mail?: string; rules?: string; pay?: string; sec?: string }>;
+  searchParams: Promise<{ tab?: string; mail?: string; rules?: string; pay?: string; sec?: string; contact?: string }>;
 }) {
   const { user, staff } = await requirePlatformAdmin();
   const full = staff.admin_role === 'full';
@@ -50,6 +51,7 @@ export default async function AdminSettingsPage({
   const scanning = Boolean(totp && !totp.enabled && totp.secret);
   const admins = tab === 'security' && full ? await listPlatformAdmins() : [];
   const product = tab === 'identity' ? await getProduct() : null;
+  const contact = tab === 'identity' ? await getContact() : null;
 
   return (
     <div className="space-y-5">
@@ -195,15 +197,48 @@ export default async function AdminSettingsPage({
       ) : null}
 
       {tab === 'identity' && product ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t('brand')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="hint-text pb-3">{t('brandSubtitle')}</p>
-            <BrandForm product={product} defaults={DEFAULT_PRODUCT} />
-          </CardContent>
-        </Card>
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t('brand')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="hint-text pb-3">{t('brandSubtitle')}</p>
+              <BrandForm product={product} defaults={DEFAULT_PRODUCT} />
+            </CardContent>
+          </Card>
+
+          {contact ? (
+            <Card id="contact">
+              <CardHeader>
+                <CardTitle className="text-base">{t('contactTitle')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <p className="hint-text">{t('contactHelp')}</p>
+                {sp.contact === 'saved' ? <p className="text-emerald-700">{t('contactSaved')}</p> : null}
+                {sp.contact === 'bad_phone' ? <p className="error-text">{t('contactBadPhone')}</p> : null}
+                {sp.contact === 'bad_email' ? <p className="error-text">{t('contactBadEmail')}</p> : null}
+                <form action={saveContactAction} className="grid gap-3 sm:grid-cols-3" data-testid="contact-form">
+                  <label className="field flex flex-col sm:col-span-3">
+                    <span className="text-xs font-medium">{t('contactAddress')}</span>
+                    <input name="contact_address" defaultValue={contact.address} className="h-9 rounded-md border bg-background px-3 text-sm" />
+                  </label>
+                  <label className="field flex flex-col">
+                    <span className="text-xs font-medium">{t('contactPhone')}</span>
+                    <input name="contact_phone" dir="ltr" inputMode="tel" defaultValue={contact.phone} placeholder="01228160348" className="h-9 rounded-md border bg-background px-3 text-sm" />
+                  </label>
+                  <label className="field flex flex-col sm:col-span-2">
+                    <span className="text-xs font-medium">{t('contactEmail')}</span>
+                    <input name="contact_email" dir="ltr" type="email" defaultValue={contact.email} className="h-9 rounded-md border bg-background px-3 text-sm" />
+                  </label>
+                  <div className="sm:col-span-3">
+                    <button type="submit" className="h-9 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t('save')}</button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+        </>
       ) : null}
 
       {tab === 'security' && totp ? (

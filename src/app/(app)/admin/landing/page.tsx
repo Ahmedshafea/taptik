@@ -124,6 +124,7 @@ export default async function AdminLandingPage({ searchParams }: { searchParams:
             <p className="hint-text">{t('landingLegalHelp')}</p>
             {field('terms', t('landingTerms'), '', 8)}
             {field('privacy', t('landingPrivacy'), '', 8)}
+            {field('refunds', t('landingRefunds'), '', 8)}
           </CardContent>
         </Card>
 
