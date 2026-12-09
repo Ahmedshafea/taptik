@@ -80,7 +80,10 @@ export function BookingForm({
 
       {state.error ? (
         <p role="alert" className="rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
-          {t(`errors.${state.error}` as never)}
+          {(t as unknown as (key: string, values?: Record<string, string>) => string)(
+            `errors.${state.error}`,
+            { example: phoneExample }
+          )}
         </p>
       ) : null}
 
