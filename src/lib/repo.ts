@@ -519,6 +519,18 @@ export async function createBranch(
   );
 }
 
+/** The details an owner fixes himself: the name on the QR card, the city, the phone, the address. */
+export async function updateBranch(
+  merchantId: string,
+  branchId: string,
+  input: { name: string; city: string | null; address: string | null; phone: string | null }
+): Promise<void> {
+  await run(
+    'update branches set name = ?, city = ?, address = ?, phone = ?, updated_at = ? where id = ? and merchant_id = ?',
+    [input.name, input.city, input.address, input.phone, ts(), branchId, merchantId]
+  );
+}
+
 /**
  * Every order, table QR and menu link belongs to a branch, so a merchant always
  * needs one. Owners with a single place never see the word "branch" at signup:

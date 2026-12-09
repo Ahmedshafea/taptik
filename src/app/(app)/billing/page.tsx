@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const sp = await searchParams;
-  const { staff, merchant } = await requireRole(['owner', 'manager']);
+  const { staff, merchant } = await requireRole(['owner']);
   const t = await getTranslations('billing');
   const locale = await getLocale();
   const isOwner = staff.role === 'owner';

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/auth';
-import { createBranch, deleteBranch, RepoError, setBranchActive } from '@/lib/repo';
+import { createBranch, deleteBranch, RepoError, setBranchActive, updateBranch } from '@/lib/repo';
 
 export type BranchState = { ok?: boolean; error?: string | null };
 
@@ -31,6 +31,30 @@ export async function createBranchAction(_prev: BranchState, formData: FormData)
     if (String(error).includes('UNIQUE')) return { error: 'branches.code' };
     throw error;
   }
+
+  revalidatePath('/branches');
+  return { ok: true };
+}
+
+/** Fixing a branch is a correction, not a new place: same rules as adding one, no plan limit. */
+export async function updateBranchAction(_prev: BranchState, formData: FormData): Promise<BranchState> {
+  const { staff } = await requireRole(['owner', 'manager']);
+
+  const id = String(formData.get('id') ?? '');
+  const name = String(formData.get('name') ?? '').trim();
+  const city = String(formData.get('city') ?? '').trim();
+  const address = String(formData.get('address') ?? '').trim();
+  const phone = String(formData.get('phone') ?? '').trim();
+
+  if (!id) return { error: 'branches.name' };
+  if (!name) return { error: 'branches.name' };
+
+  await updateBranch(staff.merchant_id, id, {
+    name,
+    city: city || null,
+    address: address || null,
+    phone: phone || null,
+  });
 
   revalidatePath('/branches');
   return { ok: true };

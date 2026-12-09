@@ -222,6 +222,7 @@
     "menu": "Menu",
     "menuLink": "Branch menu",
     "deleteBranchConfirm": "Branch \"{name}\" will be deleted with everything linked to it. This cannot be undone.",
+    "editTitle": "Edit branch",
     "emptyHint": "Add your first branch to start taking orders"
   },
   "staff": {
@@ -1747,6 +1748,9 @@
     "orderUpdatedHint": "The new items went onto the same order, and this page keeps updating as before."
   },
   "orders": {
+    "waiterCalls": "Waiter calls ({n})",
+    "waiterTable": "Table {label}",
+    "waiterDone": "Done",
     "title": "Orders",
     "subtitle": "Customer orders from the menu; the page refreshes itself every 15 seconds.",
     "liveCount": "{n} live orders",

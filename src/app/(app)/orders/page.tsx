@@ -67,15 +67,15 @@ export default async function OrdersPage() {
       {waiterCalls.length > 0 ? (
         <div className="no-print mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3" data-testid="waiter-calls">
           <p className="flex items-center gap-2 text-sm font-semibold text-amber-900">
-            <BellRing className="h-4 w-4" /> نداءات الويتر ({waiterCalls.length})
+            <BellRing className="h-4 w-4" /> {t('waiterCalls', { n: waiterCalls.length })}
           </p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {waiterCalls.map((call) => (
               <li key={call.id} className="flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs">
-                <span className="font-semibold">{call.table_label ? `ترابيزة ${call.table_label}` : call.branch_name}</span>
+                <span className="font-semibold">{call.table_label ? t('waiterTable', { label: call.table_label }) : call.branch_name}</span>
                 <form action={resolveWaiterAction}>
                   <input type="hidden" name="id" value={call.id} />
-                  <button type="submit" className="rounded-md bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white">تم</button>
+                  <button type="submit" className="rounded-md bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white">{t('waiterDone')}</button>
                 </form>
               </li>
             ))}

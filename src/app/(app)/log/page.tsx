@@ -106,7 +106,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
           rows: formatNumber(totals.rows),
           ok: formatNumber(totals.ok),
           rejected: formatNumber(totals.rejected),
-          amount: formatMoney(totals.amount, merchant.currency),
+          amount: formatMoney(totals.amount, merchant.currency, locale),
           stamps: formatNumber(totals.stamps),
           points: formatNumber(totals.points),
         })}
@@ -124,7 +124,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
                 <li key={`m-${r.result}-${r.id}`} className="px-4 py-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate font-semibold">{r.customer_name ?? '—'}</span>
-                    <span className="num shrink-0 font-semibold">{r.amount ? formatMoney(r.amount, merchant.currency) : '—'}</span>
+                    <span className="num shrink-0 font-semibold">{r.amount ? formatMoney(r.amount, merchant.currency, locale) : '—'}</span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <Badge variant={r.result === 'ok' ? 'success' : 'destructive'}>{typeLabel(r.type)}</Badge>
@@ -170,7 +170,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
                         <span dir="ltr" className="num text-muted-foreground"> · {r.card_number}</span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="num">{r.amount ? formatMoney(r.amount, merchant.currency) : '—'}</TableCell>
+                    <TableCell className="num">{r.amount ? formatMoney(r.amount, merchant.currency, locale) : '—'}</TableCell>
                     <TableCell dir="ltr" className="num text-xs">
                       {r.stamps ? `${r.stamps > 0 ? '+' : ''}${r.stamps}` : r.points ? `${r.points > 0 ? '+' : ''}${r.points}` : '—'}
                     </TableCell>

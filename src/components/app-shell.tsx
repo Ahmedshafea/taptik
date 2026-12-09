@@ -47,7 +47,7 @@ export default async function AppShell({
     { href: '/alerts', label: t('alerts'), icon: 'alerts', roles: ['owner', 'manager'] },
     { href: '/messages', label: t('messages'), icon: 'messages', roles: ['owner', 'manager'] },
     { href: '/digest', label: t('digest'), icon: 'digest', roles: ['owner', 'manager'] },
-    { href: '/billing', label: t('billing'), icon: 'billing', roles: ['owner', 'manager'] },
+    { href: '/billing', label: t('billing'), icon: 'billing', roles: ['owner'] },
     { href: '/settings', label: t('settings'), icon: 'settings', roles: ['owner'] },
     { href: '/settings/menu', label: t('menuSettings'), icon: 'menu', roles: ['owner'] },
     { href: '/settings/cashier', label: t('cashierSettings'), icon: 'cashier', roles: ['owner'] },

@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/empty-state';
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AddBranchDialog } from './add-branch-dialog';
+import { EditBranchDialog } from './edit-branch-dialog';
 import { deleteBranchAction, toggleBranch } from './actions';
 import { ConfirmSubmit } from '@/components/confirm-submit';
 
@@ -81,6 +82,9 @@ export default async function BranchesPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-2">
+                        <EditBranchDialog
+                          branch={{ id: branch.id, name: branch.name, city: branch.city, phone: branch.phone, address: branch.address }}
+                        />
                         <form action={toggleBranch}>
                           <input type="hidden" name="id" value={branch.id} />
                           <input type="hidden" name="is_active" value={String(!branch.is_active)} />
