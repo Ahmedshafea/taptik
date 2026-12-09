@@ -10,8 +10,8 @@ import { getPlatformSetting } from './repo';
  * so the app boots with a name even on a brand-new database.
  */
 export const DEFAULT_PRODUCT = {
-  nameAr: 'سفرة',
-  nameEn: 'Safra',
+  nameAr: 'TapTik',
+  nameEn: 'TapTik',
   taglineAr: 'منيو إلكتروني وإدارة طلبات للمطاعم والكافيهات',
   taglineEn: 'Digital menus and order management for restaurants and cafés',
 } as const;

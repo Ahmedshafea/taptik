@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getLandingTexts } from '@/lib/landing-content';
 import { defaultLegalText } from '@/lib/legal-defaults';
-import { productName } from '@/lib/product';
 import { ContactDetails, LegalLinks } from './legal-footer';
+import { BrandLogo } from './brand-logo';
 
 /** The platform admin's own text, or the built-in draft until they write one. */
 export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' | 'refunds' }) {
@@ -11,14 +11,15 @@ export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' | 'refunds
   const texts = await getLandingTexts(locale);
   const body = texts[kind] || (await defaultLegalText(kind, locale));
   const t = await getTranslations('landing.footer');
-  const appName = await productName(locale);
   const paragraphs = body.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
 
   return (
     <div className="min-h-screen bg-white text-[#10201e]">
       <header className="border-b border-[#e3ecea]">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4">
-          <Link href="/" className="font-bold">{appName}</Link>
+          <Link href="/">
+            <BrandLogo locale={locale} className="h-6" />
+          </Link>
           <Link href="/" className="text-sm text-[#4a5b58] hover:text-[#10201e]">{t('home')}</Link>
         </div>
       </header>

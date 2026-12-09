@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   title: 'تسجيل النقاط',
   manifest: '/cashier/manifest.webmanifest',
   icons: { apple: '/api/icon?size=192&bg=0f172a' },
-  appleWebApp: { capable: true, title: 'سفرة', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'TapTik', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

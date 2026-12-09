@@ -11,8 +11,8 @@ import { resolveTrialDays } from '@/lib/billing/trial';
 import { getBillingConfig } from '@/lib/platform-config';
 import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
-import { ProductMark } from '@/components/product-mark';
-import { productName, productTagline } from '@/lib/product';
+import { BrandLogo } from '@/components/brand-logo';
+import { productTagline } from '@/lib/product';
 import { ContactDetails, LegalLinks } from '@/components/legal-footer';
 
 export const dynamic = 'force-dynamic';
@@ -62,7 +62,6 @@ export default async function LandingPage() {
   const plans = await listPlans();
   const texts = await getLandingTexts(locale);
   const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
-  const appName = await productName(locale);
   const tagline = await productTagline(locale);
 
   // the trial comes from the platform setting and each plan's override; the wording
@@ -91,12 +90,9 @@ export default async function LandingPage() {
       ) : null}
       <header className="sticky top-0 z-30 border-b border-[#e3ecea] bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
-          <Link href="/" className="flex items-center gap-2">
-            <ProductMark locale={locale} className="h-9 w-9 text-sm" />
-            <span className="leading-tight">
-              <span className="block text-sm font-bold">{appName}</span>
-              <span className="hidden text-[11px] text-[#5b6b68] sm:block">{tagline}</span>
-            </span>
+          <Link href="/" className="flex items-center gap-2.5">
+            <BrandLogo locale={locale} className="h-8 sm:h-9" />
+            <span className="hidden max-w-[16rem] text-[11px] leading-tight text-[#5b6b68] lg:block">{tagline}</span>
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-[#4a5b58] md:flex">
             <a href="#how" className="hover:text-[#10201e]">{t('nav.how')}</a>
@@ -254,9 +250,10 @@ export default async function LandingPage() {
       <footer className="border-t border-[#e3ecea]">
         <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#5b6b68]">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p>
-              {appName} · {t('footer.madeFor')}
-            </p>
+            <div className="flex items-center gap-2">
+              <BrandLogo locale={locale} className="h-6" />
+              <span className="text-[13px]">{t('footer.madeFor')}</span>
+            </div>
             <div className="flex flex-wrap items-center gap-4">
               <Link href="/login" className="hover:text-[#10201e]">{t('nav.login')}</Link>
               <Link href="/signup" className="hover:text-[#10201e]">{t('nav.start')}</Link>
