@@ -12,7 +12,6 @@ import {
   Gift,
   MapPin,
   Minus,
-  Phone,
   Plus,
   Search,
   Sparkles,
@@ -670,12 +669,9 @@ export function MenuOrder({
             ) : null}
           </span>
         ) : null}
-        {menu.branch.phone ? (
-          <a href={`tel:${menu.branch.phone}`} dir="ltr" className={chipClass}>
-            <Phone className="h-3.5 w-3.5" style={{ color: brand }} />
-            {menu.branch.phone}
-          </a>
-        ) : null}
+        {/* The shop's contact number is not shown to guests: /settings promises the owner
+            that this field never reaches a customer. Guests reach the shop through the
+            order, the booking and the waiter call. */}
         {bookHref ? (
           <a
             href={bookHref}
