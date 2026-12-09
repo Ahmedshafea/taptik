@@ -1,8 +1,20 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createOrder, getAppSettings, getPublicMenu, joinProgram, normalizePhone, RepoError, setOrderLoyaltyCard, tooManyOpenOrders } from '@/lib/repo';
+import {
+  findOpenOrderForGuest,
+  getAppSettings,
+  getPublicMenu,
+  joinProgram,
+  normalizePhone,
+  placeGuestOrder,
+  RepoError,
+  setOrderLoyaltyCard,
+  tooManyOpenOrders,
+  type GuestOrderResult,
+} from '@/lib/repo';
 import { isValidPhone } from '@/lib/phone';
+import type { OrderMode } from '@/lib/types';
 import { EXISTING_CARD } from '@/lib/order-card';
 import { limitPublic } from '@/lib/guard';
 import { getEntitlement } from '@/lib/billing/entitlements';
@@ -45,7 +57,7 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   if (lines.length === 0) return { error: 'orders.cartEmpty' };
 
   const rawMode = String(formData.get('mode') ?? 'dine_in');
-  const mode = rawMode === 'pickup' || rawMode === 'delivery' ? rawMode : 'dine_in';
+  const mode: OrderMode = rawMode === 'pickup' || rawMode === 'delivery' ? rawMode : 'dine_in';
   const table = String(formData.get('table_label') ?? '').trim();
   const name = String(formData.get('customer_name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
   const phone = String(formData.get('customer_phone') ?? '').trim().slice(0, 30);
@@ -67,18 +79,26 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   }
   if (mode === 'delivery' && (area.length < 2 || street.length < 3)) return { error: 'orders.addressRequired' };
 
-  // a table, or a phone number, can't pile up orders the kitchen hasn't finished
-  if (
-    await tooManyOpenOrders(menu.merchant.id, menu.branch.id, {
-      table: mode === 'dine_in' ? table : null,
-      phone: phone ? normalizePhone(phone) : null,
-    })
-  )
+  // The browser this cart came from, so the same guest ordering again is recognised.
+  // It is a random id the menu keeps in localStorage, never a fingerprint.
+  const device = String(formData.get('device_id') ?? '').trim();
+  const deviceId = /^[A-Za-z0-9_-]{8,64}$/.test(device) ? device : null;
+  const who = {
+    mode,
+    table: mode === 'dine_in' ? table : null,
+    phone: phone ? normalizePhone(phone) : null,
+    device: deviceId,
+  };
+
+  // Adding to an order the kitchen has not started is not another open order, so the
+  // limit only applies when this send really would open one.
+  const openOrder = await findOpenOrderForGuest(menu.merchant.id, menu.branch.id, who);
+  if (!openOrder && (await tooManyOpenOrders(menu.merchant.id, menu.branch.id, { table: who.table, phone: who.phone })))
     return { error: 'orders.tooManyOpen' };
 
-  let created: { id: string; order_number: number; tracking_token: string };
+  let created: GuestOrderResult;
   try {
-    created = await createOrder(menu.merchant.id, {
+    created = await placeGuestOrder(menu.merchant.id, {
       branch_id: menu.branch.id,
       mode,
       table_label: mode === 'dine_in' ? table : null,
@@ -86,6 +106,7 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
       customer_phone: phone || null,
       note: note || null,
       delivery_address: mode === 'delivery' ? address : null,
+      device_id: deviceId,
       items: lines,
     });
   } catch (error) {
@@ -108,5 +129,9 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
     }
   }
 
-  redirect(`/m/${encodeURIComponent(slug)}/order/${created.tracking_token}`);
+  // The tracking page says which of the three things just happened: the items were
+  // added to the order already open, this is a new order while another is cooking,
+  // or an ordinary new order.
+  const notice = created.merged ? 'added=1' : created.other_in_progress ? 'split=1' : '';
+  redirect(`/m/${encodeURIComponent(slug)}/order/${created.tracking_token}${notice ? `?${notice}` : ''}`);
 }

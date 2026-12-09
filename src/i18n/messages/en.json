@@ -1735,7 +1735,13 @@
     "closedHint": "Ask the counter if you want to order.",
     "bookTable": "Book a table",
     "printInvoice": "Print invoice",
-    "invoiceTitle": "Invoice"
+    "invoiceTitle": "Invoice",
+    "itemsAdded": "These items were added to your order",
+    "itemsAddedHint": "No new order: they went onto order {n}, and the restaurant sees the update.",
+    "otherOrderInProgress": "Another order is already being prepared",
+    "otherOrderInProgressHint": "This one was placed as a new order because an order already in preparation cannot take more items. If that is not what you meant, tell the counter.",
+    "orderUpdated": "Your order was updated",
+    "orderUpdatedHint": "The new items went onto the same order, and this page keeps updating as before."
   },
   "orders": {
     "title": "Orders",
@@ -1793,7 +1799,9 @@
     "exportCsv": "Export orders",
     "printDay": "Print orders",
     "sheetTitle": "Orders sheet",
-    "sheetCounts": "{live} live · {done} finished"
+    "sheetCounts": "{live} live · {done} finished",
+    "updated": "items added at {time}",
+    "addedItem": "added"
   },
   "menuSettings": {
     "title": "Menu settings",

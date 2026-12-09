@@ -267,6 +267,8 @@ export interface OrderItem {
   name_en: string | null;
   unit_price: number;
   qty: number;
+  /** true when this line was added to an order that already existed */
+  added_later?: boolean;
   options?: { group_name: string; option_name: string; price_delta: number }[];
 }
 
@@ -286,6 +288,8 @@ export interface Order {
   loyalty_card_code: string | null;
   status: OrderStatus;
   total: number;
+  /** when items were last added to this order after it was sent, if ever */
+  items_added_at?: string | null;
   created_at: string;
   updated_at: string;
   items: OrderItem[];

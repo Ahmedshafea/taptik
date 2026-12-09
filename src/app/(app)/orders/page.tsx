@@ -1,5 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Banknote, Bike, Clock, Download, MapPin, Phone, Receipt, Utensils } from 'lucide-react';
+import { Banknote, Bike, Clock, Download, MapPin, Phone, PlusCircle, Receipt, Utensils } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import { merchantTimeZone } from '@/lib/timezone';
@@ -151,6 +151,13 @@ export default async function OrdersPage() {
                     {order.branch_name ? (
                       <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{order.branch_name}</p>
                     ) : null}
+                    {/* items came in after the order was sent: say so, and when */}
+                    {order.items_added_at ? (
+                      <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-600" data-testid="order-updated">
+                        <PlusCircle className="h-3.5 w-3.5" />
+                        {t('updated', { time: time(order.items_added_at) })}
+                      </p>
+                    ) : null}
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                       {order.mode === 'pickup' ? (
                         <Receipt className="h-3.5 w-3.5" />
@@ -181,6 +188,11 @@ export default async function OrdersPage() {
                         <span className="block truncate">
                           {item.name_ar}
                           <span className="ms-1 text-xs text-muted-foreground">× {item.qty}</span>
+                          {item.added_later ? (
+                            <span className="ms-1 rounded bg-amber-500/15 px-1 text-[10px] font-bold text-amber-600">
+                              {t('addedItem')}
+                            </span>
+                          ) : null}
                         </span>
                         {item.options && item.options.length > 0 ? (
                           <span className="block text-xs font-semibold text-foreground/80">

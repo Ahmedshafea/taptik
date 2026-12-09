@@ -1865,6 +1865,7 @@ function mapOrderItem(row: Record<string, unknown>): OrderItem {
     name_en: (row.name_en as string) ?? null,
     unit_price: Number(row.unit_price ?? 0),
     qty: Number(row.qty ?? 1),
+    added_later: Number(row.added_later ?? 0) === 1,
   };
 }
 
@@ -1910,6 +1911,7 @@ function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Order {
     loyalty_card_code: (row.loyalty_card_code as string) ?? null,
     status: String(row.status ?? 'new') as OrderStatus,
     total: Number(row.total ?? 0),
+    items_added_at: (row.items_added_at as string) ?? null,
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
     items,
@@ -1925,31 +1927,112 @@ export interface NewOrderInput {
   customer_phone: string | null;
   note: string | null;
   delivery_address?: string | null;
+  /** The browser the order came from, so a guest who orders again is recognised. */
+  device_id?: string | null;
   items: { item_id: string; qty: number; option_ids?: string[] }[];
 }
 
+export interface GuestOrderResult {
+  id: string;
+  order_number: number;
+  tracking_token: string;
+  /** true: the items went onto the order the guest had already sent, not a new one. */
+  merged: boolean;
+  /** the whole order after this send */
+  total: number;
+  /** what this send added, before any fee already on the order */
+  added_subtotal: number;
+  /** another order of the same guest is already with the kitchen */
+  other_in_progress: boolean;
+}
+
 /**
- * Creates an order from the public menu. Prices and names are copied from the
- * merchant's own menu rows, so a tampered request cannot change what is charged.
+ * How long a guest may keep adding to the order they sent. A sitting is a couple of
+ * hours; without a window an order nobody started would swallow the same table's
+ * order the next day.
  */
+export const ORDER_MERGE_WINDOW_MINUTES = 180;
+
 async function startOfLocalDay(merchantId: string): Promise<string> {
   const row = await one<{ timezone: string | null }>('select timezone from merchants where id = ?', [merchantId]);
   return zonedDayStart(row?.timezone || 'UTC').startIso;
 }
 
-export async function createOrder(
-  merchantId: string,
-  input: NewOrderInput
-): Promise<{ id: string; order_number: number; tracking_token: string }> {
-  const branch = await one<{ id: string }>('select id from branches where id = ? and merchant_id = ? and is_active = 1', [
-    input.branch_id,
-    merchantId,
-  ]);
-  if (!branch) throw new RepoError('orders.branchMissing');
-  if (input.items.length === 0) throw new RepoError('orders.empty');
-  if (input.items.length > 40) throw new RepoError('orders.tooMany');
+function mergeWindowStart(): string {
+  return new Date(Date.now() - ORDER_MERGE_WINDOW_MINUTES * 60_000).toISOString();
+}
 
-  const wanted = input.items.filter((line) => line.qty > 0 && line.qty <= 50);
+/**
+ * Which keys identify the guest for this order. A dine-in order belongs to its table;
+ * a pickup or delivery order belongs to the device that sent it and the phone it left.
+ * A key that does not apply for the mode is '' and matches nothing.
+ */
+function guestMatch(mode: OrderMode, table: string | null, phone: string | null, device: string | null) {
+  if (mode === 'dine_in') return { table: (table ?? '').trim(), device: '', phone: '' };
+  return { table: '', device: (device ?? '').trim(), phone: (phone ?? '').trim() };
+}
+
+type GuestMatch = { table: string; device: string; phone: string };
+
+// Same shop, same branch, and the same table, device or phone. Never across shops,
+// branches or tables, and the phone is compared digits-only.
+const GUEST_MATCH_SQL = `(
+        (? <> '' and table_label = ?)
+     or (? <> '' and device_id = ?)
+     or (? <> '' and regexp_replace(coalesce(customer_phone, ''), '[\\s()+-]', '', 'g') = ?)
+      )`;
+
+function guestMatchParams(key: GuestMatch): (string | number | null)[] {
+  return [key.table, key.table, key.device, key.device, key.phone, key.phone];
+}
+
+function hasGuestKey(key: GuestMatch): boolean {
+  return Boolean(key.table || key.device || key.phone);
+}
+
+/**
+ * The order this guest is still building, when the kitchen has not started it.
+ * Used before the open-order limits so adding items is never refused as "too many
+ * orders" when it would not create one.
+ */
+export async function findOpenOrderForGuest(
+  merchantId: string,
+  branchId: string,
+  who: { mode: OrderMode; table: string | null; phone: string | null; device: string | null }
+): Promise<{ id: string; order_number: number; tracking_token: string } | null> {
+  const key = guestMatch(who.mode, who.table, who.phone, who.device);
+  if (!hasGuestKey(key)) return null;
+  const row = await one<{ id: string; order_number: number; tracking_token: string }>(
+    `select id, order_number, tracking_token
+       from orders
+      where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and created_at >= ?
+        and ${GUEST_MATCH_SQL}
+      order by created_at desc
+      limit 1`,
+    [merchantId, branchId, who.mode, mergeWindowStart(), ...guestMatchParams(key)]
+  );
+  return row ?? null;
+}
+
+/**
+ * Prices the cart from the merchant's own menu rows, so a tampered request cannot
+ * change what is charged. Every cart line keeps its own choices, so the same item
+ * twice with different options stays two lines.
+ */
+async function priceOrderLines(
+  merchantId: string,
+  items: NewOrderInput['items']
+): Promise<
+  {
+    item_id: string;
+    name_ar: string;
+    name_en: string | null;
+    unit_price: number;
+    qty: number;
+    options: { group_name: string; option_name: string; price_delta: number }[];
+  }[]
+> {
+  const wanted = items.filter((line) => line.qty > 0 && line.qty <= 50);
   if (wanted.length === 0) throw new RepoError('orders.empty');
 
   const rows = await all<Record<string, unknown>>(
@@ -1968,7 +2051,6 @@ export async function createOrder(
         name_en: (item.name_en as string) ?? null,
         unit_price: Number(item.price ?? 0),
         qty: line.qty,
-        // each cart line keeps its own choices, so the same item twice with different options stays two lines
         option_ids: line.option_ids ?? [],
         options: [] as { group_name: string; option_name: string; price_delta: number }[],
       };
@@ -2003,6 +2085,47 @@ export async function createOrder(
     line.unit_price = line.unit_price + chosen.reduce((sum, row) => sum + Number(row.price_delta ?? 0), 0);
   }
 
+  return lines.map((line) => ({
+    item_id: line.item_id,
+    name_ar: line.name_ar,
+    name_en: line.name_en,
+    unit_price: line.unit_price,
+    qty: line.qty,
+    options: line.options,
+  }));
+}
+
+/** A second note from the same guest goes on the same order, not over the first. */
+function mergeNote(existing: string | null, next: string | null): string | null {
+  const before = (existing ?? '').trim();
+  const after = (next ?? '').trim();
+  if (!after) return existing;
+  if (!before || before === after) return after;
+  if (before.includes(after)) return before;
+  return `${before} · ${after}`.slice(0, 500);
+}
+
+/**
+ * Places a guest's order from the public menu. While the guest's own order is still
+ * waiting to be started, the items go onto that order instead of opening a second
+ * one; once the kitchen has started it (or the shop auto-accepts, so orders never
+ * wait), this is a new order and `other_in_progress` tells the guest why.
+ *
+ * The decision and the write happen in one transaction under the same lock the
+ * order numbers use, so two sends from the same table cannot both decide to merge
+ * or both decide to create at the same moment.
+ */
+export async function placeGuestOrder(merchantId: string, input: NewOrderInput): Promise<GuestOrderResult> {
+  const branch = await one<{ id: string }>('select id from branches where id = ? and merchant_id = ? and is_active = 1', [
+    input.branch_id,
+    merchantId,
+  ]);
+  if (!branch) throw new RepoError('orders.branchMissing');
+  if (input.items.length === 0) throw new RepoError('orders.empty');
+  if (input.items.length > 40) throw new RepoError('orders.tooMany');
+
+  const lines = await priceOrderLines(merchantId, input.items);
+
   const settings = await getAppSettings(merchantId);
   // The delivery fee comes from the shop's settings, never from the request.
   if (input.mode === 'delivery' && !settings.menu.deliveryEnabled) throw new RepoError('orders.deliveryOff');
@@ -2010,20 +2133,116 @@ export async function createOrder(
   const subtotal = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0);
   const deliveryMin = Math.max(0, Number(settings.menu.deliveryMin) || 0);
   if (input.mode === 'delivery' && deliveryMin > 0 && subtotal < deliveryMin) throw new RepoError('orders.deliveryMin');
-  const total = subtotal + deliveryFee;
+
   const dayStart = settings.cashier.numbering === 'daily' ? await startOfLocalDay(merchantId) : null;
-  const orderId = newId();
-  // The public tracking page is opened with this token, never by guessing numbers.
-  const trackingToken = randomBytes(16).toString('hex');
-  const time = ts();
   // the shop can let new orders go straight to the kitchen board
   const initialStatus = settings.cashier.autoAccept ? 'preparing' : 'new';
+  const deviceId = (input.device_id ?? '').trim().slice(0, 64) || null;
+  const phone = normalizePhone(input.customer_phone ?? '') || null;
+  const key = guestMatch(input.mode, input.table_label, phone, deviceId);
+  const windowStart = mergeWindowStart();
+  const address = input.mode === 'delivery' ? input.delivery_address ?? null : null;
 
-  // One transaction for the order and all its lines. The advisory lock makes two
-  // orders of the same shop take their numbers one after the other, so two
-  // orders placed at the same moment never share a number (daily or running).
-  const number = await withTransaction(async (tx) => {
+  return withTransaction(async (tx) => {
     await mutate(tx, 'select pg_advisory_xact_lock(hashtext(?::text))', [`order-number:${merchantId}`]);
+    const time = ts();
+
+    const insertLines = async (orderId: string, addedLater: boolean) => {
+      for (const line of lines) {
+        const orderItemId = newId();
+        await mutate(
+          tx,
+          `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty, added_later)
+           values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            orderItemId,
+            merchantId,
+            orderId,
+            line.item_id,
+            line.name_ar,
+            line.name_en,
+            line.unit_price,
+            line.qty,
+            addedLater ? 1 : 0,
+          ]
+        );
+        for (const option of line.options) {
+          await mutate(
+            tx,
+            `insert into order_item_options (id, merchant_id, order_id, order_item_id, group_name, option_name, price_delta)
+             values (?, ?, ?, ?, ?, ?, ?)`,
+            [newId(), merchantId, orderId, orderItemId, option.group_name, option.option_name, option.price_delta]
+          );
+        }
+      }
+    };
+
+    // An order of this guest that is still waiting to be started takes these items.
+    // A shop that auto-accepts has no such order: its orders are in the kitchen at once.
+    const mergeable =
+      initialStatus === 'new' && hasGuestKey(key)
+        ? await selectOne<{
+            id: string;
+            order_number: number;
+            tracking_token: string;
+            delivery_fee: number;
+            customer_name: string | null;
+            customer_phone: string | null;
+            note: string | null;
+            delivery_address: string | null;
+          }>(
+            tx,
+            `select id, order_number, tracking_token, delivery_fee, customer_name, customer_phone, note, delivery_address
+               from orders
+              where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and created_at >= ?
+                and ${GUEST_MATCH_SQL}
+              order by created_at desc
+              limit 1
+              for update`,
+            [merchantId, input.branch_id, input.mode, windowStart, ...guestMatchParams(key)]
+          )
+        : null;
+
+    if (mergeable) {
+      await insertLines(mergeable.id, true);
+      const sum = await selectOne<{ subtotal: number }>(
+        tx,
+        'select coalesce(sum(unit_price * qty), 0) as subtotal from order_items where order_id = ?',
+        [mergeable.id]
+      );
+      const fee = Number(mergeable.delivery_fee ?? 0);
+      const total = Number(sum?.subtotal ?? 0) + fee;
+      await mutate(
+        tx,
+        `update orders
+            set total = ?, note = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
+                items_added_at = ?, updated_at = ?
+          where id = ? and merchant_id = ?`,
+        [
+          total,
+          mergeNote(mergeable.note, input.note),
+          mergeable.customer_name ?? input.customer_name,
+          mergeable.customer_phone ?? input.customer_phone,
+          input.mode === 'delivery' ? address ?? mergeable.delivery_address : null,
+          time,
+          time,
+          mergeable.id,
+          merchantId,
+        ]
+      );
+      return {
+        id: mergeable.id,
+        order_number: Number(mergeable.order_number),
+        tracking_token: String(mergeable.tracking_token),
+        merged: true,
+        total,
+        added_subtotal: subtotal,
+        other_in_progress: false,
+      };
+    }
+
+    // A new order: numbered under the same lock, so two orders of the same shop never
+    // share a number (daily or running).
     const last = dayStart
       ? await selectOne<{ n: number }>(
           tx,
@@ -2033,17 +2252,22 @@ export async function createOrder(
       : await selectOne<{ n: number }>(tx, 'select coalesce(max(order_number), 0) as n from orders where merchant_id = ?', [
           merchantId,
         ]);
-    const next = Number(last?.n ?? 0) + 1;
+    const number = Number(last?.n ?? 0) + 1;
+    const orderId = newId();
+    // The public tracking page is opened with this token, never by guessing numbers.
+    const trackingToken = randomBytes(16).toString('hex');
+    const total = subtotal + deliveryFee;
+
     await mutate(
       tx,
       `insert into orders (id, merchant_id, branch_id, order_number, mode, table_label, customer_name, customer_phone,
-                           note, status, total, tracking_token, delivery_address, delivery_fee, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           note, status, total, tracking_token, delivery_address, delivery_fee, device_id, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         merchantId,
         input.branch_id,
-        next,
+        number,
         input.mode,
         input.table_label,
         input.customer_name,
@@ -2052,33 +2276,37 @@ export async function createOrder(
         initialStatus,
         total,
         trackingToken,
-        input.mode === 'delivery' ? input.delivery_address ?? null : null,
+        address,
         deliveryFee,
+        deviceId,
         time,
         time,
       ]
     );
-    for (const line of lines) {
-      const orderItemId = newId();
-      await mutate(
-        tx,
-        `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty)
-         values (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [orderItemId, merchantId, orderId, line.item_id, line.name_ar, line.name_en, line.unit_price, line.qty]
-      );
-      for (const option of line.options) {
-        await mutate(
-          tx,
-          `insert into order_item_options (id, merchant_id, order_id, order_item_id, group_name, option_name, price_delta)
-           values (?, ?, ?, ?, ?, ?, ?)`,
-          [newId(), merchantId, orderId, orderItemId, option.group_name, option.option_name, option.price_delta]
-        );
-      }
-    }
-    return next;
-  });
+    await insertLines(orderId, false);
 
-  return { id: orderId, order_number: number, tracking_token: trackingToken };
+    // Is the kitchen already working on another order of this guest? The guest is
+    // told so on their tracking page; it does not change what is written here.
+    const inProgress = hasGuestKey(key)
+      ? await selectOne<{ n: number }>(
+          tx,
+          `select count(*) as n from orders
+            where merchant_id = ? and branch_id = ? and status in ('preparing', 'ready')
+              and ${GUEST_MATCH_SQL}`,
+          [merchantId, input.branch_id, ...guestMatchParams(key)]
+        )
+      : null;
+
+    return {
+      id: orderId,
+      order_number: number,
+      tracking_token: trackingToken,
+      merged: false,
+      total,
+      added_subtotal: subtotal,
+      other_in_progress: Number(inProgress?.n ?? 0) > 0,
+    };
+  });
 }
 
 async function attachItems(rows: Record<string, unknown>[]): Promise<Order[]> {

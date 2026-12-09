@@ -133,6 +133,27 @@ export function MenuOrder({
     }
   }, [cart, storageKey]);
 
+  // One random id per browser, so a guest ordering again while their order is still
+  // waiting to be started adds to it instead of opening a second one. Nothing about
+  // the device is read: the id is made up here and kept in localStorage.
+  const [deviceId, setDeviceId] = useState('');
+  useEffect(() => {
+    try {
+      const key = 'menu-device-v1';
+      let id = window.localStorage.getItem(key) ?? '';
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+        id = (window.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replace(
+          /[^A-Za-z0-9_-]/g,
+          ''
+        );
+        window.localStorage.setItem(key, id);
+      }
+      setDeviceId(id);
+    } catch {
+      // private mode: the order still goes through, it just cannot be matched later
+    }
+  }, []);
+
   const items = useMemo(() => menu.sections.flatMap((section) => section.items), [menu.sections]);
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const optionById = useMemo(() => {
@@ -408,6 +429,7 @@ export function MenuOrder({
               className={step === 'checkout' ? 'space-y-3 p-4' : 'hidden'}
             >
               <input type="hidden" name="slug" value={menu.branch.menu_slug} />
+              <input type="hidden" name="device_id" value={deviceId} />
               <input
                 type="hidden"
                 name="lines"

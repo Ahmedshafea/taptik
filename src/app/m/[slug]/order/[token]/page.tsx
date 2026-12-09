@@ -23,7 +23,7 @@ export default async function OrderStatusPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
-  searchParams: Promise<{ waiter?: string }>;
+  searchParams: Promise<{ waiter?: string; added?: string; split?: string }>;
 }) {
   const { slug, token } = await params;
   const order = await getPublicOrder(slug, token);
@@ -37,7 +37,12 @@ export default async function OrderStatusPage({
   const locale = (await getLocale()) === 'en' ? 'en' : 'ar';
   const t = await getTranslations('publicMenu');
   const tOrders = await getTranslations('orders');
-  const waiterSent = (await searchParams).waiter === '1';
+  const query = await searchParams;
+  const waiterSent = query.waiter === '1';
+  // what this page just did: the items went onto this order, or this is a new order
+  // while another one of the guest's is already in the kitchen
+  const itemsAdded = query.added === '1';
+  const anotherInProgress = query.split === '1';
 
   const status = (['new', 'preparing', 'ready', 'served', 'cancelled'] as const).includes(order.status as never)
     ? (order.status as (typeof STAGES)[number] | 'served' | 'cancelled')
@@ -67,10 +72,40 @@ export default async function OrderStatusPage({
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full" style={{ backgroundColor: `${brand}22`, color: brand }}>
           <CheckCircle2 className="h-7 w-7" />
         </span>
-        <h1 className="mt-3 text-lg font-extrabold">{t('orderPlaced')}</h1>
-        <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('orderPlacedHint')}</p>
+        <h1 className="mt-3 text-lg font-extrabold">{itemsAdded ? t('orderUpdated') : t('orderPlaced')}</h1>
+        <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>
+          {itemsAdded ? t('orderUpdatedHint') : t('orderPlacedHint')}
+        </p>
         <p className="mt-3 text-sm font-bold" style={{ color: brand }}>{t('orderNumber', { n: order.order_number })}</p>
       </header>
+
+      {itemsAdded ? (
+        <div
+          className="no-print mx-4 mt-4 rounded-2xl border p-3"
+          style={{ backgroundColor: theme.menu.card, borderColor: brand }}
+          data-testid="order-items-added"
+        >
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <Sparkles className="h-4 w-4" style={{ color: brand }} />
+            {t('itemsAdded')}
+          </p>
+          <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('itemsAddedHint', { n: order.order_number })}</p>
+        </div>
+      ) : null}
+
+      {anotherInProgress ? (
+        <div
+          className="no-print mx-4 mt-4 rounded-2xl border p-3"
+          style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}
+          data-testid="order-in-progress"
+        >
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <Clock className="h-4 w-4" style={{ color: brand }} />
+            {t('otherOrderInProgress')}
+          </p>
+          <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('otherOrderInProgressHint')}</p>
+        </div>
+      ) : null}
 
       {/* on paper this is the invoice head: which shop, which order */}
       <div className="print-only mx-4 mt-4">
