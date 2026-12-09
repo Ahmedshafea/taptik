@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BellRing, Volume2 } from 'lucide-react';
+import { playOrderBeep } from '@/lib/beep';
 
 /**
  * Browsers block audio until the user interacts, so the cashier enables the
@@ -20,27 +21,7 @@ export function OrderSound({
   const previous = useRef(newCount);
 
   useEffect(() => {
-    if (!enabled) return;
-    if (newCount > previous.current) {
-      try {
-        const AudioCtor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (AudioCtor) {
-          const ctx = new AudioCtor();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.value = 880;
-          gain.gain.value = 0.15;
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start();
-          osc.frequency.setValueAtTime(1180, ctx.currentTime + 0.18);
-          osc.stop(ctx.currentTime + 0.36);
-        }
-      } catch {
-        /* no audio available */
-      }
-    }
+    if (enabled && newCount > previous.current) playOrderBeep();
     previous.current = newCount;
   }, [newCount, enabled]);
 

@@ -8,6 +8,7 @@ import { getMerchantTheme, getSessionImpersonator } from '@/lib/repo';
 import { endImpersonationAction } from './admin/merchants/actions';
 import { themeCss } from '@/lib/themes';
 import { isPlatformConsole } from '@/lib/platform';
+import { ContactDetails, LegalLinks } from '@/components/legal-footer';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +55,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       ) : null}
       {children}
+      <footer data-testid="app-legal-footer" className="mt-10 border-t pt-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <LegalLinks />
+          <ContactDetails className="text-xs" />
+        </div>
+      </footer>
     </AppShell>
   );
 }

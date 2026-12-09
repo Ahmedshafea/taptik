@@ -33,6 +33,14 @@ export default async function MenuPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <MenuTabs />
         <div className="flex items-center gap-2">
+          <a
+            href="/menu/export"
+            data-testid="menu-export"
+            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted"
+          >
+            <Download className="h-4 w-4" />
+            {t('exportCsv')}
+          </a>
           <Link
             href="/menu/qr"
             className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted"

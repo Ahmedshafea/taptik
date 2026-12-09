@@ -148,7 +148,9 @@
     "priceSoon": "Price soon",
     "trialNote": "You start with a free {n}-day trial on this plan. You can change it later.",
     "activationNote": "Set up your menu after signing up; it opens to guests once we activate your plan after the transfer.",
-    "trialBadge": "{n}-day trial"
+    "trialBadge": "{n}-day trial",
+    "phone": "Your mobile number",
+    "phoneHint": "Used to reach you about your subscription. Guests never see it."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -394,7 +396,9 @@
     "customColor": "Or type a colour code (optional)",
     "billingLink": "Subscription and billing",
     "billingLinkHint": "Plan, price and renewal date live on the billing page",
-    "billingLinkCta": "Open billing"
+    "billingLinkCta": "Open billing",
+    "phone": "Your mobile number",
+    "phoneHint": "The number we reach you on about the subscription. Guests never see it."
   },
   "invite": {
     "title": "Join the team",
@@ -479,7 +483,8 @@
     "points_too_many": "Adjust by whole points, at most 10,000 at a time.",
     "plan_staff_limit": "You reached the team account limit of your plan. Upgrade to add someone new.",
     "plan_table_limit": "That is more tables than your plan allows. Use fewer or upgrade your plan.",
-    "plan_customer_limit": "You reached the loyalty customer limit of your plan. Upgrade to add new customers."
+    "plan_customer_limit": "You reached the loyalty customer limit of your plan. Upgrade to add new customers.",
+    "phone_required": "Add your mobile number: we need it to reach you."
   },
   "admin": {
     "title": "Platform admin",
@@ -620,7 +625,7 @@
     "planTaglineHint": "e.g. Just the menu",
     "planTaglineEn": "Description in English",
     "planTrial": "Free trial days",
-    "planTrialHint": "0 = no trial: the shop waits for you to activate it.",
+    "planTrialHint": "Blank follows the platform setting; 0 means no trial.",
     "planLimits": "Limits",
     "planItems": "Menu items",
     "planTables": "Tables",
@@ -892,8 +897,8 @@
     "trialSave": "Save and apply",
     "trialSaveHelp": "Applies at once: home page, sign-up and subscription pages.",
     "trialSwitch": "Free trial for new sign-ups",
-    "trialSwitchHelp": "When on, every new shop gets a trial on the plan it picks.",
-    "trialAllDays": "Same length for every plan",
+    "trialSwitchHelp": "When on, every new shop gets this trial unless its plan has its own days.",
+    "trialAllDays": "Same days as an override on every plan",
     "trialApplyAll": "Apply to every plan",
     "daysWord": "days",
     "trialGiveTitle": "Give existing shops a trial",
@@ -989,7 +994,24 @@
     "trialNoneShort": "No trial",
     "trialChange": "Change on the trial page",
     "planMenuOnly": "Menu only",
-    "planEdit": "Edit plan"
+    "planEdit": "Edit plan",
+    "trialPlatformDays": "Trial days for new shops",
+    "trialPlatformHelp": "Applies to every plan without its own override. A plan with its own days keeps them.",
+    "trialPlatformOn": "Every new shop gets a {n}-day trial, except plans with their own override.",
+    "trialPlatformOff": "No new shop gets a trial, and per-plan days are ignored.",
+    "trialResolvedPlatform": "Platform setting ({n})",
+    "trialResolvedPlan": "Plan override ({n})",
+    "trialClearAll": "Follow the platform setting on every plan",
+    "trialOverrideHint": "Blank follows the platform setting, 0 means no trial, a number is that many days.",
+    "landingRefunds": "Refund and exchange policy",
+    "contactTitle": "Contact details",
+    "contactHelp": "The address, phone and email shown in the footer and on the terms, privacy and refund pages. An empty field falls back to the default, and a change here shows everywhere at once.",
+    "contactAddress": "Address",
+    "contactPhone": "Phone",
+    "contactEmail": "Email",
+    "contactSaved": "Contact details saved.",
+    "contactBadPhone": "That phone number is not valid. Use an Egyptian mobile such as 01228160348.",
+    "contactBadEmail": "That email address is not valid."
   },
   "programs": {
     "title": "Loyalty programs",
@@ -1407,7 +1429,13 @@
       "rights": "All rights reserved",
       "terms": "Terms and conditions",
       "privacy": "Privacy policy",
-      "home": "Home"
+      "home": "Home",
+      "refunds": "Refund and exchange policy",
+      "contactTitle": "Contact us",
+      "address": "Address",
+      "phone": "Phone",
+      "email": "Email",
+      "emailNotSet": "to be set before launch"
     },
     "how": {
       "title": "Just 3 steps",
@@ -1593,9 +1621,9 @@
     "printNow": "Print",
     "scanToOrder": "Scan to order",
     "printMenuWord": "Menu",
-    "tableQrLocked": "Table codes are used for taking orders and are not in your current plan. The menu code above works as usual.",
     "tableQrLockedCta": "See plans",
-    "plan_item_limit": "You reached the item limit of your plan. Upgrade or delete an item you no longer use."
+    "plan_item_limit": "You reached the item limit of your plan. Upgrade or delete an item you no longer use.",
+    "exportCsv": "Export menu"
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -1695,7 +1723,8 @@
     "addrLandmark": "Landmark (optional)",
     "addrLandmarkPh": "e.g. next to the pharmacy",
     "deliveryMinNote": "Minimum delivery order {amount}",
-    "closedNow": "The menu is not available right now."
+    "closedNow": "The menu is not available right now.",
+    "closedHint": "Ask the counter if you want to order."
   },
   "orders": {
     "title": "Orders",
@@ -1749,7 +1778,8 @@
     "itemGone": "An item in your order sold out. Go back to the menu and pick another.",
     "deliveryMin": "The minimum delivery order is {amount}. Add a few more items.",
     "markOutForDelivery": "Out for delivery",
-    "markDelivered": "Delivered"
+    "markDelivered": "Delivered",
+    "exportCsv": "Export orders"
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -1829,7 +1859,11 @@
     "currencySymbol": "Symbol ({example})",
     "currencyCode": "Code ({example})",
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "testTitle": "Test the sound and the printer",
+    "testHint": "Run this on the device that takes your orders, before your first service.",
+    "testSound": "Play the alert sound",
+    "testPrint": "Print a test receipt"
   },
   "receipt": {
     "order": "Order #{n}",
@@ -1839,7 +1873,12 @@
     "note": "Note",
     "thanks": "Thank you",
     "delivery": "Delivery",
-    "deliveryFee": "Delivery fee"
+    "deliveryFee": "Delivery fee",
+    "testTitle": "Test receipt",
+    "testNote": "If this sheet came out of the printer, printing works on this device.",
+    "testItemA": "Coffee (test)",
+    "testItemB": "Something sweet (test)",
+    "testTable": "Table 4"
   },
   "itemOptions": {
     "title": "Options for {name}",
@@ -1917,7 +1956,7 @@
     "blockedText": "This screen is paused until you renew. All your data is kept.",
     "cta": "See plans",
     "pendingTitle": "Waiting for activation",
-    "pendingText": "This screen opens once your plan is active and includes it. Set up your menu meanwhile."
+    "pendingText": "This screen opens once your plan is active. Set up your menu meanwhile."
   },
   "planPoints": {
     "menu": "Digital menu with photos and prices",

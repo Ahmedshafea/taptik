@@ -54,6 +54,7 @@ export default async function PublicMenuPage({
         <div className="max-w-sm space-y-2">
           <p className="text-lg font-bold">{menu.merchant.name}</p>
           <p className="text-sm text-[#5b6b68]">{t('closedNow')}</p>
+          <p className="text-sm text-[#5b6b68]">{t('closedHint')}</p>
         </div>
       </main>
     );

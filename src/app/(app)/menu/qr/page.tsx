@@ -1,7 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { Download, ExternalLink, Printer, QrCode } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
-import { hasFeature } from '@/lib/billing/entitlements';
+import { featureBlockReason } from '@/lib/billing/entitlements';
+import { lockKeys } from '@/lib/billing/lock-copy';
 import { listBranchTables, listBranches, menuUrlFor } from '@/lib/repo';
 import { CopyButton } from '@/components/copy-button';
 import { setTableCountAction } from './actions';
@@ -17,10 +18,14 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
   const { merchant } = await requireRole(['owner', 'manager']);
   const query = await searchParams;
   const t = await getTranslations('menu');
+  // the locked-table note says exactly what the orders screen says
+  const tPlanLock = await getTranslations('planLock');
   const tCommon = await getTranslations('common');
   const branches = await listBranches(merchant.id);
   // a QR per table only matters when guests order from the table
-  const canOrder = await hasFeature(merchant.id, 'orders');
+  // the same check the orders screen uses, so both say the same thing
+  const ordersLock = await featureBlockReason(merchant.id, 'orders');
+  const canOrder = !ordersLock;
   const rows = await Promise.all(
     branches.map(async (branch) => ({
       branch,
@@ -153,7 +158,7 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
             </div>
             ) : (
               <p className="mt-4 rounded-lg border border-dashed p-3 text-xs text-muted-foreground">
-                {t('tableQrLocked')}{' '}
+                {tPlanLock(lockKeys(ordersLock, 'orders').title as never)}{' '}
                 <a href="/billing" className="font-semibold text-primary hover:underline">{t('tableQrLockedCta')}</a>
               </p>
             )}

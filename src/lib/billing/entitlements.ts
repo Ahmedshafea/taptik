@@ -7,7 +7,7 @@ import { getBillingConfig } from '../platform-config';
  *
  *   pending: signed up, waiting for the platform admin to activate a plan.
  *            The owner sets things up; nothing is open to guests.
- *   trial  : trialing and before trial_ends_at (no new trials are given)
+ *   trial  : trialing and before trial_ends_at (every new shop starts on one)
  *   active : paid and before current_period_end
  *   grace  : past the end, within the grace days (set by the admin, 7 by default):
  *            the plan still works, a notice shows
@@ -19,6 +19,10 @@ export const RENEW_NOTICE_DAYS = 3;
 export const PERIOD_DAYS = 30;
 export const DAY_MS = 86_400_000;
 
+// the trial rule lives in its own file so the admin screens can read it too
+export { DEFAULT_TRIAL_DAYS, resolveTrial, resolveTrialDays } from './trial';
+export type { PlatformTrial, TrialDecision, TrialSource } from './trial';
+
 /**
  * What a plan unlocks. The menu itself is in every plan.
  *   orders  : ordering from the menu (table, pickup, delivery), per-table QR,
@@ -29,6 +33,13 @@ export const DAY_MS = 86_400_000;
 export const FEATURES = ['orders', 'loyalty', 'csv_export', 'wallet_messages', 'daily_digest'] as const;
 export type Feature = (typeof FEATURES)[number];
 export type AccessState = 'pending' | 'trial' | 'active' | 'grace' | 'blocked';
+
+/**
+ * Why a screen is closed, as one code that every screen maps to words through
+ * lock-copy.ts. A shop that is waiting for activation must never be told its
+ * plan is missing the feature, and vice versa.
+ */
+export type LockCode = 'subscription_pending' | 'subscription_blocked' | 'plan_feature';
 
 /** What a plan caps; null = no limit. Existing data is never removed, only new additions stop. */
 export interface PlanLimits {
@@ -183,7 +194,7 @@ export async function getEntitlement(merchantId: string, now = new Date()): Prom
 }
 
 /** Error code (an `errors.*` i18n key) when the cashier must stop, otherwise null. */
-export async function cashierBlockReason(merchantId: string, now = new Date()): Promise<string | null> {
+export async function cashierBlockReason(merchantId: string, now = new Date()): Promise<LockCode | null> {
   const ent = await getEntitlement(merchantId, now);
   if (ent.state === 'blocked') return 'subscription_blocked';
   if (ent.state === 'pending') return 'subscription_pending';
@@ -196,7 +207,7 @@ export function menuIsOpen(ent: Entitlement): boolean {
   return ent.menuOpen;
 }
 
-export async function featureBlockReason(merchantId: string, feature: Feature, now = new Date()): Promise<string | null> {
+export async function featureBlockReason(merchantId: string, feature: Feature, now = new Date()): Promise<LockCode | null> {
   const ent = await getEntitlement(merchantId, now);
   if (ent.state === 'blocked') return 'subscription_blocked';
   if (ent.state === 'pending') return 'subscription_pending';
@@ -256,7 +267,8 @@ export interface PlanRow {
   staff_limit: number | null;
   table_limit: number | null;
   customer_limit: number | null;
-  trial_days: number;
+  /** null = follow the platform trial, 0 = no trial on this plan, n = n days */
+  trial_days: number | null;
   is_featured: boolean;
   features: Feature[];
   sort_order: number;
@@ -281,7 +293,7 @@ export async function listPlans(): Promise<PlanRow[]> {
     staff_limit: limitOf(r.staff_limit),
     table_limit: limitOf(r.table_limit),
     customer_limit: limitOf(r.customer_limit),
-    trial_days: Number(r.trial_days ?? 0),
+    trial_days: r.trial_days === null || r.trial_days === undefined ? null : Number(r.trial_days),
     is_featured: Number(r.is_featured ?? 0) === 1,
     features: parseFeatures(String(r.features ?? '[]')),
     sort_order: Number(r.sort_order ?? 0),

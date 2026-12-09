@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { createMerchantAction, type OnboardingState } from './actions';
 import { COUNTRIES, CURRENCIES } from '@/lib/countries';
+import { phonePlaceholder } from '@/lib/phone';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
@@ -124,6 +125,21 @@ export function MerchantForm({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="field">
+            <Label htmlFor="phone">{t('phone')}</Label>
+            <Input
+              id="phone"
+              name="phone"
+              type="tel"
+              dir="ltr"
+              inputMode="tel"
+              autoComplete="tel"
+              required
+              placeholder={phonePlaceholder(country)}
+            />
+            <p className="hint-text">{t('phoneHint')}</p>
           </div>
 
           <fieldset className="field" data-testid="plan-picker">

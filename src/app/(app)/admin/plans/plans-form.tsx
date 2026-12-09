@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SubmitButton } from '@/components/submit-button';
 import { savePlansAction, type PlansState } from '../actions';
 import type { PlanAdminRow } from '@/lib/repo';
+import { resolveTrial, type PlatformTrial, type TrialDecision } from '@/lib/billing/trial';
 
 const EMPTY: PlansState = {};
 /** Same keys as FEATURES in lib/billing/entitlements (that module is server-only). */
@@ -22,9 +23,18 @@ const LIMITS = [
 
 type PlanValues = Partial<PlanAdminRow>;
 
+type TAdmin = ReturnType<typeof useTranslations<'admin'>>;
+
+/** The trial in words for one plan, from the same rule the sign-up uses. */
+function trialWords(decision: TrialDecision, t: TAdmin): string {
+  if (decision.days > 0) return t('trialDaysN', { n: decision.days });
+  return decision.source === 'off' ? t('trialOffShort') : t('trialNoneShort');
+}
+
 /** The fields of one plan. Existing plans use the prefix plan_<id>_, the new one new_. */
-function PlanFields({ prefix, plan, currencies, featuredValue }: { prefix: string; plan: PlanValues; currencies: string[]; featuredValue: string }) {
+function PlanFields({ prefix, plan, currencies, featuredValue, platform }: { prefix: string; plan: PlanValues; currencies: string[]; featuredValue: string; platform: PlatformTrial }) {
   const t = useTranslations('admin');
+  const trial = resolveTrial(platform, plan.trial_days ?? null);
   const tFeature = useTranslations('billing.features');
   const id = (name: string) => `${prefix}${name}`;
 
@@ -72,9 +82,9 @@ function PlanFields({ prefix, plan, currencies, featuredValue }: { prefix: strin
         <div className="field flex flex-col">
           <span className="text-sm font-medium">{t('planTrial')}</span>
           {/* the trial is set on its own page; kept here as it is */}
-          <input type="hidden" name={id('trial')} value={plan.trial_days ?? 0} />
+          <input type="hidden" name={id('trial')} value={plan.trial_days ?? ''} />
           <p className="flex h-9 items-center text-sm">
-            {(plan.trial_days ?? 0) > 0 ? t('trialDaysN', { n: plan.trial_days ?? 0 }) : t('trialNoneShort')}
+            {trialWords(trial, t)}
             <a href="/admin/trial" className="ms-2 text-xs text-primary hover:underline">{t('trialChange')}</a>
           </p>
         </div>
@@ -139,7 +149,7 @@ function PlanFields({ prefix, plan, currencies, featuredValue }: { prefix: strin
   );
 }
 
-export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; currencies: string[] }) {
+export function PlansForm({ plans, currencies, platform }: { plans: PlanAdminRow[]; currencies: string[]; platform: PlatformTrial }) {
   const t = useTranslations('admin');
   const tFeature = useTranslations('billing.features');
   const tErrors = useTranslations('errors');
@@ -181,7 +191,7 @@ export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; curren
                   </span>
                 ))}
                 <span className="text-xs text-muted-foreground">
-                  {(plan.trial_days ?? 0) > 0 ? t('trialDaysN', { n: plan.trial_days }) : t('trialNoneShort')}
+                  {trialWords(resolveTrial(platform, plan.trial_days ?? null), t)}
                 </span>
               </div>
               <p className="flex flex-wrap gap-1">
@@ -195,7 +205,7 @@ export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; curren
                   {t('planEdit')}
                 </summary>
                 <div className="border-t p-3">
-                  <PlanFields prefix={`plan_${plan.id}_`} plan={plan} currencies={currencies} featuredValue={plan.id} />
+                  <PlanFields prefix={`plan_${plan.id}_`} plan={plan} currencies={currencies} featuredValue={plan.id} platform={platform} />
                 </div>
               </details>
             </CardContent>
@@ -211,7 +221,7 @@ export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; curren
               <Label htmlFor="new_id">{t('planId')}</Label>
               <Input id="new_id" name="new_id" dir="ltr" placeholder="growth" />
             </div>
-            <PlanFields prefix="new_" plan={{ sort_order: plans.length + 1 }} currencies={currencies} featuredValue="__new" />
+            <PlanFields prefix="new_" plan={{ sort_order: plans.length + 1 }} currencies={currencies} featuredValue="__new" platform={platform} />
           </CardContent>
           </details>
         </Card>

@@ -7,10 +7,13 @@ import { getStaffByUserId } from '@/lib/repo';
 import { listPlans, planLabel, planTagline } from '@/lib/billing/entitlements';
 import { getLandingTexts } from '@/lib/landing-content';
 import { trialTexts } from '@/lib/trial-copy';
+import { resolveTrialDays } from '@/lib/billing/trial';
+import { getBillingConfig } from '@/lib/platform-config';
 import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { ProductMark } from '@/components/product-mark';
 import { productName, productTagline } from '@/lib/product';
+import { ContactDetails, LegalLinks } from '@/components/legal-footer';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,8 +65,11 @@ export default async function LandingPage() {
   const appName = await productName(locale);
   const tagline = await productTagline(locale);
 
-  // trials are set per plan; the wording follows what the plans actually offer
-  const auto = trialTexts(plans, t as never);
+  // the trial comes from the platform setting and each plan's override; the wording
+  // follows what the plans actually offer
+  const billing = await getBillingConfig();
+  const platformTrial = { enabled: billing.trialEnabled, days: billing.trialDays };
+  const auto = trialTexts(plans, platformTrial, t as never);
   const cta = texts.cta || auto.cta;
   const heroNote = texts.heroNote || auto.heroNote;
   const pricingNote = texts.pricingNote || auto.pricingNote;
@@ -200,7 +206,9 @@ export default async function LandingPage() {
                     href="/signup"
                     className={`mt-6 rounded-xl px-4 py-3 text-center text-sm font-bold ${featured ? 'bg-[#f2b632] text-[#0b2e2b] hover:bg-[#f5c552]' : 'border border-primary text-primary hover:bg-primary/5'}`}
                   >
-                    {plan.trial_days > 0 ? t('hero.ctaTrial', { n: plan.trial_days }) : t('pricing.cta')}
+                    {resolveTrialDays(platformTrial, plan.trial_days) > 0
+                      ? t('hero.ctaTrial', { n: resolveTrialDays(platformTrial, plan.trial_days) })
+                      : t('pricing.cta')}
                   </Link>
                 </div>
               );
@@ -244,19 +252,19 @@ export default async function LandingPage() {
       </section>
 
       <footer className="border-t border-[#e3ecea]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-8 text-sm text-[#5b6b68] sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            {appName} · {t('footer.madeFor')}
-          </p>
-          <div className="flex items-center gap-4">
-            <Link href="/login" className="hover:text-[#10201e]">{t('nav.login')}</Link>
-            <Link href="/signup" className="hover:text-[#10201e]">{t('nav.start')}</Link>
-            {texts.terms ? <Link href="/terms" className="hover:text-[#10201e]">{t('footer.terms')}</Link> : null}
-            {texts.privacy ? <Link href="/privacy" className="hover:text-[#10201e]">{t('footer.privacy')}</Link> : null}
-            <span>
-              © {new Date().getFullYear()} {t('footer.rights')}
-            </span>
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-8 text-sm text-[#5b6b68]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p>
+              {appName} · {t('footer.madeFor')}
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link href="/login" className="hover:text-[#10201e]">{t('nav.login')}</Link>
+              <Link href="/signup" className="hover:text-[#10201e]">{t('nav.start')}</Link>
+              <LegalLinks />
+              <span>© {new Date().getFullYear()} {t('footer.rights')}</span>
+            </div>
           </div>
+          <ContactDetails className="text-xs" />
         </div>
       </footer>
     </div>

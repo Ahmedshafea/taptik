@@ -24,24 +24,26 @@ const days = (raw: FormDataEntryValue | null, max = 90) => {
 };
 
 /**
- * The trial new shops get: on or off, how many days on each plan, what it
- * opens and whether plan limits apply. Saved straight into the plans, so the
- * home page, sign-up and billing show it at once.
+ * The trial new shops get: one platform-wide switch and length, plus each
+ * plan's override (blank follows the platform, 0 is no trial, a number is that
+ * many days), what a trial opens and whether plan limits apply. The home page,
+ * sign-up and billing read the same setting, so they show it at once.
  */
 export async function saveTrialSettingsAction(formData: FormData): Promise<void> {
   const { user } = await requirePlatformAdmin('full');
   const plans = await listPlansAdmin([...PLAN_CURRENCIES]);
   const enabled = formData.get('enabled') !== null;
-  const wanted: Record<string, number> = {};
-  for (const plan of plans) {
-    wanted[plan.id] = formData.get(`on_${plan.id}`) !== null ? days(formData.get(`days_${plan.id}`)) : 0;
-  }
-  if (enabled && Object.values(wanted).every((n) => n === 0)) done('pick_plan');
+  const platformDays = days(formData.get('days'));
+  if (enabled && platformDays < 1) done('bad_days');
 
-  // the chosen days are remembered, so switching the trial back on restores them
-  await savePlatformSetting({ key: 'trial_last', label: 'Trial days last used', value: JSON.stringify(wanted), isSecret: false, userId: user.id });
+  await savePlatformSetting({ key: BILLING_KEYS.trialEnabled, label: 'Free trial for new shops (1 on, 0 off)', value: enabled ? '1' : '0', isSecret: false, userId: user.id });
+  await savePlatformSetting({ key: BILLING_KEYS.trialDays, label: 'Free trial days for new shops', value: String(platformDays), isSecret: false, userId: user.id });
+
+  const overrides: Record<string, number | null> = {};
   for (const plan of plans) {
-    await run('update plans set trial_days = ? where id = ?', [enabled ? wanted[plan.id] : 0, plan.id]);
+    const raw = String(formData.get(`plan_days_${plan.id}`) ?? '').trim();
+    overrides[plan.id] = raw === '' ? null : days(raw);
+    await run('update plans set trial_days = ? where id = ?', [overrides[plan.id], plan.id]);
   }
   const scope = String(formData.get('trial_scope') ?? '') === 'all' ? 'all' : 'plan';
   const limits = String(formData.get('trial_limits') ?? '') === 'none' ? 'none' : 'plan';
@@ -50,7 +52,7 @@ export async function saveTrialSettingsAction(formData: FormData): Promise<void>
   await logAdmin({
     admin: { id: user.id, email: user.email },
     action: 'trial_settings',
-    detail: `${enabled ? 'on' : 'off'} ${Object.entries(wanted).map(([id, n]) => `${id}=${n}`).join(' ')} scope=${scope} limits=${limits}`,
+    detail: `${enabled ? 'on' : 'off'} days=${platformDays} plans=${Object.entries(overrides).map(([id, n]) => `${id}=${n ?? 'inherit'}`).join(' ')} scope=${scope} limits=${limits}`,
   });
   done(enabled ? 'saved_on' : 'saved_off');
 }

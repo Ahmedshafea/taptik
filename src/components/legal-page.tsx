@@ -1,15 +1,15 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getLandingTexts } from '@/lib/landing-content';
+import { defaultLegalText } from '@/lib/legal-defaults';
 import { productName } from '@/lib/product';
+import { ContactDetails, LegalLinks } from './legal-footer';
 
-/** Terms or privacy text written by the platform admin; 404 until it is filled. */
-export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
+/** The platform admin's own text, or the built-in draft until they write one. */
+export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' | 'refunds' }) {
   const locale = await getLocale();
   const texts = await getLandingTexts(locale);
-  const body = texts[kind];
-  if (!body) notFound();
+  const body = texts[kind] || (await defaultLegalText(kind, locale));
   const t = await getTranslations('landing.footer');
   const appName = await productName(locale);
   const paragraphs = body.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
@@ -28,6 +28,13 @@ export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
           {paragraphs.map((paragraph, index) => (
             <p key={index} className="whitespace-pre-line">{paragraph}</p>
           ))}
+        </div>
+        {/* the contact block comes from config, so it is here even with no admin text written */}
+        <section className="mt-12 rounded-xl border border-[#e3ecea] bg-[#f8fbfa] p-5 text-sm text-[#2f3f3c]">
+          <ContactDetails />
+        </section>
+        <div className="mt-8 border-t border-[#e3ecea] pt-4 text-sm text-[#4a5b58]">
+          <LegalLinks />
         </div>
       </main>
     </div>
