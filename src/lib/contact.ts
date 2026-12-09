@@ -26,6 +26,9 @@ export const CONTACT_LABELS = {
   email: 'Contact email',
 } as const;
 
+/** The company's tax registration number, printed in the footer of every public page. */
+export const TAX_REGISTRATION_NUMBER = '783076029';
+
 export const DEFAULT_CONTACT = {
   address: 'الإسكندرية، مصر',
   phone: '01228160348',

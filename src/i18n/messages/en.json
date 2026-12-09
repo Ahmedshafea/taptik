@@ -1435,7 +1435,8 @@
       "address": "Address",
       "phone": "Phone",
       "email": "Email",
-      "emailNotSet": "to be set before launch"
+      "emailNotSet": "to be set before launch",
+      "taxNumber": "Tax registration number"
     },
     "how": {
       "title": "Just 3 steps",

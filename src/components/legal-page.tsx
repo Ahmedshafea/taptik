@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getLandingTexts } from '@/lib/landing-content';
 import { defaultLegalText } from '@/lib/legal-defaults';
-import { ContactDetails, LegalLinks } from './legal-footer';
+import { ContactDetails, LegalLinks, TaxNumber } from './legal-footer';
 import { BrandLogo } from './brand-logo';
 
 /** The platform admin's own text, or the built-in draft until they write one. */
@@ -34,8 +34,9 @@ export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' | 'refunds
         <section className="mt-12 rounded-xl border border-[#e3ecea] bg-[#f8fbfa] p-5 text-sm text-[#2f3f3c]">
           <ContactDetails />
         </section>
-        <div className="mt-8 border-t border-[#e3ecea] pt-4 text-sm text-[#4a5b58]">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#e3ecea] pt-4 text-sm text-[#4a5b58]">
           <LegalLinks />
+          <TaxNumber />
         </div>
       </main>
     </div>
