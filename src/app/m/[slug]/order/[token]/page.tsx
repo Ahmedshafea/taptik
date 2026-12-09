@@ -13,6 +13,7 @@ import { formatMoney } from '@/lib/format';
 import { merchantTimeZone } from '@/lib/timezone';
 import { LiveRefresh } from '@/components/live-refresh';
 import { PrintButton } from '@/components/print-button';
+import { ClearCart } from './clear-cart';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,6 +68,7 @@ export default async function OrderStatusPage({
     <main className="mx-auto w-full max-w-md pb-10 sm:max-w-2xl" style={{ color: theme.menu.fg }}>
       <style dangerouslySetInnerHTML={{ __html: `:root{${menuThemeCss(theme.id)}}` }} />
       <LiveRefresh seconds={12} />
+      <ClearCart slug={slug} />
 
       <header className="px-4 pt-6 text-center">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full" style={{ backgroundColor: `${brand}22`, color: brand }}>

@@ -195,6 +195,11 @@ export function MenuOrder({
   const fee = mode === 'delivery' ? deliveryFee : 0;
   const total = subtotal + fee;
   const belowDeliveryMin = mode === 'delivery' && deliveryMin > 0 && subtotal < deliveryMin;
+  // A message about the cart only holds for the cart it was written about: change the
+  // lines or the order type and it is stale, so it goes away instead of sitting there.
+  useEffect(() => {
+    setLocalError(null);
+  }, [cart, mode]);
   // delivery and a loyalty card both need to know who and where
   const contactRequired = mode === 'delivery' || wantsCard;
 
