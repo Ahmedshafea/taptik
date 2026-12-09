@@ -7,6 +7,7 @@ import { getStaffByUserId } from '@/lib/repo';
 import { listPlans, planLabel, planTagline } from '@/lib/billing/entitlements';
 import { getLandingTexts } from '@/lib/landing-content';
 import { trialTexts } from '@/lib/trial-copy';
+import { effectiveTrialDays, hasTrial } from '@/lib/billing/trial';
 import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { ProductMark } from '@/components/product-mark';
@@ -200,7 +201,7 @@ export default async function LandingPage() {
                     href="/signup"
                     className={`mt-6 rounded-xl px-4 py-3 text-center text-sm font-bold ${featured ? 'bg-[#f2b632] text-[#0b2e2b] hover:bg-[#f5c552]' : 'border border-primary text-primary hover:bg-primary/5'}`}
                   >
-                    {plan.trial_days > 0 ? t('hero.ctaTrial', { n: plan.trial_days }) : t('pricing.cta')}
+                    {hasTrial(plan.trial_days) ? t('hero.ctaTrial', { n: effectiveTrialDays(plan.trial_days) }) : t('pricing.cta')}
                   </Link>
                 </div>
               );

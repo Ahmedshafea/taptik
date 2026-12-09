@@ -5,8 +5,8 @@ import { effectiveTrialDays, type PlanRow } from './billing/entitlements';
  * own trial days. The home page and the admin's preview use the same words.
  */
 export function trialSummary(plans: Pick<PlanRow, 'trial_days'>[]) {
-  // a plan with no trial days of its own still starts on the default trial, so
-  // the public pages must count it as a trial plan or they promise the wrong thing
+  // 0 trial days on a plan means that plan has no trial, so it counts as a
+  // non-trial plan here and the public pages never promise one it does not give
   const days = plans.map((plan) => effectiveTrialDays(plan.trial_days));
   const lengths = new Set(days);
   const sameTrial = lengths.size === 1 ? days[0] : 0;

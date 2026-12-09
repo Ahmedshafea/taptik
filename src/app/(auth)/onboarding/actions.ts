@@ -47,7 +47,7 @@ export async function createMerchantAction(
       slug,
       phone,
       planId: chosen?.id ?? 'menu',
-      // every new shop starts on a trial: a plan with no trial days falls back to the default
+      // the plan decides: 0 trial days means no trial, and the shop waits for activation
       trialDays: effectiveTrialDays(chosen?.trial_days),
     });
   } catch (error) {

@@ -75,7 +75,9 @@ function PlanFields({ prefix, plan, currencies, featuredValue }: { prefix: strin
           {/* the trial is set on its own page; kept here as it is */}
           <input type="hidden" name={id('trial')} value={plan.trial_days ?? 0} />
           <p className="flex h-9 items-center text-sm">
-            {t('trialDaysN', { n: effectiveTrialDays(plan.trial_days) })}
+            {effectiveTrialDays(plan.trial_days) > 0
+              ? t('trialDaysN', { n: effectiveTrialDays(plan.trial_days) })
+              : t('trialNoneShort')}
             <a href="/admin/trial" className="ms-2 text-xs text-primary hover:underline">{t('trialChange')}</a>
           </p>
         </div>
@@ -182,7 +184,9 @@ export function PlansForm({ plans, currencies }: { plans: PlanAdminRow[]; curren
                   </span>
                 ))}
                 <span className="text-xs text-muted-foreground">
-                  {t('trialDaysN', { n: effectiveTrialDays(plan.trial_days) })}
+                  {effectiveTrialDays(plan.trial_days) > 0
+                    ? t('trialDaysN', { n: effectiveTrialDays(plan.trial_days) })
+                    : t('trialNoneShort')}
                 </span>
               </div>
               <p className="flex flex-wrap gap-1">
