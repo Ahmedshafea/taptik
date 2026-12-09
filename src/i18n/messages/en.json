@@ -33,7 +33,8 @@
     "edit": "Edit",
     "open": "Open",
     "more": "More",
-    "signOutHint": "Sign out from the account menu above"
+    "signOutHint": "Sign out from the account menu above",
+    "signOutPageHint": "If the page doesn't move on its own, press the button"
   },
   "roles": {
     "owner": "Owner",

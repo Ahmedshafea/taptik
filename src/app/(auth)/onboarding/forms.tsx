@@ -2,9 +2,10 @@
 
 import { useActionState, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { createMerchantAction, type OnboardingState } from './actions';
+import { createMerchantAction, type OnboardingField, type OnboardingState } from './actions';
 import { COUNTRIES, CURRENCIES } from '@/lib/countries';
 import { phonePlaceholder } from '@/lib/phone';
+import { cleanMenuSlug, tidyMenuSlugInput } from '@/lib/slug-text';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
@@ -13,14 +14,16 @@ import { SubmitButton } from '@/components/submit-button';
 const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
-function ErrorBox({ code }: { code?: string | null }) {
+/** The message for one field, so a wrong phone reads next to the phone and nowhere else. */
+function FieldError({ code, field, show }: { code?: string | null; field?: OnboardingField | null; show: OnboardingField }) {
   const tErrors = useTranslations('errors');
-  const tBranches = useTranslations('branches');
-  if (!code) return null;
-  if (code.startsWith('errors.')) {
-    return <p className="error-text">{tErrors(code.replace('errors.', '') as never)}</p>;
-  }
-  return <p className="error-text">{tBranches('name')}</p>;
+  if (!code || field !== show) return null;
+  const key = code.startsWith('errors.') ? code.replace('errors.', '') : code;
+  return (
+    <p className="error-text" role="alert">
+      {tErrors(key as never)}
+    </p>
+  );
 }
 
 export interface PlanChoice {
@@ -41,18 +44,49 @@ export function MerchantForm({
   locale: string;
   plans: PlanChoice[];
 }) {
+  const [state, formAction] = useActionState<OnboardingState, FormData>(createMerchantAction, {});
+  // A rejected submit remounts the fields with what the owner had typed, so a
+  // wrong phone never costs him his name, his link or his country.
+  return (
+    <Fields
+      key={state.attempt ?? 0}
+      state={state}
+      formAction={formAction}
+      defaultName={defaultName}
+      locale={locale}
+      plans={plans}
+    />
+  );
+}
+
+function Fields({
+  state,
+  formAction,
+  defaultName,
+  locale,
+  plans,
+}: {
+  state: OnboardingState;
+  formAction: (formData: FormData) => void;
+  defaultName: string;
+  locale: string;
+  plans: PlanChoice[];
+}) {
   const t = useTranslations('onboarding');
   const tAuth = useTranslations('auth');
-  const [state, formAction] = useActionState<OnboardingState, FormData>(createMerchantAction, {});
-  const [country, setCountry] = useState('EG');
-  const [currency, setCurrency] = useState('EGP');
-  const [slug, setSlug] = useState('');
-  const [planId, setPlanId] = useState(plans.find((plan) => plan.featured)?.id ?? plans[0]?.id ?? 'menu');
+  const sent = state.values;
+  const [country, setCountry] = useState(sent?.country ?? 'EG');
+  const [currency, setCurrency] = useState(sent?.currency ?? 'EGP');
+  const [slug, setSlug] = useState(sent?.slug ?? '');
+  const [planId, setPlanId] = useState(
+    sent?.plan_id ?? plans.find((plan) => plan.featured)?.id ?? plans[0]?.id ?? 'menu'
+  );
   const trialDays = plans.find((plan) => plan.id === planId)?.trialDays ?? 0;
 
   return (
     <Card>
-      <form action={formAction}>
+      {/* noValidate: the field messages are ours, in Arabic, next to the field that is wrong */}
+      <form action={formAction} noValidate>
         <CardContent className="space-y-4 pt-5">
           <div className="field">
             <Label htmlFor="name">{t('merchantName')}</Label>
@@ -60,8 +94,10 @@ export function MerchantForm({
               id="name"
               name="name"
               required
+              defaultValue={sent?.name ?? ''}
               placeholder={locale === 'ar' ? 'مثال: مقهى الواحة' : 'e.g. Oasis Cafe'}
             />
+            <FieldError code={state.error} field={state.field} show="name" />
           </div>
 
           <div className="field">
@@ -72,11 +108,13 @@ export function MerchantForm({
                 id="slug"
                 name="slug"
                 required
-                minLength={3}
                 maxLength={40}
-                pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
                 value={slug}
-                onChange={(event) => setSlug(event.target.value.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, ''))}
+                // the field tidies itself with the same rule the server checks, so what is
+                // on screen is never something the form would then refuse
+                // tidy while typing, then settle on the exact rule when he leaves the field
+                onChange={(event) => setSlug(tidyMenuSlugInput(event.target.value))}
+                onBlur={(event) => setSlug(cleanMenuSlug(event.target.value))}
                 placeholder="saber-cafe"
                 autoCapitalize="none"
                 autoCorrect="off"
@@ -84,6 +122,7 @@ export function MerchantForm({
                 className="h-9 min-w-0 flex-1 bg-background px-2 text-sm outline-none"
               />
             </div>
+            <FieldError code={state.error} field={state.field} show="slug" />
             <p className="hint-text">{t('menuLinkHint')}</p>
           </div>
 
@@ -137,8 +176,10 @@ export function MerchantForm({
               inputMode="tel"
               autoComplete="tel"
               required
+              defaultValue={sent?.phone ?? ''}
               placeholder={phonePlaceholder(country)}
             />
+            <FieldError code={state.error} field={state.field} show="phone" />
             <p className="hint-text">{t('phoneHint')}</p>
           </div>
 
@@ -177,15 +218,16 @@ export function MerchantForm({
                 );
               })}
             </div>
+            <FieldError code={state.error} field={state.field} show="plan" />
             <p className="hint-text">{trialDays > 0 ? t('trialNote', { n: trialDays }) : t('activationNote')}</p>
           </fieldset>
 
           <div className="field">
             <Label htmlFor="full_name">{tAuth('yourName')}</Label>
-            <Input id="full_name" name="full_name" defaultValue={defaultName} />
+            <Input id="full_name" name="full_name" defaultValue={sent?.full_name ?? defaultName} />
           </div>
 
-          <ErrorBox code={state?.error} />
+          <FieldError code={state.error} field={state.field} show="general" />
         </CardContent>
         <CardFooter>
           <SubmitButton className="w-full">{t('create')}</SubmitButton>
