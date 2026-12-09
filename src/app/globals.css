@@ -91,3 +91,19 @@
 @keyframes menu-sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .menu-sheet { animation: menu-sheet-up 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
 @media (prefers-reduced-motion: reduce) { .menu-sheet { animation: none; } }
+
+/* Printing. The guest's booking sheet and the day's bookings list print on
+   their own: the shell, the buttons and the menus step aside, and colour goes
+   so a thermal or a plain printer gives the same readable page. */
+.print-only { display: none; }
+@media print {
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  body { background: #fff !important; }
+  .print-plain,
+  .print-plain * { background: transparent !important; color: #000 !important; box-shadow: none !important; }
+  .print-plain a { text-decoration: none !important; }
+  .print-plain { border-color: #000 !important; }
+  li, article, section { break-inside: avoid; }
+  @page { margin: 12mm; }
+}

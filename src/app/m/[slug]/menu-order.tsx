@@ -7,6 +7,7 @@ import { isValidPhone, phonePlaceholder } from '@/lib/phone';
 import { DEFAULT_MENU_TEMPLATE, menuTemplateById, ordinalAr, type MenuTemplate } from '@/lib/menu-templates';
 import { useTranslations } from 'next-intl';
 import {
+  CalendarCheck,
   Clock,
   Gift,
   MapPin,
@@ -44,6 +45,7 @@ export function MenuOrder({
   showCalories = true,
   showPrepTime = true,
   ordersEnabled = true,
+  bookHref = null,
   deliveryEnabled = false,
   deliveryFee = 0,
   deliveryMin = 0,
@@ -64,6 +66,8 @@ export function MenuOrder({
   showCalories?: boolean;
   showPrepTime?: boolean;
   ordersEnabled?: boolean;
+  /** The branch's booking page, when the shop takes table bookings. */
+  bookHref?: string | null;
   deliveryEnabled?: boolean;
   deliveryFee?: number;
   /** Smallest order before the fee for delivery; 0 = none. */
@@ -607,7 +611,7 @@ export function MenuOrder({
   ) : null;
 
   const infoChips =
-    menu.rating || info.prep || place || menu.branch.address || info.hours || menu.branch.phone ? (
+    menu.rating || info.prep || place || menu.branch.address || info.hours || menu.branch.phone || bookHref ? (
       <div className={`flex flex-wrap items-center gap-2 ${template.header === 'centered' ? 'justify-center' : ''}`}>
         {menu.rating ? (
           <span className={chipClass}>
@@ -643,6 +647,17 @@ export function MenuOrder({
           <a href={`tel:${menu.branch.phone}`} dir="ltr" className={chipClass}>
             <Phone className="h-3.5 w-3.5" style={{ color: brand }} />
             {menu.branch.phone}
+          </a>
+        ) : null}
+        {bookHref ? (
+          <a
+            href={bookHref}
+            data-testid="menu-book-table"
+            className={`${chipClass} font-extrabold`}
+            style={{ color: brand, borderColor: brand }}
+          >
+            <CalendarCheck className="h-3.5 w-3.5" />
+            {t('bookTable')}
           </a>
         ) : null}
       </div>

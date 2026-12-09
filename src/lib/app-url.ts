@@ -10,3 +10,13 @@ export function vercelBaseUrl(): string | null {
       : process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
   return host ? `https://${host}` : null;
 }
+
+/**
+ * The address to put in a link a guest receives: the configured app URL when
+ * there is one, otherwise the deployment's own Vercel address.
+ */
+export function publicAppUrl(): string {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '').trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  return (vercelBaseUrl() || 'http://localhost:3000').replace(/\/+$/, '');
+}

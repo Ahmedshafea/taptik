@@ -292,3 +292,39 @@ export interface Order {
   currency?: string;
   merchant_name?: string;
 }
+
+export type BookingStatus = 'pending' | 'confirmed' | 'seated' | 'cancelled' | 'no_show';
+
+/**
+ * A table booked by a guest from the public menu. `booking_date` is the shop's
+ * own day ("YYYY-MM-DD") and `booking_time` its wall clock ("HH:MM"), so a
+ * booking reads the same whatever time zone the server runs in.
+ */
+export interface Booking {
+  id: string;
+  merchant_id: string;
+  branch_id: string;
+  branch_name?: string;
+  /** Short code the guest sees and reads out, unique inside the shop. */
+  reference: string;
+  booking_date: string;
+  booking_time: string;
+  party_size: number;
+  /** How long the table is held for, in minutes. */
+  duration_min: number;
+  customer_name: string;
+  customer_phone: string;
+  /** Where the confirmation is mailed. Empty on rows written before it was asked for. */
+  customer_email: string | null;
+  note: string | null;
+  status: BookingStatus;
+  /** Where the shop sat them, filled in when they arrive. */
+  table_label: string | null;
+  source: string;
+  created_at: string;
+  updated_at: string;
+  status_at: string | null;
+  /** When the confirmation email went out, and why it did not when it failed. */
+  email_sent_at: string | null;
+  email_error: string | null;
+}

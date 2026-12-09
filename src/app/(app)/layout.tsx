@@ -47,7 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       ) : null}
       {notice ? (
-        <div data-testid="subscription-notice" className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm ${tone[notice.tone]}`}>
+        <div data-testid="subscription-notice" className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm print:hidden ${tone[notice.tone]}`}>
           <span>{notice.text}</span>
           <Link href="/billing" className="rounded-md border border-current px-2 py-0.5 text-xs">
             {(await getTranslations('billing.banner'))('cta')}
@@ -55,7 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       ) : null}
       {children}
-      <footer data-testid="app-legal-footer" className="mt-10 border-t pt-4 text-xs text-muted-foreground">
+      <footer data-testid="app-legal-footer" className="mt-10 border-t pt-4 text-xs text-muted-foreground print:hidden">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <LegalLinks />
           <ContactDetails className="text-xs" />

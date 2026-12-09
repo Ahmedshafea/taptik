@@ -16,6 +16,7 @@ import { setOrderStatusAction } from './actions';
 import type { Order, OrderStatus } from '@/lib/types';
 import { featureBlockReason } from '@/lib/billing/entitlements';
 import { PlanLocked } from '@/components/plan-locked';
+import { PrintButton } from '@/components/print-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,9 +63,9 @@ export default async function OrdersPage() {
   const money = (value: number) => formatMoney(value, merchant.currency, settings.cashier.currencyDisplay === 'code' ? 'en' : locale);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 print-plain">
       {waiterCalls.length > 0 ? (
-        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3" data-testid="waiter-calls">
+        <div className="no-print mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3" data-testid="waiter-calls">
           <p className="flex items-center gap-2 text-sm font-semibold text-amber-900">
             <BellRing className="h-4 w-4" /> نداءات الويتر ({waiterCalls.length})
           </p>
@@ -81,14 +82,16 @@ export default async function OrdersPage() {
           </ul>
         </div>
       ) : null}
-      <LiveRefresh seconds={15} />
+      <div className="no-print">
+        <LiveRefresh seconds={15} />
+      </div>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="no-print">
           <h1 className="page-title">{t('title')}</h1>
           <p className="page-subtitle">{t('subtitle')}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="no-print flex items-center gap-2">
           <a
             href="/orders/export"
             data-testid="orders-export"
@@ -103,7 +106,15 @@ export default async function OrdersPage() {
             defaultEnabled={(await getAppSettings(staff.merchant_id)).cashier.sound}
           />
           <p className="text-xs text-muted-foreground">{t('liveCount', { n: live.length })}</p>
+          <PrintButton label={t('printDay')} />
         </div>
+      </div>
+
+      {/* on paper: which shop, which day, how many orders */}
+      <div className="print-only">
+        <p className="text-sm font-extrabold">{merchant.name}</p>
+        <p className="text-xs">{t('sheetTitle')}</p>
+        <p className="text-xs">{t('sheetCounts', { live: live.length, done: recent.length })}</p>
       </div>
 
       {live.length === 0 ? (
@@ -216,7 +227,7 @@ export default async function OrdersPage() {
                 ) : null}
                 {order.note ? <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">{t('note')}: {order.note}</p> : null}
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+                <div className="no-print mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
                   <span className="flex items-center gap-1 text-sm font-bold">
                     <Banknote className="h-4 w-4 text-muted-foreground" />
                     <span>{money(order.total)}</span>

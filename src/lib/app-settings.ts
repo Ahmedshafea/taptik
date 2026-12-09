@@ -38,9 +38,29 @@ export interface CashierSettings {
   currencyDisplay: 'symbol' | 'code';
 }
 
+export interface BookingSettings {
+  /** The public booking page (/m/<slug>/book) takes requests. */
+  enabled: boolean;
+  /** Length of one bookable slot, in minutes. */
+  slotMinutes: number;
+  /** How long a booked table stays taken: the turn, in minutes. */
+  turnMinutes: number;
+  /** Guests the branch can serve in one turn; a party that does not fit is not offered. */
+  capacity: number;
+  /** Largest party the form accepts. */
+  partyMax: number;
+  /** How many days ahead a guest can book. */
+  daysAhead: number;
+  /** Notice, in minutes, before a slot on today's date can be booked. */
+  leadMinutes: number;
+  /** auto = the table is held at once; manual = the request waits in the dashboard. */
+  confirmMode: 'auto' | 'manual';
+}
+
 export interface AppSettings {
   menu: MenuSettings;
   cashier: CashierSettings;
+  bookings: BookingSettings;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -72,6 +92,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
     printing: 'none',
     currencyDisplay: 'symbol',
   },
+  bookings: {
+    enabled: true,
+    slotMinutes: 30,
+    turnMinutes: 90,
+    capacity: 24,
+    partyMax: 8,
+    daysAhead: 14,
+    leadMinutes: 30,
+    confirmMode: 'auto',
+  },
 };
 
 export function parseSettings(raw: string | null | undefined): AppSettings {
@@ -87,6 +117,7 @@ export function parseSettings(raw: string | null | undefined): AppSettings {
   return {
     menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}) },
     cashier: { ...DEFAULT_SETTINGS.cashier, ...(stored.cashier ?? {}) },
+    bookings: { ...DEFAULT_SETTINGS.bookings, ...(stored.bookings ?? {}) },
   };
 }
 

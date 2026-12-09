@@ -82,7 +82,8 @@
     "adminMerchantsShort": "Shops",
     "adminTrialShort": "Trial",
     "adminRoleFull": "Full admin",
-    "adminRoleSupport": "Support"
+    "adminRoleSupport": "Support",
+    "bookings": "Bookings"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -1725,7 +1726,10 @@
     "addrLandmarkPh": "e.g. next to the pharmacy",
     "deliveryMinNote": "Minimum delivery order {amount}",
     "closedNow": "The menu is not available right now.",
-    "closedHint": "Ask the counter if you want to order."
+    "closedHint": "Ask the counter if you want to order.",
+    "bookTable": "Book a table",
+    "printInvoice": "Print invoice",
+    "invoiceTitle": "Invoice"
   },
   "orders": {
     "title": "Orders",
@@ -1780,7 +1784,10 @@
     "deliveryMin": "The minimum delivery order is {amount}. Add a few more items.",
     "markOutForDelivery": "Out for delivery",
     "markDelivered": "Delivered",
-    "exportCsv": "Export orders"
+    "exportCsv": "Export orders",
+    "printDay": "Print orders",
+    "sheetTitle": "Orders sheet",
+    "sheetCounts": "{live} live · {done} finished"
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -1842,7 +1849,24 @@
     "deliveryAreaPlaceholder": "e.g. Smouha, Gleem and Sidi Gaber",
     "deliveryAreaHint": "Shown to the customer while typing the address.",
     "ordersLocked": "Orders, delivery and the waiter button are not in your current plan.",
-    "ordersLockedCta": "See plans"
+    "ordersLockedCta": "See plans",
+    "bookingsTitle": "Table bookings",
+    "bookingsHint": "Guests book from the online menu, and the requests arrive here.",
+    "bookingEnabled": "Take bookings from the menu",
+    "bookingSlot": "Slot length",
+    "bookingSlotHint": "How often a new seating time starts, in minutes.",
+    "bookingTurn": "Turn length",
+    "bookingTurnHint": "How long a booked table stays taken, in minutes.",
+    "bookingCapacity": "Seats per slot",
+    "bookingCapacityHint": "How many guests the branch can serve in one turn. A party that does not fit is never offered.",
+    "bookingPartyMax": "Largest party",
+    "bookingDaysAhead": "Book up to (days)",
+    "bookingLead": "Notice before a booking (minutes)",
+    "bookingConfirm": "Confirmation",
+    "bookingConfirmAuto": "Automatic, the table is held at once",
+    "bookingConfirmManual": "I confirm every booking myself",
+    "bookingsLocked": "Bookings are part of the orders plan. Upgrade to switch them on.",
+    "bookingLinkHint": "The booking page is the menu link plus /book, e.g. /m/saber-cafe/book."
   },
   "cashierSettings": {
     "title": "Order settings",
@@ -1977,5 +2001,81 @@
     "itemsLimit": "{n, plural, =1 {1 menu item} other {Up to # menu items}}",
     "tablesLimit": "{n, plural, =1 {1 table with a QR code} other {Up to # tables with QR codes}}",
     "customersLimit": "{n, plural, =1 {1 loyalty customer} other {Up to # loyalty customers}}"
+  },
+  "bookings": {
+    "title": "Bookings",
+    "subtitle": "Table bookings from the menu, one day at a time.",
+    "previous": "Previous",
+    "next": "Next",
+    "today": "Today",
+    "waiting": "{n} waiting",
+    "guests": "{n} guests",
+    "seated": "{n} seated",
+    "empty": "No bookings on this day.",
+    "emptyHint": "A booking made from the menu shows up here.",
+    "confirm": "Confirm",
+    "seat": "Seat them",
+    "cancel": "Cancel",
+    "noShow": "No-show",
+    "note": "Note",
+    "actions": "Actions",
+    "status": {
+      "pending": "Waiting",
+      "confirmed": "Confirmed",
+      "seated": "Seated",
+      "cancelled": "Cancelled",
+      "no_show": "No-show"
+    },
+    "printDay": "Print day",
+    "sheetTitle": "Bookings sheet",
+    "sheetCounts": "{waiting} waiting · {guests} guests · {seated} seated"
+  },
+  "publicBooking": {
+    "title": "Book a table",
+    "subtitle": "Pick a day, a party size and a time, then leave your name and number.",
+    "dateLabel": "Day",
+    "partyLabel": "Party size",
+    "partyOption": "{n}",
+    "timeLabel": "Time",
+    "loadingTimes": "Checking times...",
+    "noTimes": "No times left on this day. Try another one.",
+    "nameLabel": "Name",
+    "phoneLabel": "Mobile number",
+    "noteLabel": "Note (optional)",
+    "notePlaceholder": "An occasion, a high chair, anything we should know.",
+    "submit": "Book the table",
+    "sending": "Booking...",
+    "pickTime": "Pick a time first",
+    "backToMenu": "Back to the menu",
+    "closed": "Bookings are closed right now.",
+    "closedHint": "You can still see the menu and order from your table.",
+    "doneTitle": "Your booking is in",
+    "doneConfirmed": "The table is held for you. See you soon.",
+    "donePending": "The restaurant will review it and confirm.",
+    "reference": "Booking number",
+    "partyLine": "{n} guests",
+    "keepReference": "Keep the booking number: you need it to change or cancel.",
+    "status": {
+      "pending": "Waiting",
+      "confirmed": "Confirmed",
+      "seated": "Seated",
+      "cancelled": "Cancelled",
+      "no_show": "No-show"
+    },
+    "errors": {
+      "nameRequired": "Please write your name.",
+      "phoneRequired": "That mobile number does not look right. Write it like {example}.",
+      "partyRequired": "Pick how many of you.",
+      "partyTooBig": "That is more guests than one booking takes. Please call the restaurant.",
+      "slotFull": "That time has just been taken. Please pick another.",
+      "tooManyForPhone": "There are already several bookings on this number that day.",
+      "off": "Bookings are not open right now.",
+      "rateLimited": "Too many attempts in a short time. Wait a moment and try again.",
+      "shopMissing": "That branch was not found.",
+      "emailInvalid": "That email does not look right. Try the form name@example.com."
+    },
+    "emailLabel": "Email (optional)",
+    "emailHint": "If you leave an email, we send the confirmation there and you can open your booking from it any time.",
+    "printSheet": "Print booking"
   }
 }

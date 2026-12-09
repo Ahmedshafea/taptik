@@ -42,3 +42,24 @@ export function clientIp(headers: Headers): string {
   if (real) return real.split(',')[0]!.trim();
   return 'unknown';
 }
+
+/**
+ * A guest's email, checked the way the phone is: shape, length and no control
+ * characters, because the address ends up in a mail header. Lower-cased so the
+ * same person cannot be counted twice, and a second address cannot be spelled
+ * out of the first.
+ */
+const EMAIL_RE =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+
+export function normalizeEmail(value: string | null | undefined): string {
+  return String(value ?? '').trim().toLowerCase().slice(0, 254);
+}
+
+export function isValidEmail(value: string | null | undefined): boolean {
+  const email = normalizeEmail(value);
+  if (!email || email.length > 254) return false;
+  if (/[\r\n\u0000-\u001f\u007f]/.test(email)) return false;
+  if (email.includes('..')) return false;
+  return EMAIL_RE.test(email);
+}

@@ -82,7 +82,8 @@
     "adminMerchantsShort": "المطاعم",
     "adminTrialShort": "التجربة",
     "adminRoleFull": "مشرف كامل",
-    "adminRoleSupport": "دعم فني"
+    "adminRoleSupport": "دعم فني",
+    "bookings": "الحجوزات"
   },
   "auth": {
     "loginTitle": "تسجيل الدخول",
@@ -1725,7 +1726,10 @@
     "addrLandmarkPh": "مثلاً: جنب صيدلية...",
     "deliveryMinNote": "أقل طلب للدليفري {amount}",
     "closedNow": "المنيو مش متاح دلوقتي.",
-    "closedHint": "لو محتاج تطلب، اسأل الكاشير."
+    "closedHint": "لو محتاج تطلب، اسأل الكاشير.",
+    "bookTable": "احجز ترابيزة",
+    "printInvoice": "اطبع الفاتورة",
+    "invoiceTitle": "فاتورة"
   },
   "orders": {
     "title": "الطلبات",
@@ -1780,7 +1784,10 @@
     "deliveryMin": "أقل طلب للدليفري {amount}. ضيف أصناف كمان.",
     "markOutForDelivery": "خرج للتوصيل",
     "markDelivered": "اتسلّم",
-    "exportCsv": "تصدير الطلبات"
+    "exportCsv": "تصدير الطلبات",
+    "printDay": "اطبع الطلبات",
+    "sheetTitle": "كشف طلبات اليوم",
+    "sheetCounts": "{live} طلب شغال · {done} خلصوا"
   },
   "menuSettings": {
     "title": "إعدادات المنيو",
@@ -1842,7 +1849,24 @@
     "deliveryAreaPlaceholder": "مثلاً: سموحة وجليم وسيدي جابر",
     "deliveryAreaHint": "بتظهر للعميل وهو بيكتب عنوانه.",
     "ordersLocked": "استقبال الطلبات والدليفري ونداء الويتر مش ضمن باقتك الحالية.",
-    "ordersLockedCta": "شوف الباقات"
+    "ordersLockedCta": "شوف الباقات",
+    "bookingsTitle": "حجز الترابيزات",
+    "bookingsHint": "الزبون يحجز من المنيو الإلكتروني، والحجوزات توصلك هنا.",
+    "bookingEnabled": "افتح الحجز من المنيو",
+    "bookingSlot": "مدة الفتحة",
+    "bookingSlotHint": "كل قد إيه تبدأ فتحة جديدة، بالدقايق.",
+    "bookingTurn": "مدة قعدة الترابيزة",
+    "bookingTurnHint": "المدة اللي الفتحة بتتحجز فيها، بالدقايق.",
+    "bookingCapacity": "عدد الأفراد في الفتحة",
+    "bookingCapacityHint": "أكبر عدد أفراد المحل يستقبلهم في نفس الفتحة. الحجز اللي مش هيدخل مش بيتعرض.",
+    "bookingPartyMax": "أكبر عدد أفراد في الحجز",
+    "bookingDaysAhead": "الحجز لحد كام يوم قدام",
+    "bookingLead": "أقل مهلة قبل الحجز (دقايق)",
+    "bookingConfirm": "تأكيد الحجز",
+    "bookingConfirmAuto": "تلقائي، الترابيزة بتتحجز على طول",
+    "bookingConfirmManual": "أنا أأكد الحجوزات بنفسي",
+    "bookingsLocked": "الحجز جزء من باقة الطلبات. رقّي الباقة عشان تشغله.",
+    "bookingLinkHint": "لينك الحجز هو لينك المنيو نفسه وبعده /book، زي /m/saber-cafe/book."
   },
   "cashierSettings": {
     "title": "إعدادات الطلبات",
@@ -1977,5 +2001,81 @@
     "itemsLimit": "{n, plural, =1 {صنف واحد} =2 {صنفين} few {لحد # أصناف} other {لحد # صنف}} في المنيو",
     "tablesLimit": "{n, plural, =1 {ترابيزة واحدة} =2 {ترابيزتين} few {لحد # ترابيزات} other {لحد # ترابيزة}} بكود QR",
     "customersLimit": "{n, plural, =1 {عميل ولاء واحد} =2 {عميلين ولاء} few {لحد # عملاء ولاء} other {لحد # عميل ولاء}}"
+  },
+  "bookings": {
+    "title": "الحجوزات",
+    "subtitle": "حجوزات الترابيزات من المنيو، يوم بيوم.",
+    "previous": "السابق",
+    "next": "التالي",
+    "today": "النهاردة",
+    "waiting": "{n} مستنية تأكيد",
+    "guests": "{n} ضيف",
+    "seated": "{n} قاعدين",
+    "empty": "مفيش حجوزات في اليوم ده.",
+    "emptyHint": "لما حد يحجز من المنيو، الحجز يظهر هنا.",
+    "confirm": "أكّد الحجز",
+    "seat": "قعّدهم",
+    "cancel": "إلغاء",
+    "noShow": "مجاش",
+    "note": "ملاحظة",
+    "actions": "خيارات",
+    "status": {
+      "pending": "مستني تأكيد",
+      "confirmed": "مؤكد",
+      "seated": "قاعدين",
+      "cancelled": "ملغي",
+      "no_show": "مجاش"
+    },
+    "printDay": "اطبع اليوم",
+    "sheetTitle": "كشف حجوزات اليوم",
+    "sheetCounts": "{waiting} مستنية تأكيد · {guests} ضيف · {seated} قاعدين"
+  },
+  "publicBooking": {
+    "title": "احجز ترابيزة",
+    "subtitle": "اختار اليوم وعدد الأفراد والوقت، وسيب اسمك ورقمك.",
+    "dateLabel": "اليوم",
+    "partyLabel": "عدد الأفراد",
+    "partyOption": "{n}",
+    "timeLabel": "الوقت",
+    "loadingTimes": "بنجيب المواعيد...",
+    "noTimes": "مفيش مواعيد فاضية في اليوم ده. جرّب يوم تاني.",
+    "nameLabel": "الاسم",
+    "phoneLabel": "رقم الموبايل",
+    "noteLabel": "ملاحظة (اختياري)",
+    "notePlaceholder": "مناسبة، كرسي أطفال، أو أي حاجة تحب تقولها.",
+    "submit": "احجز الترابيزة",
+    "sending": "بنحجز...",
+    "pickTime": "اختار الوقت الأول",
+    "backToMenu": "رجوع للمنيو",
+    "closed": "الحجز مقفول دلوقتي.",
+    "closedHint": "تقدر تشوف المنيو وتطلب من الترابيزة.",
+    "doneTitle": "الحجز وصل",
+    "doneConfirmed": "الترابيزة محجوزة باسمك، مستنيينك.",
+    "donePending": "المطعم هيراجع الحجز ويأكدلك.",
+    "reference": "رقم الحجز",
+    "partyLine": "{n} أفراد",
+    "keepReference": "خلي رقم الحجز معاك، هتحتاجه لو حبيت تعدل أو تلغي.",
+    "status": {
+      "pending": "مستني تأكيد",
+      "confirmed": "مؤكد",
+      "seated": "تم الاستقبال",
+      "cancelled": "ملغي",
+      "no_show": "مجاش"
+    },
+    "errors": {
+      "nameRequired": "اكتب الاسم.",
+      "phoneRequired": "رقم الموبايل غلط. اكتبه بالشكل ده: {example}",
+      "partyRequired": "اختار عدد الأفراد.",
+      "partyTooBig": "العدد أكبر من المسموح للحجز. كلم المطعم لو أكتر.",
+      "slotFull": "الوقت ده اتحجز للأسف. اختار وقت تاني.",
+      "tooManyForPhone": "فيه حجوزات كتير على الرقم ده في نفس اليوم.",
+      "off": "الحجز مش متاح دلوقتي.",
+      "rateLimited": "محاولات كتير في وقت قصير. استنى شوية وحاول تاني.",
+      "shopMissing": "الفرع مش موجود.",
+      "emailInvalid": "الإيميل مش صح. اكتبه بالشكل ده: name@example.com"
+    },
+    "emailLabel": "الإيميل (اختياري)",
+    "emailHint": "لو كتبت إيميلك، هنبعتلك تأكيد الحجز عليه وتقدر تفتح الحجز منه في أي وقت.",
+    "printSheet": "اطبع الحجز"
   }
 }

@@ -41,7 +41,7 @@ export default async function PublicMenuPage({
   const t = await getTranslations('publicMenu');
 
   const theme = themeById(await getMerchantTheme(menu.merchant.id));
-  const { menu: menuSettings } = await getAppSettings(menu.merchant.id);
+  const { menu: menuSettings, bookings: bookingSettings } = await getAppSettings(menu.merchant.id);
   // what the shop's plan includes: ordering (with delivery) and loyalty are paid extras
   const plan = await getEntitlement(menu.merchant.id);
   // a shop waiting for activation, or past its paid time, shows no menu to guests
@@ -60,6 +60,8 @@ export default async function PublicMenuPage({
     );
   }
   const canOrder = plan.features.includes('orders') && menuSettings.ordersEnabled;
+  // the same switch the booking page checks, so the link never opens a closed page
+  const canBook = canOrder && bookingSettings.enabled;
   const canJoin = plan.features.includes('loyalty');
   const tables = await listBranchTables(menu.merchant.id, menu.branch.id);
   const hours = openState(menuSettings.opensAt, menuSettings.closesAt, menu.merchant.timezone);
@@ -94,6 +96,7 @@ export default async function PublicMenuPage({
           showCalories={menuSettings.showCalories}
           showPrepTime={menuSettings.showPrepTime}
           ordersEnabled={canOrder}
+          bookHref={canBook ? `/m/${encodeURIComponent(slug)}/book` : null}
           deliveryEnabled={canOrder && menuSettings.deliveryEnabled}
           deliveryFee={menuSettings.deliveryFee}
           deliveryMin={menuSettings.deliveryMin}

@@ -65,6 +65,37 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
   redirect('/settings/menu?saved=1');
 }
 
+/**
+ * The booking rules: how long a slot and a turn last, how many guests fit, how
+ * far ahead guests may book, and whether the shop confirms each request itself.
+ */
+export async function saveBookingSettingsAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const current = await getAppSettings(merchant.id);
+  const num = (name: string, min: number, max: number, fallback: number) => {
+    const value = Math.round(Number(String(formData.get(name) ?? '').replace(',', '.')));
+    return Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+  };
+  const slotMinutes = num('slotMinutes', 10, 120, current.bookings.slotMinutes);
+  // a turn shorter than a slot would let two parties share one seating
+  const turnMinutes = Math.max(slotMinutes, num('turnMinutes', 15, 240, current.bookings.turnMinutes));
+  await saveAppSettings(merchant.id, {
+    ...current,
+    bookings: {
+      enabled: flag(formData, 'bookingEnabled'),
+      slotMinutes,
+      turnMinutes,
+      capacity: num('capacity', 1, 2000, current.bookings.capacity),
+      partyMax: num('partyMax', 1, 50, current.bookings.partyMax),
+      daysAhead: num('daysAhead', 0, 60, current.bookings.daysAhead),
+      leadMinutes: num('leadMinutes', 0, 240, current.bookings.leadMinutes),
+      confirmMode: String(formData.get('confirmMode') ?? 'auto') === 'manual' ? 'manual' : 'auto',
+    },
+  });
+  revalidatePath('/', 'layout');
+  redirect('/settings/menu?saved=1#bookings');
+}
+
 export async function saveCashierSettingsAction(formData: FormData): Promise<void> {
   const { merchant } = await requireRole(['owner']);
   const current = await getAppSettings(merchant.id);

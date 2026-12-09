@@ -6,7 +6,7 @@ import { hasFeature } from '@/lib/billing/entitlements';
 import { getAppSettings, getMerchantTheme, listBranchTables, listBranches, listMenu } from '@/lib/repo';
 import { THEMES, themeById } from '@/lib/themes';
 import { ImageFileInput } from '@/components/image-file-input';
-import { saveCoverAction, saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setMenuTemplateAction, setThemeAction } from '../store-actions';
+import { saveCoverAction, saveBookingSettingsAction, saveMenuSettingsAction, saveMenuSlugAction, saveTablesAction, setMenuTemplateAction, setThemeAction } from '../store-actions';
 import { MENU_TEMPLATES } from '@/lib/menu-templates';
 import { isLegacySlug } from '@/lib/slug';
 
@@ -22,7 +22,7 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
   const slugError = query.slugError === 'taken' ? 'taken' : query.slugError === 'invalid' ? 'invalid' : null;
   const themeId = await getMerchantTheme(merchant.id);
   const active = themeById(themeId);
-  const { menu } = await getAppSettings(merchant.id);
+  const { menu, bookings } = await getAppSettings(merchant.id);
   const canOrder = await hasFeature(merchant.id, 'orders');
   const branches = await listBranches(merchant.id);
   const sections = await listMenu(merchant.id);
@@ -231,6 +231,68 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
             </form>
           ))}
         </div>
+      </section>
+
+      <section id="bookings" className="rounded-xl border bg-card p-4" data-testid="booking-settings">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold">{t('bookingsTitle')}</h2>
+          <p className="hint-text">{t('bookingsHint')}</p>
+        </div>
+        {canOrder ? (
+          <form action={saveBookingSettingsAction} className="mt-3 grid gap-3 md:grid-cols-2">
+            <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm md:col-span-2">
+              <span>{t('bookingEnabled')}</span>
+              <input
+                type="checkbox"
+                name="bookingEnabled"
+                defaultChecked={bookings.enabled}
+                className="h-4 w-4 accent-[hsl(var(--primary))]"
+              />
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('bookingSlot')}</span>
+              <input name="slotMinutes" type="number" min={10} max={120} step={5} defaultValue={bookings.slotMinutes} className="input" dir="ltr" />
+              <span className="hint-text">{t('bookingSlotHint')}</span>
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('bookingTurn')}</span>
+              <input name="turnMinutes" type="number" min={15} max={240} step={15} defaultValue={bookings.turnMinutes} className="input" dir="ltr" />
+              <span className="hint-text">{t('bookingTurnHint')}</span>
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('bookingCapacity')}</span>
+              <input name="capacity" type="number" min={1} max={2000} step={1} defaultValue={bookings.capacity} className="input" dir="ltr" />
+              <span className="hint-text">{t('bookingCapacityHint')}</span>
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('bookingPartyMax')}</span>
+              <input name="partyMax" type="number" min={1} max={50} step={1} defaultValue={bookings.partyMax} className="input" dir="ltr" />
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('bookingDaysAhead')}</span>
+              <input name="daysAhead" type="number" min={0} max={60} step={1} defaultValue={bookings.daysAhead} className="input" dir="ltr" />
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('bookingLead')}</span>
+              <input name="leadMinutes" type="number" min={0} max={240} step={15} defaultValue={bookings.leadMinutes} className="input" dir="ltr" />
+            </label>
+            <label className="field md:col-span-2">
+              <span className="text-sm font-medium">{t('bookingConfirm')}</span>
+              <select name="confirmMode" defaultValue={bookings.confirmMode} className="input">
+                <option value="auto">{t('bookingConfirmAuto')}</option>
+                <option value="manual">{t('bookingConfirmManual')}</option>
+              </select>
+            </label>
+            <p className="hint-text md:col-span-2">{t('bookingLinkHint')}</p>
+            <div className="flex justify-end md:col-span-2">
+              <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
+                {t('save')}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">{t('bookingsLocked')}</p>
+        )}
       </section>
 
       <form action={saveMenuSettingsAction} className="rounded-xl border bg-card p-4">

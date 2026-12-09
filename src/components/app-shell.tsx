@@ -34,6 +34,7 @@ export default async function AppShell({
   const all: RoleItem[] = [
     { href: '/dashboard', label: t('dashboard'), icon: 'dashboard', roles: ['owner', 'manager'] },
     { href: '/orders', label: t('orders'), icon: 'orders', roles: ['owner', 'manager', 'cashier'] },
+    { href: '/bookings', label: t('bookings'), icon: 'calendar', roles: ['owner', 'manager', 'cashier'] },
     { href: '/cashier', label: t('cashier'), icon: 'cashier', roles: ['owner', 'manager', 'cashier'] },
     { href: '/log', label: t('log'), icon: 'log', roles: ['owner', 'manager'] },
     { href: '/menu', label: t('menuFull'), icon: 'menu', roles: ['owner', 'manager'] },
@@ -65,7 +66,7 @@ export default async function AppShell({
   const sections: NavSection[] = (
     [
       { key: 'home', label: t('dashboard'), icon: 'dashboard', href: '/dashboard', hrefs: ['/dashboard'] },
-      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders'] },
+      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/bookings'] },
       { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/qr'] },
       { key: 'branches', label: t('branches'), icon: 'branches', href: '/branches', hrefs: ['/branches'] },
       { key: 'team', label: t('staff'), icon: 'staff', href: '/staff', hrefs: ['/staff'] },
@@ -123,8 +124,8 @@ export default async function AppShell({
     : null;
 
   return (
-    <div className="flex min-h-screen bg-muted/30">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e bg-background md:flex">
+    <div className="flex min-h-screen bg-muted/30 print:bg-white">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e bg-background print:hidden md:flex">
         <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 px-4">
           <ProductMark locale={locale} className="h-8 w-8 text-sm" />
           <div className="min-w-0 leading-tight">
@@ -156,7 +157,7 @@ export default async function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border/60 bg-background px-4">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-border/60 bg-background px-4 print:hidden">
           <div className="flex items-center gap-2 md:hidden">
             <ProductMark locale={locale} className="h-7 w-7 text-xs" />
             <span className="truncate text-sm font-semibold">{merchant.name}</span>

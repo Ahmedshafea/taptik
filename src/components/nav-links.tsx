@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import {
   Bell,
   Building2,
+  CalendarCheck,
   ChevronDown,
   ClipboardList,
   CreditCard,
@@ -37,6 +38,7 @@ const ICONS = {
   menu: UtensilsCrossed,
   items: ClipboardList,
   orders: ReceiptText,
+  calendar: CalendarCheck,
   branches: Store,
   staff: UserRound,
   settings: Settings,

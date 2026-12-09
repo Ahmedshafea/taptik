@@ -12,6 +12,7 @@ import { menuThemeCss, themeById } from '@/lib/themes';
 import { formatMoney } from '@/lib/format';
 import { merchantTimeZone } from '@/lib/timezone';
 import { LiveRefresh } from '@/components/live-refresh';
+import { PrintButton } from '@/components/print-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,7 +58,7 @@ export default async function OrderStatusPage({
         : tOrders(`status.${value}` as never);
 
   return (
-    <div style={{ backgroundColor: theme.menu.bg, minHeight: '100vh' }}>
+    <div className="print-plain" style={{ backgroundColor: theme.menu.bg, minHeight: '100vh' }}>
     <main className="mx-auto w-full max-w-md pb-10 sm:max-w-2xl" style={{ color: theme.menu.fg }}>
       <style dangerouslySetInnerHTML={{ __html: `:root{${menuThemeCss(theme.id)}}` }} />
       <LiveRefresh seconds={12} />
@@ -71,8 +72,17 @@ export default async function OrderStatusPage({
         <p className="mt-3 text-sm font-bold" style={{ color: brand }}>{t('orderNumber', { n: order.order_number })}</p>
       </header>
 
+      {/* on paper this is the invoice head: which shop, which order */}
+      <div className="print-only mx-4 mt-4">
+        <p className="text-base font-extrabold">{menu?.merchant.name}</p>
+        <p className="text-xs">{[menu?.branch.name, menu?.branch.address].filter(Boolean).join(' · ')}</p>
+        <p className="mt-1 text-xs font-semibold">
+          {t('invoiceTitle')} · {t('orderNumber', { n: order.order_number })}
+        </p>
+      </div>
+
       <div className="mx-4 mt-5 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
-        <ol className="flex items-center gap-1 text-[11px] font-semibold">
+        <ol className="no-print flex items-center gap-1 text-[11px] font-semibold">
           {STAGES.map((stage, index) => {
             const done = stageIndex >= index;
             return (
@@ -161,7 +171,7 @@ export default async function OrderStatusPage({
         </p>
 
         {status === 'ready' || status === 'served' ? (
-          <div className="mt-4 rounded-xl border p-3 text-center" style={{ borderColor: theme.menu.border }}>
+          <div className="no-print mt-4 rounded-xl border p-3 text-center" style={{ borderColor: theme.menu.border }}>
             {myRating ? (
               <p className="flex items-center justify-center gap-1.5 text-sm font-bold">
                 {Array.from({ length: 5 }, (_, index) => (
@@ -195,7 +205,7 @@ export default async function OrderStatusPage({
         ) : null}
 
         {menuSettings.waiterCall && order.mode === 'dine_in' ? (
-          <form action="/api/waiter-call" method="post" className="mt-3">
+          <form action="/api/waiter-call" method="post" className="no-print mt-3">
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="table" value={order.table_label ?? ''} />
             <input type="hidden" name="back" value={`/m/${slug}/order/${token}`} />
@@ -212,7 +222,7 @@ export default async function OrderStatusPage({
       </div>
 
       {order.loyalty_card_code === EXISTING_CARD ? (
-        <div className="mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
+        <div className="no-print mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
           <p className="flex items-center gap-2 text-sm font-bold">
             <CreditCard className="h-4 w-4" style={{ color: brand }} />
             {t('cardExists')}
@@ -220,7 +230,7 @@ export default async function OrderStatusPage({
           <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('cardExistsHint')}</p>
         </div>
       ) : order.loyalty_card_code ? (
-        <div className="mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
+        <div className="no-print mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
           <p className="flex items-center gap-2 text-sm font-bold">
             <CreditCard className="h-4 w-4" style={{ color: brand }} />
             {t('cardReady')}
@@ -235,7 +245,7 @@ export default async function OrderStatusPage({
           </Link>
         </div>
       ) : menu?.loyalty_slug ? (
-        <div className="mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
+        <div className="no-print mx-4 mt-4 rounded-2xl border p-4" style={{ backgroundColor: theme.menu.card, borderColor: theme.menu.border }}>
           <p className="flex items-center gap-2 text-sm font-bold">
             <Sparkles className="h-4 w-4" style={{ color: brand }} />
             {t('loyaltyTitle')}
@@ -251,7 +261,15 @@ export default async function OrderStatusPage({
         </div>
       ) : null}
 
-      <div className="mt-6 px-4 text-center">
+      <div className="no-print mt-6 flex justify-center px-4">
+        <PrintButton
+          label={t('printInvoice')}
+          className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold"
+          style={{ borderColor: theme.menu.border, backgroundColor: theme.menu.card, color: theme.menu.fg }}
+        />
+      </div>
+
+      <div className="no-print mt-3 px-4 text-center">
         <Link
           href={`/m/${encodeURIComponent(slug)}`}
           className="inline-flex rounded-lg px-4 py-2 text-sm font-bold"
