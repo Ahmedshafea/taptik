@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages } from 'next-intl/server';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { productName, productTagline } from '@/lib/product';
+import { StaleBuildGuard } from '@/components/stale-build-guard';
 import './globals.css';
 import '@fontsource/cairo/400.css';
 import '@fontsource/cairo/500.css';
@@ -31,6 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const tCommon = await getTranslations('common');
   const dir = locale === 'ar' ? 'rtl' : 'ltr';
 
   return (
@@ -41,6 +43,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}
+          {/* a tab left open across a deployment must not crash on its first click */}
+          <StaleBuildGuard message={tCommon('newVersion')} action={tCommon('refreshPage')} />
         </NextIntlClientProvider>
       </body>
     </html>

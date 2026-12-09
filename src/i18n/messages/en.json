@@ -34,7 +34,9 @@
     "open": "Open",
     "more": "More",
     "signOutHint": "Sign out from the account menu above",
-    "signOutPageHint": "If the page doesn't move on its own, press the button"
+    "signOutPageHint": "If the page doesn't move on its own, press the button",
+    "newVersion": "There is a new version. Press to refresh the page.",
+    "refreshPage": "Refresh"
   },
   "roles": {
     "owner": "Owner",
