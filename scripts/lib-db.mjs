@@ -22,7 +22,9 @@ export async function connect() {
     process.exit(1);
   }
   const local = /@(localhost|127\.0\.0\.1)[:/]/.test(connectionString) || connectionString.includes('host=/');
-  const client = new pg.Client({ connectionString, ssl: local ? undefined : { rejectUnauthorized: false } });
+  // fail in seconds, not minutes, so a build on a machine that cannot reach the
+  // database is told so and carries on instead of hanging
+  const client = new pg.Client({ connectionString, ssl: local ? undefined : { rejectUnauthorized: false }, connectionTimeoutMillis: 8000 });
   await client.connect();
   return client;
 }
