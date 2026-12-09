@@ -194,6 +194,17 @@ export function MenuOrder({
   const fee = mode === 'delivery' ? deliveryFee : 0;
   const total = subtotal + fee;
   const belowDeliveryMin = mode === 'delivery' && deliveryMin > 0 && subtotal < deliveryMin;
+  // An order was placed and the guest came back through "العودة إلى المنيو": this page
+  // is reused with its old state, so it has to hear that the cart is finished.
+  useEffect(() => {
+    const onCleared = (event: Event) => {
+      const detail = (event as CustomEvent<{ slug?: string }>).detail;
+      if (!detail?.slug || detail.slug === menu.branch.menu_slug) setCart({});
+    };
+    window.addEventListener('menu-cart-cleared', onCleared);
+    return () => window.removeEventListener('menu-cart-cleared', onCleared);
+  }, [menu.branch.menu_slug]);
+
   // A message about the cart only holds for the cart it was written about: change the
   // lines or the order type and it is stale, so it goes away instead of sitting there.
   useEffect(() => {
