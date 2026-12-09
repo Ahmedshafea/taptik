@@ -2,7 +2,9 @@ import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { currentUser } from '@/lib/auth';
 import { completeOnboarding, ensureDefaultBranch, getMerchant, getStaffByUserId, listPlansAdmin } from '@/lib/repo';
-import { effectiveTrialDays, listPlans, planLabel } from '@/lib/billing/entitlements';
+import { listPlans, planLabel } from '@/lib/billing/entitlements';
+import { resolveTrialDays } from '@/lib/billing/trial';
+import { getBillingConfig } from '@/lib/platform-config';
 import { planPoints } from '@/lib/plan-points';
 import { CURRENCIES } from '@/lib/countries';
 import { MerchantForm } from './forms';
@@ -31,12 +33,14 @@ export default async function OnboardingPage() {
 
   // the plans to pick from, with prices in every currency and the same lists as the landing page
   const plans = await listPlans();
+  const billing = await getBillingConfig();
+  const platformTrial = { enabled: billing.trialEnabled, days: billing.trialDays };
   const priced = await listPlansAdmin(CURRENCIES);
   const choices = await Promise.all(
     plans.map(async (plan) => ({
       id: plan.id,
       name: planLabel(plan, locale),
-      trialDays: effectiveTrialDays(plan.trial_days),
+      trialDays: resolveTrialDays(platformTrial, plan.trial_days),
       featured: plan.is_featured,
       prices: priced.find((row) => row.id === plan.id)?.prices ?? {},
       points: await planPoints(plan),

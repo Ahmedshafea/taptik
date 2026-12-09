@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { all } from './db';
+import { DEFAULT_TRIAL_DAYS } from './billing/trial';
 
 /**
  * Subscription rules the platform admin sets from the console. Every value has
@@ -14,6 +15,9 @@ export interface BillingConfig {
   trialScope: 'plan' | 'all';
   /** a trial keeps the plan's limits (branches, items...), or has none */
   trialLimits: 'plan' | 'none';
+  /** the platform-wide free trial new shops start on: the switch and its days */
+  trialEnabled: boolean;
+  trialDays: number;
   /** days before the end when the owner is emailed, largest first */
   reminderDays: number[];
   payInstapay: string;
@@ -26,6 +30,8 @@ export const BILLING_KEYS = {
   afterGrace: 'after_grace',
   trialScope: 'trial_scope',
   trialLimits: 'trial_limits',
+  trialEnabled: 'trial_enabled',
+  trialDays: 'trial_days',
   reminderDays: 'reminder_days',
   payInstapay: 'pay_instapay',
   payVodafone: 'pay_vodafone',
@@ -43,6 +49,12 @@ export function parseReminderDays(raw: string | null | undefined): number[] {
   return [...new Set(days)].sort((a, b) => b - a);
 }
 
+function platformTrialDays(raw: string | undefined): number {
+  if (!raw || raw.trim() === '') return DEFAULT_TRIAL_DAYS;
+  const n = Math.round(Number(raw));
+  return Number.isFinite(n) ? Math.max(0, Math.min(90, n)) : DEFAULT_TRIAL_DAYS;
+}
+
 async function readConfig(): Promise<BillingConfig> {
   const keys = Object.values(BILLING_KEYS);
   const rows = await all<{ key: string; value: string | null }>(
@@ -56,6 +68,8 @@ async function readConfig(): Promise<BillingConfig> {
     afterGrace: map.get(BILLING_KEYS.afterGrace) === 'menu' ? 'menu' : 'closed',
     trialScope: map.get(BILLING_KEYS.trialScope) === 'all' ? 'all' : 'plan',
     trialLimits: map.get(BILLING_KEYS.trialLimits) === 'none' ? 'none' : 'plan',
+    trialEnabled: map.get(BILLING_KEYS.trialEnabled) === '1',
+    trialDays: platformTrialDays(map.get(BILLING_KEYS.trialDays)),
     reminderDays: parseReminderDays(map.get(BILLING_KEYS.reminderDays)),
     payInstapay: map.get(BILLING_KEYS.payInstapay) ?? '',
     payVodafone: map.get(BILLING_KEYS.payVodafone) ?? '',

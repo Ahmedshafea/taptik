@@ -1,25 +1,55 @@
 /**
- * How long a new shop's free trial runs, from the plan the owner picked.
+ * The free trial, decided in one place.
  *
- * The rule is the platform admin's own: a plan's trial days decide, and 0 means
- * the plan has no trial at all, so the shop starts waiting for activation the
- * way it does today. DEFAULT_TRIAL_DAYS is not a floor under a plan's 0; it only
- * fills in when there is no plan value to read at all.
+ * The platform admin sets one system-wide trial: on or off, and how many days.
+ * A plan can override it, and the override has three states:
  *
- * Kept out of entitlements.ts because that file reads the database, and the
- * admin plan editor (a client component) shows the same number.
+ *   blank (null)  follow the platform setting
+ *   0             this plan has no trial, even when the platform trial is on
+ *   n             n days on this plan
+ *
+ * With the platform trial off nothing gets a trial and plan overrides are
+ * ignored: it is the system-wide switch the admin controls. DEFAULT_TRIAL_DAYS
+ * is only the value a fresh install starts with, not a floor under a plan's 0.
+ *
+ * Kept out of entitlements.ts because that file reads the database and the
+ * admin plan editor (a client component) needs the same rule.
  */
 export const DEFAULT_TRIAL_DAYS = 7;
 
-/** Trial days for a plan. 0 means no trial; null/undefined (no plan value) means the default. */
-export function effectiveTrialDays(planTrialDays: number | null | undefined): number {
-  if (planTrialDays === null || planTrialDays === undefined) return DEFAULT_TRIAL_DAYS;
-  const days = Math.round(Number(planTrialDays));
-  if (!Number.isFinite(days) || days <= 0) return 0;
-  return Math.min(90, days);
+export interface PlatformTrial {
+  enabled: boolean;
+  days: number;
 }
 
-/** Whether a shop on this plan starts on a trial at all. */
-export function hasTrial(planTrialDays: number | null | undefined): boolean {
-  return effectiveTrialDays(planTrialDays) > 0;
+/** Where a plan's trial length came from, so the admin screens can say it in words. */
+export type TrialSource = 'off' | 'platform' | 'plan' | 'none';
+
+export interface TrialDecision {
+  days: number;
+  source: TrialSource;
+}
+
+const MAX_TRIAL_DAYS = 90;
+
+function clampDays(value: number | null | undefined): number {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(MAX_TRIAL_DAYS, n);
+}
+
+/** The one rule: platform setting plus the plan's own value. */
+export function resolveTrial(platform: PlatformTrial, planTrialDays: number | null | undefined): TrialDecision {
+  if (!platform.enabled) return { days: 0, source: 'off' };
+  if (planTrialDays === null || planTrialDays === undefined) {
+    const days = clampDays(platform.days);
+    return { days, source: days > 0 ? 'platform' : 'off' };
+  }
+  const days = clampDays(planTrialDays);
+  return { days, source: days > 0 ? 'plan' : 'none' };
+}
+
+/** Just the number of days a new shop on this plan gets. */
+export function resolveTrialDays(platform: PlatformTrial, planTrialDays: number | null | undefined): number {
+  return resolveTrial(platform, planTrialDays).days;
 }

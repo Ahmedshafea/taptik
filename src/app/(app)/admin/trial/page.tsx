@@ -3,10 +3,11 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { requirePlatformAdmin } from '@/lib/auth';
 import { listPlans, planLabel } from '@/lib/billing/entitlements';
 import { getBillingConfig } from '@/lib/platform-config';
-import { getPlatformSetting, listMerchantsOverview, listPlansAdmin } from '@/lib/repo';
+import { listMerchantsOverview, listPlansAdmin } from '@/lib/repo';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import { shopState } from '@/lib/shop-state';
 import { trialTexts } from '@/lib/trial-copy';
+import { resolveTrial } from '@/lib/billing/trial';
 import { getLandingTexts } from '@/lib/landing-content';
 import { formatDate, formatNumber } from '@/lib/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,23 +36,19 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
     listMerchantsOverview(),
     getLandingTexts(locale),
   ]);
-  let last: Record<string, number> = {};
-  try {
-    last = JSON.parse((await getPlatformSetting('trial_last')) ?? '{}');
-  } catch {
-    last = {};
-  }
-  const enabled = allPlans.some((plan) => plan.trial_days > 0);
+  // the platform trial and each plan's override, resolved by the one rule the sign-up uses
+  const platformTrial = { enabled: rules.trialEnabled, days: rules.trialDays };
+  const enabled = platformTrial.enabled;
   const rows = allPlans.map((plan) => ({
     id: plan.id,
     name: planLabel(plan, locale),
     hidden: !plan.is_active,
-    on: enabled ? plan.trial_days > 0 : (last[plan.id] ?? 0) > 0,
-    days: plan.trial_days > 0 ? plan.trial_days : last[plan.id] || 14,
+    override: plan.trial_days,
+    resolved: resolveTrial(platformTrial, plan.trial_days),
   }));
 
   // what visitors see right now, from the same code as the home page
-  const effect = trialTexts(shownPlans, tLanding as never);
+  const effect = trialTexts(shownPlans, platformTrial, tLanding as never);
   const now = Date.now();
   const shops = merchants.map((merchant) => ({ merchant, state: shopState(merchant, rules.graceDays, now) }));
   const count = (states: string[]) => shops.filter((shop) => states.includes(shop.state)).length;
@@ -92,10 +89,8 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
         <div className={`rounded-xl border p-4 ${enabled ? 'border-emerald-200 bg-emerald-50' : 'bg-card'}`} data-testid="trial-status" data-on={enabled ? '1' : '0'}>
           <p className="text-xs text-muted-foreground">{t('trialForNew')}</p>
           <p className="mt-1 text-lg font-bold">{enabled ? t('trialOnShort') : t('trialOffShort')}</p>
-          <p className="text-xs text-muted-foreground">
-            {enabled
-              ? allPlans.filter((plan) => plan.trial_days > 0).map((plan) => `${planLabel(plan, locale)}: ${plan.trial_days}`).join(' · ')
-              : t('trialOffHint')}
+          <p className="text-xs text-muted-foreground" data-testid="trial-platform-effect">
+            {enabled ? t('trialPlatformOn', { n: platformTrial.days }) : t('trialPlatformOff')}
           </p>
         </div>
         <div className="rounded-xl border bg-card p-4">
@@ -122,7 +117,7 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
         <CardContent>
           {full ? (
             <form action={saveTrialSettingsAction} className="space-y-4" data-testid="trial-settings">
-              <PlansTrialEditor rows={rows} enabled={enabled} />
+              <PlansTrialEditor rows={rows} platform={platformTrial} />
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-xs font-medium">
                   {t('trialScope')}
@@ -190,7 +185,7 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex flex-col gap-1 text-xs font-medium">
                 {t('trialDays')}
-                <input name="days" type="number" min={1} max={90} dir="ltr" defaultValue={rows.find((row) => row.on)?.days ?? 14} className={`${field} w-24`} />
+                <input name="days" type="number" min={1} max={90} dir="ltr" defaultValue={rows.find((row) => row.resolved.days > 0)?.resolved.days ?? (platformTrial.days || 14)} className={`${field} w-24`} />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium">
                 {t('trialOnPlan')}

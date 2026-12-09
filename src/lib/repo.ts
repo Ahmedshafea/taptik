@@ -2683,7 +2683,8 @@ export type PlanAdminInput = {
   staff_limit: number | null;
   table_limit: number | null;
   customer_limit: number | null;
-  trial_days: number;
+  /** null = follow the platform trial, 0 = no trial, n = n days */
+  trial_days: number | null;
   is_featured: boolean;
   features: string[];
   sort_order: number;
@@ -2734,7 +2735,7 @@ export async function listPlansAdmin(currencies: string[]): Promise<PlanAdminRow
       staff_limit: nullableInt(row.staff_limit),
       table_limit: nullableInt(row.table_limit),
       customer_limit: nullableInt(row.customer_limit),
-      trial_days: Number(row.trial_days ?? 0),
+      trial_days: row.trial_days === null || row.trial_days === undefined ? null : Number(row.trial_days),
       is_featured: bool(row.is_featured),
       features,
       sort_order: Number(row.sort_order ?? 0),

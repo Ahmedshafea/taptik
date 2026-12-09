@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, isMenuSlugFree, RepoError } from '@/lib/repo';
-import { effectiveTrialDays, listPlans } from '@/lib/billing/entitlements';
+import { listPlans } from '@/lib/billing/entitlements';
+import { resolveTrialDays } from '@/lib/billing/trial';
+import { getBillingConfig } from '@/lib/platform-config';
 import { isValidPhone } from '@/lib/phone';
 import { notifyNewSignup } from '@/lib/signup-notice';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
@@ -31,8 +33,10 @@ export async function createMerchantAction(
   if (!isMenuSlug(slug)) return { error: 'errors.slug_invalid' };
   if (!(await isMenuSlugFree(slug))) return { error: 'errors.slug_taken' };
 
-  // the trial comes from the chosen plan (0 = none: the shop waits for activation)
+  // the trial comes from the platform setting and the chosen plan's override;
+  // 0 days means no trial and the shop waits for activation
   const plans = await listPlans();
+  const billing = await getBillingConfig();
   const chosen = plans.find((plan) => plan.id === String(formData.get('plan_id') ?? '')) ?? plans.find((plan) => plan.id === 'menu') ?? plans[0];
 
   let merchantId: string;
@@ -48,7 +52,7 @@ export async function createMerchantAction(
       phone,
       planId: chosen?.id ?? 'menu',
       // the plan decides: 0 trial days means no trial, and the shop waits for activation
-      trialDays: effectiveTrialDays(chosen?.trial_days),
+      trialDays: resolveTrialDays({ enabled: billing.trialEnabled, days: billing.trialDays }, chosen?.trial_days),
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: `errors.${error.code}` };

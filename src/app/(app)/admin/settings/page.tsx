@@ -33,7 +33,7 @@ export default async function AdminSettingsPage({
   const mailStatus = sp.mail ?? '';
   const t = await getTranslations('admin');
 
-  const ownCards: string[] = ['smtp_user', 'smtp_pass', 'support_whatsapp', 'signup_notify_email', 'landing_content', 'trial_last', ...Object.values(BILLING_KEYS)];
+  const ownCards: string[] = ['smtp_user', 'smtp_pass', 'support_whatsapp', 'signup_notify_email', 'landing_content', ...Object.values(BILLING_KEYS)];
   const settings = (await listPlatformSettings()).filter((setting) => !ownCards.includes(setting.key));
   const rules = await getBillingConfig();
   const provider = await mailProvider();

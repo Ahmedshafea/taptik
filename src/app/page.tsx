@@ -7,7 +7,8 @@ import { getStaffByUserId } from '@/lib/repo';
 import { listPlans, planLabel, planTagline } from '@/lib/billing/entitlements';
 import { getLandingTexts } from '@/lib/landing-content';
 import { trialTexts } from '@/lib/trial-copy';
-import { effectiveTrialDays, hasTrial } from '@/lib/billing/trial';
+import { resolveTrialDays } from '@/lib/billing/trial';
+import { getBillingConfig } from '@/lib/platform-config';
 import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { ProductMark } from '@/components/product-mark';
@@ -63,8 +64,11 @@ export default async function LandingPage() {
   const appName = await productName(locale);
   const tagline = await productTagline(locale);
 
-  // trials are set per plan; the wording follows what the plans actually offer
-  const auto = trialTexts(plans, t as never);
+  // the trial comes from the platform setting and each plan's override; the wording
+  // follows what the plans actually offer
+  const billing = await getBillingConfig();
+  const platformTrial = { enabled: billing.trialEnabled, days: billing.trialDays };
+  const auto = trialTexts(plans, platformTrial, t as never);
   const cta = texts.cta || auto.cta;
   const heroNote = texts.heroNote || auto.heroNote;
   const pricingNote = texts.pricingNote || auto.pricingNote;
@@ -201,7 +205,9 @@ export default async function LandingPage() {
                     href="/signup"
                     className={`mt-6 rounded-xl px-4 py-3 text-center text-sm font-bold ${featured ? 'bg-[#f2b632] text-[#0b2e2b] hover:bg-[#f5c552]' : 'border border-primary text-primary hover:bg-primary/5'}`}
                   >
-                    {hasTrial(plan.trial_days) ? t('hero.ctaTrial', { n: effectiveTrialDays(plan.trial_days) }) : t('pricing.cta')}
+                    {resolveTrialDays(platformTrial, plan.trial_days) > 0
+                      ? t('hero.ctaTrial', { n: resolveTrialDays(platformTrial, plan.trial_days) })
+                      : t('pricing.cta')}
                   </Link>
                 </div>
               );

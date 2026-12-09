@@ -194,9 +194,10 @@ function readPlan(formData: FormData, prefix: string, isNew: boolean): ReadPlan 
   const sort = Number(field('sort') || '0');
   if (!Number.isInteger(sort) || sort < 0) return { ok: false, error: 'admin.planErrSort' };
 
-  const trialText = field('trial') || '0';
-  const trial = Number(trialText);
-  if (!Number.isInteger(trial) || trial < 0 || trial > 90) return { ok: false, error: 'admin.planErrTrial' };
+  // blank follows the platform trial, 0 means no trial on this plan, a number is that many days
+  const trialText = field('trial');
+  const trial = trialText === '' ? null : Number(trialText);
+  if (trial !== null && (!Number.isInteger(trial) || trial < 0 || trial > 90)) return { ok: false, error: 'admin.planErrTrial' };
 
   // ticked boxes arrive as several values; an older form sent one comma list
   const features = [...new Set(formData.getAll(`${prefix}features`).flatMap((value) => String(value).split(',')))]

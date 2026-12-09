@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { currentUser } from '@/lib/auth';
 import { getStaffByUserId, listPlansAdmin } from '@/lib/repo';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
+import { getBillingConfig } from '@/lib/platform-config';
 import { PlansForm } from './plans-form';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,7 @@ export default async function AdminPlansPage() {
 
   const t = await getTranslations('admin');
   const plans = await listPlansAdmin([...PLAN_CURRENCIES]);
+  const billing = await getBillingConfig();
 
   return (
     <div className="space-y-5">
@@ -26,7 +28,7 @@ export default async function AdminPlansPage() {
         <p className="page-subtitle">{t('plansSubtitle')}</p>
       </div>
 
-      <PlansForm plans={plans} currencies={[...PLAN_CURRENCIES]} />
+      <PlansForm plans={plans} currencies={[...PLAN_CURRENCIES]} platform={{ enabled: billing.trialEnabled, days: billing.trialDays }} />
     </div>
   );
 }

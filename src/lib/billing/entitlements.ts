@@ -20,7 +20,8 @@ export const PERIOD_DAYS = 30;
 export const DAY_MS = 86_400_000;
 
 // the trial rule lives in its own file so the admin screens can read it too
-export { DEFAULT_TRIAL_DAYS, effectiveTrialDays } from './trial';
+export { DEFAULT_TRIAL_DAYS, resolveTrial, resolveTrialDays } from './trial';
+export type { PlatformTrial, TrialDecision, TrialSource } from './trial';
 
 /**
  * What a plan unlocks. The menu itself is in every plan.
@@ -266,7 +267,8 @@ export interface PlanRow {
   staff_limit: number | null;
   table_limit: number | null;
   customer_limit: number | null;
-  trial_days: number;
+  /** null = follow the platform trial, 0 = no trial on this plan, n = n days */
+  trial_days: number | null;
   is_featured: boolean;
   features: Feature[];
   sort_order: number;
@@ -291,7 +293,7 @@ export async function listPlans(): Promise<PlanRow[]> {
     staff_limit: limitOf(r.staff_limit),
     table_limit: limitOf(r.table_limit),
     customer_limit: limitOf(r.customer_limit),
-    trial_days: Number(r.trial_days ?? 0),
+    trial_days: r.trial_days === null || r.trial_days === undefined ? null : Number(r.trial_days),
     is_featured: Number(r.is_featured ?? 0) === 1,
     features: parseFeatures(String(r.features ?? '[]')),
     sort_order: Number(r.sort_order ?? 0),

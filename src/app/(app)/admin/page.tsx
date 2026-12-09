@@ -41,7 +41,8 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
     const plan = plans.find((row) => row.id === id);
     return plan ? planLabel(plan, locale) : id ?? '—';
   };
-  const trialDefault = plans.find((plan) => plan.trial_days > 0)?.trial_days ?? 14;
+  // the quick "start a trial" button offers the platform trial length
+  const trialDefault = rules.trialDays > 0 ? rules.trialDays : 14;
   const endOf = (shop: (typeof shops)[number]) =>
     shop.merchant.sub_status === 'trialing' ? shop.merchant.sub_trial_ends_at : shop.merchant.sub_period_end;
 
