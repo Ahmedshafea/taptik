@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { listPlans, planLabel as planName } from '@/lib/billing/entitlements';
 import { getBillingConfig } from '@/lib/platform-config';
+import { whatsappNumber } from '@/lib/whatsapp';
 import { planPoints } from '@/lib/plan-points';
 import { getPlatformSetting, planPriceMap } from '@/lib/repo';
 import { billingSummary } from '@/lib/billing/service';
@@ -37,7 +38,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // When that happens the screen says it in words instead of showing two prices.
   const currentPlanPrice = currentPlan ? priceOf(currentPlan.id) : null;
   const priceDiffers = Boolean(currentPlan && storedPrice !== null && currentPlanPrice !== null && currentPlanPrice !== storedPrice);
-  const whatsapp = (await getPlatformSetting('support_whatsapp'))?.replace(/[^\d]/g, '') ?? '';
+  const whatsapp = whatsappNumber(await getPlatformSetting('support_whatsapp'));
   const days = Math.max(0, Math.ceil(ent.msLeft / 86_400_000));
   const graceDays = Math.max(0, Math.ceil(ent.graceMsLeft / 86_400_000));
 

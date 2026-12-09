@@ -75,8 +75,12 @@ async function confirmByEmail(params: {
   url: string;
 }): Promise<void> {
   try {
-    // one address cannot be used to mail a shop's guests over and over
-    const gate = await hit('booking-email', params.email, { windowMs: 60_000, max: 2, dayMax: 5 });
+    // one address cannot be mailed over and over, one shop cannot send more than
+    // its day plausibly needs, and the whole platform has a ceiling, since anyone
+    // can type any address into the public form
+    const perAddress = await hit('booking-email', params.email, { windowMs: 60_000, max: 2, dayMax: 3 });
+    const perShop = perAddress.ok ? await hit('booking-email-shop', params.merchantId, { windowMs: 3_600_000, max: 40, dayMax: 150 }) : perAddress;
+    const gate = perShop.ok ? await hit('booking-email-all', 'platform', { windowMs: 3_600_000, max: 150, dayMax: 500 }) : perShop;
     if (!gate.ok) {
       await markBookingEmail(params.merchantId, params.bookingId, false, 'rate_limited');
       return;
@@ -117,6 +121,9 @@ export async function placeBookingAction(_prev: BookingState, formData: FormData
 
   const menu = await getPublicMenu(slug);
   if (!menu) return { error: 'shopMissing' };
+  // a ceiling per branch and day, so many devices cannot fill a shop's day with made-up bookings
+  const branchGate = await hit('booking-branch', menu.branch.id, { windowMs: 3_600_000, max: 40, dayMax: 120 });
+  if (!branchGate.ok) return { error: 'rateLimited' };
 
   const settings = await getAppSettings(menu.merchant.id);
   // the switch in settings is enforced here too, not only by hiding the form

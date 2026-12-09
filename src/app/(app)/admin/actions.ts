@@ -13,6 +13,7 @@ import { one } from '@/lib/db';
 import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import { logAdmin } from '@/lib/admin-audit';
+import { whatsappNumber } from '@/lib/whatsapp';
 import { parsePlanTrialInput } from '@/lib/billing/trial';
 import { BILLING_KEYS, parseReminderDays } from '@/lib/platform-config';
 import { cleanTexts, getLandingContent, LANDING_KEY, LANDING_TEXT_FIELDS } from '@/lib/landing-content';
@@ -371,8 +372,10 @@ export async function saveSubscriptionRulesAction(formData: FormData): Promise<v
 /** WhatsApp and the transfer details shops see on their subscription page. */
 export async function savePaymentDetailsAction(formData: FormData): Promise<void> {
   const { user } = await requirePlatformAdmin('full');
-  const digits = String(formData.get('support_whatsapp') ?? '').replace(/[^\d+]/g, '');
-  if (digits && !/^\+?\d{8,15}$/.test(digits)) redirect('/admin/settings?tab=payment&pay=bad_whatsapp');
+  // stored in the international form wa.me needs (01... becomes 201...)
+  const typed = String(formData.get('support_whatsapp') ?? '').trim();
+  const digits = whatsappNumber(typed);
+  if (typed && !digits) redirect('/admin/settings?tab=payment&pay=bad_whatsapp');
   const save = async (key: string, label: string, value: string) => {
     if (!value) await deletePlatformSetting(key);
     else await savePlatformSetting({ key, label, value, isSecret: false, userId: user.id });

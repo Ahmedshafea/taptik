@@ -40,11 +40,15 @@ const RETURN_COOKIE = 'admin_return';
 
 const str = (formData: FormData, name: string) => String(formData.get(name) ?? '').trim();
 
+// each result lands back on the tab its form lives in
+const TAB_OF: Record<string, string> = { exceptions: 'exceptions', data: 'data', branches: 'data', danger: 'data', audit: 'audit' };
+
 function back(id: string, msg: string, anchor = ''): never {
   revalidatePath('/admin/merchants');
   revalidatePath(`/admin/merchants/${id}`);
+  const tab = TAB_OF[anchor] ? `&tab=${TAB_OF[anchor]}` : '';
   // the time makes every result a new address, so the same message twice still shows as new
-  redirect(`/admin/merchants/${encodeURIComponent(id)}?msg=${msg}&at=${Date.now()}${anchor ? `#${anchor}` : ''}`);
+  redirect(`/admin/merchants/${encodeURIComponent(id)}?msg=${msg}${tab}&at=${Date.now()}${anchor ? `#${anchor}` : ''}`);
 }
 
 async function context(formData: FormData, level: 'any' | 'full' = 'full') {

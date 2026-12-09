@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import { getPlatformSetting } from './repo';
 import { clock12 } from './hours';
 import { isValidEmail, normalizeEmail } from './security';
+import { productName } from './product';
 
 /**
  * Outgoing email. Two providers, chosen from the platform admin settings
@@ -339,13 +340,14 @@ export function buildBookingEmail(input: BookingEmailInput): { subject: string; 
 }
 
 /**
- * Sends the guest their confirmation. Brevo when its key is set, otherwise
- * whatever provider the platform already has, so a shop with SMTP configured
- * still reaches its guests. Never throws: the booking is already saved.
+ * Sends the guest their confirmation, through Brevo only. The booking form is
+ * public, so whoever fills it chooses the address: these mails never go out
+ * through the platform's own mailbox (the one that sends sign-up, password and
+ * receipt emails), never carry text the guest typed, and go out under the
+ * platform's name, not a name a shop picked. Without a Brevo key nothing is
+ * sent and the booking page alone confirms the booking. Never throws.
  */
 export async function sendBookingConfirmation(input: BookingEmailInput): Promise<SendResult> {
-  const { subject, text, html } = buildBookingEmail(input);
-  const brevo = await sendViaBrevo({ to: input.to, subject, text, html, senderName: input.shopName });
-  if (brevo.sent || brevo.reason !== 'no_key') return brevo;
-  return deliverMail({ to: input.to, subject, text, html, senderName: input.shopName });
+  const { subject, text, html } = buildBookingEmail({ ...input, note: null });
+  return sendViaBrevo({ to: input.to, subject, text, html, senderName: await productName('ar') });
 }

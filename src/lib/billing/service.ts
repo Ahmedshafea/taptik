@@ -7,6 +7,7 @@ import { deliverMail } from '../email';
 import { getPlatformSetting } from '../repo';
 import { DAY_MS, getEntitlement, PERIOD_DAYS, RENEW_NOTICE_DAYS } from './entitlements';
 import { getBillingConfig, type BillingConfig } from '../platform-config';
+import { whatsappNumber } from '../whatsapp';
 import {
   activeHmacSecret,
   chargeSavedCard,
@@ -734,7 +735,7 @@ async function manualReminder(
   const plan = await getPlanAny(sub.plan_id);
   if (!plan) return null;
   const owner = await ownerContact(sub.merchant_id);
-  const whatsapp = ((await getPlatformSetting('support_whatsapp')) ?? '').replace(/[^\d]/g, '');
+  const whatsapp = whatsappNumber(await getPlatformSetting('support_whatsapp'));
   const price = sub.custom_price !== null && sub.custom_price !== undefined
     ? Number(sub.custom_price)
     : (await planPriceFor(plan.id, sub.currency)) ?? sub.price_per_month;
