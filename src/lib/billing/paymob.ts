@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { newId, nowIso, one, run } from '../db';
+import { openSetting, sealSetting } from '../secret-box';
 import { forgetPlatformSettings, getPlatformSetting } from '../repo';
 
 /**
@@ -70,15 +71,16 @@ export async function getTestHmacSecret(): Promise<string> {
   const stored = await one<{ value: string | null }>('select value from platform_settings where key = ?', [
     'paymob_test_hmac_secret',
   ]);
-  if (stored?.value && stored.value.trim() !== '') return stored.value;
+  const existing = openSetting(stored?.value ?? null);
+  if (existing && existing.trim() !== '') return existing;
   const secret = crypto.randomBytes(32).toString('hex');
   const exists = await one('select key from platform_settings where key = ?', ['paymob_test_hmac_secret']);
   if (exists) {
-    await run('update platform_settings set value = ?, updated_at = ? where key = ?', [secret, nowIso(), 'paymob_test_hmac_secret']);
+    await run('update platform_settings set value = ?, updated_at = ? where key = ?', [sealSetting(secret), nowIso(), 'paymob_test_hmac_secret']);
   } else {
     await run(
       'insert into platform_settings (key, label, value, is_secret, updated_at) values (?, ?, ?, 1, ?)',
-      ['paymob_test_hmac_secret', 'Paymob TEST-mode HMAC secret (generated locally, only used with no live keys)', secret, nowIso()]
+      ['paymob_test_hmac_secret', 'Paymob TEST-mode HMAC secret (generated locally, only used with no live keys)', sealSetting(secret), nowIso()]
     );
   }
   forgetPlatformSettings();

@@ -1,4 +1,4 @@
-import { one, run } from './db';
+import { one, run, unscoped } from './db';
 
 /**
  * Uploaded images (logos, menu item photos) are kept in the database table
@@ -106,14 +106,15 @@ export async function releaseMedia(url: string | null | undefined): Promise<void
   const name = nameFromUrl(url?.split('?')[0]);
   if (!name) return;
   const pattern = `%${name}%`;
-  await run(
+  // a picture can be shared between shops, so every shop's rows are checked
+  await unscoped(() => run(
     `delete from media_files where name = ?
        and not exists (select 1 from merchants where logo_url like ? or app_settings like ?)
        and not exists (select 1 from programs where logo_url like ?)
        and not exists (select 1 from menu_items where image_url like ?)
        and not exists (select 1 from platform_settings where value like ?)`,
     [name, pattern, pattern, pattern, pattern, pattern]
-  ).catch(() => undefined);
+  )).catch(() => undefined);
 }
 
 function nameFromUrl(url: string | null | undefined): string | null {

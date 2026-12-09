@@ -1,4 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Client, Pool, types, type PoolClient } from 'pg';
+import { revalidateTag } from 'next/cache';
+import { workUnitAsyncStorage } from 'next/dist/server/app-render/work-unit-async-storage.external';
 
 /**
  * Postgres (Supabase) data access.
@@ -121,6 +124,103 @@ async function onRequestConnection<T>(context: WorkerContext, fn: (client: Clien
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * Shop scope (row level security)
+ *
+ * Once a request knows which shop it is working for (requireApp), every query it
+ * sends runs in a short transaction that first sets app.merchant_id. The policies
+ * on the shop tables (migration 0020) then let it see and write only that shop's
+ * rows, so a query that forgets `merchant_id = ?` still cannot reach another shop.
+ * Code with no shop (guests, crons, the platform admin) sets nothing and is
+ * unchanged. A check that must look across shops (is this link taken?) runs
+ * inside unscoped().
+ * ------------------------------------------------------------------------- */
+
+/*
+ * Where the scope lives: Next keeps one store object per request (the same one
+ * through a server action and the render after it, and for a layout and its page).
+ * The shop id is kept against that object, so it holds for the whole request
+ * whichever component set it. This store is internal to Next (checked on 15.5);
+ * if it ever goes away the scope is simply not set and a warning is logged, which
+ * is how the app behaved before migration 0020.
+ */
+const ADMIN = Symbol('platform console: never scoped');
+const requestScopes = new WeakMap<object, string | typeof ADMIN>();
+const unscopedRuns = new AsyncLocalStorage<true>();
+const SCOPE_ID = /^[A-Za-z0-9_-]{1,80}$/;
+let warnedNoStore = false;
+
+function requestStore(): object | null {
+  try {
+    return (workUnitAsyncStorage.getStore() as object | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * From here on, this request's queries are limited to one shop. null marks a
+ * platform-console request, which is never limited, even if a layout also names
+ * the admin's own shop.
+ */
+export function enterShopScope(merchantId: string | null): void {
+  if (merchantId !== null && !SCOPE_ID.test(merchantId)) throw new Error('invalid merchant id for the shop scope');
+  const store = requestStore();
+  if (!store) {
+    if (merchantId && !warnedNoStore && process.env.NODE_ENV === 'production') {
+      warnedNoStore = true;
+      console.warn('[db] no request store: shop scope not applied');
+    }
+    return;
+  }
+  if (merchantId === null) requestScopes.set(store, ADMIN);
+  else if (requestScopes.get(store) !== ADMIN) requestScopes.set(store, merchantId);
+}
+
+/** Runs fn with no shop limit, for the few checks that must see every shop. */
+export function unscoped<T>(fn: () => Promise<T>): Promise<T> {
+  return unscopedRuns.run(true, fn);
+}
+
+function scopedMerchant(): string | null {
+  if (unscopedRuns.getStore()) return null;
+  const store = requestStore();
+  if (!store) return null;
+  const scope = requestScopes.get(store);
+  return typeof scope === 'string' ? scope : null;
+}
+
+/* ---------------------------------------------------------------------------
+ * The cached public menu (repo.ts, getPublicMenu) is cleared here, on every write
+ * to a table it is built from, so no edit path can forget to clear it.
+ * ------------------------------------------------------------------------- */
+
+export const PUBLIC_MENU_TAG = 'public-menu';
+const MENU_WRITE =
+  /^\s*(?:with\b[\s\S]*?\b)?(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?(menu_sections|menu_items|menu_item_option_groups|menu_item_options|branches|programs|merchants|order_ratings)\b/i;
+
+const menuWritesInTx = new WeakSet<object>();
+
+function afterWrite(sql: string, runner?: object): void {
+  if (!MENU_WRITE.test(sql)) return;
+  // inside a transaction, cleared again after COMMIT so no reader caches the old rows meanwhile
+  if (runner) menuWritesInTx.add(runner);
+  clearMenuCache();
+}
+
+function clearMenuCache(): void {
+  try {
+    revalidateTag(PUBLIC_MENU_TAG);
+  } catch {
+    // outside a request (scripts) or during a render: the 5-minute expiry covers it
+  }
+}
+
+/** BEGIN plus the shop setting in one round trip; the id is checked by enterShopScope. */
+function beginFor(merchantId: string | null): string {
+  return merchantId ? `BEGIN; SELECT set_config('app.merchant_id', '${merchantId}', true)` : 'BEGIN';
+}
+
 /** `?` → `$n`, leaving question marks inside quoted strings alone. */
 export function toPg(sql: string): string {
   let out = '';
@@ -156,13 +256,28 @@ type Runner = Pool | PoolClient | Client;
 
 async function query<T>(runner: Runner, sql: string, params: SqlValue[]): Promise<T[]> {
   const result = await runner.query(toPg(sql), norm(params));
+  afterWrite(sql, runner instanceof Pool ? undefined : runner);
   return result.rows as T[];
 }
 
 export async function all<T = Record<string, unknown>>(sql: string, params: SqlValue[] = []): Promise<T[]> {
   const context = workerContext();
   if (context) return onRequestConnection(context, (client) => query<T>(client, sql, params));
-  return query<T>(pool(), sql, params);
+  const merchantId = scopedMerchant();
+  if (!merchantId) return query<T>(pool(), sql, params);
+  // a shop's query: its own short transaction, so the setting never outlives it
+  const client = await pool().connect();
+  try {
+    await client.query(beginFor(merchantId));
+    const rows = await query<T>(client, sql, params);
+    await client.query('COMMIT');
+    return rows;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function one<T = Record<string, unknown>>(sql: string, params: SqlValue[] = []): Promise<T | null> {
@@ -203,9 +318,13 @@ export async function withTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>
   }
   const client = await pool().connect();
   try {
-    await client.query('BEGIN');
+    await client.query(beginFor(scopedMerchant()));
     const result = await fn(client);
     await client.query('COMMIT');
+    if (menuWritesInTx.has(client)) {
+      menuWritesInTx.delete(client);
+      clearMenuCache();
+    }
     return result;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);

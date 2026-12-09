@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { isPlatformConsole } from '@/lib/platform';
 import { redirect } from 'next/navigation';
+import { enterShopScope } from './db';
 import { getSessionContext, type SessionContext } from './repo';
 import type { Merchant, Role, Staff, UserRecord } from './types';
 
@@ -86,6 +87,8 @@ export async function requireApp() {
   if (staff.status !== 'active') redirect('/login?error=disabled');
   if (!merchant) redirect('/onboarding');
 
+  // the rest of this request reads and writes this shop's rows only (see db.ts)
+  enterShopScope(merchant.id);
   return { user, staff, merchant };
 }
 
@@ -108,6 +111,8 @@ export async function requirePlatformAdmin(level: 'any' | 'full' = 'any') {
   if (!staff) redirect('/onboarding');
   if (!staff.is_platform_admin || staff.status !== 'active') redirect(homeForRole(staff.role));
   if (level === 'full' && staff.admin_role !== 'full') redirect('/admin?denied=1');
+  // the platform console works across shops
+  enterShopScope(null);
   return { user, staff };
 }
 
@@ -124,5 +129,6 @@ export async function appContextOrNull(): Promise<AppContext | null> {
   const { user, staff, merchant } = context;
   if (!staff || staff.status !== 'active' || !merchant) return null;
 
+  enterShopScope(merchant.id);
   return { user, staff, merchant };
 }

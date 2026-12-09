@@ -1,7 +1,9 @@
+import { canEncryptSettings, isEncrypted, isSecretSetting, openSetting, sealSetting } from './secret-box';
 import { cache } from 'react';
+import { unstable_cache } from 'next/cache';
 import { vercelBaseUrl } from '@/lib/app-url';
 import { createHash, randomBytes } from 'node:crypto';
-import { all, mutate, newId, nowIso, one, run, selectAll, selectOne, withTransaction, write, type Tx } from './db';
+import { all, mutate, newId, nowIso, one, PUBLIC_MENU_TAG, run, selectAll, selectOne, unscoped, withTransaction, write, type Tx } from './db';
 import type {
   Booking,
   BookingStatus,
@@ -545,7 +547,8 @@ async function newBranchMenuSlug(merchantId: string, input: { name: string; code
   const base = (cleanMenuSlug(input.code ?? '') || cleanMenuSlug(input.name) || first?.menu_slug || 'menu').slice(0, 30).replace(/-+$/, '');
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const candidate = `${base}-${randomBytes(2).toString('hex')}`;
-    const taken = await one<{ id: string }>('select id from branches where menu_slug = ?', [candidate]);
+    // links are unique across every shop
+    const taken = await unscoped(() => one<{ id: string }>('select id from branches where menu_slug = ?', [candidate]));
     if (!taken && isMenuSlug(candidate)) return candidate;
   }
   return `menu-${randomBytes(4).toString('hex')}`;
@@ -601,13 +604,16 @@ export async function ensureDefaultBranch(merchantId: string, slug?: string | nu
 
 /** A menu link is free when no branch menu and no loyalty program uses it. */
 export async function isMenuSlugFree(slug: string, exceptBranchId?: string, exceptMerchantId?: string): Promise<boolean> {
-  const branch = await one<{ id: string }>('select id from branches where menu_slug = ? and id <> ?', [slug, exceptBranchId ?? '']);
-  if (branch) return false;
-  const program = await one<{ id: string }>('select id from programs where slug = ? and merchant_id <> ?', [
-    slug,
-    exceptMerchantId ?? '',
-  ]);
-  return !program;
+  // links are unique across every shop, so this looks outside the shop scope
+  return unscoped(async () => {
+    const branch = await one<{ id: string }>('select id from branches where menu_slug = ? and id <> ?', [slug, exceptBranchId ?? '']);
+    if (branch) return false;
+    const program = await one<{ id: string }>('select id from programs where slug = ? and merchant_id <> ?', [
+      slug,
+      exceptMerchantId ?? '',
+    ]);
+    return !program;
+  });
 }
 
 /**
@@ -620,7 +626,9 @@ export async function setBranchMenuSlug(merchantId: string, branchId: string, sl
   for (const program of programs) {
     if (!isLegacySlug(program.slug)) continue;
     const wanted = programs.length === 1 ? slug : `${slug}-${program.id.slice(0, 4)}`;
-    const taken = await one<{ id: string }>('select id from programs where slug = ? and id <> ?', [wanted, program.id]);
+    const taken = await unscoped(() =>
+      one<{ id: string }>('select id from programs where slug = ? and id <> ?', [wanted, program.id])
+    );
     if (!taken) await run('update programs set slug = ?, updated_at = ? where id = ?', [wanted, ts(), program.id]);
   }
 }
@@ -979,7 +987,9 @@ export async function dashboardStats(merchantId: string) {
 /* ------------------------------------------------------- platform (owner) */
 
 export async function listPlatformSettings(): Promise<PlatformSetting[]> {
-  return all<PlatformSetting>('select * from platform_settings order by key asc');
+  const rows = await all<PlatformSetting>('select * from platform_settings order by key asc');
+  // secrets are stored encrypted; the admin screen masks them itself
+  return rows.map((row) => ({ ...row, value: openSetting(row.value ?? null) }));
 }
 
 /*
@@ -1001,15 +1011,39 @@ export async function platformSettingValues(): Promise<Map<string, string>> {
   if (platformSettingsCache && now - platformSettingsCache.at < PLATFORM_SETTINGS_TTL_MS) {
     return platformSettingsCache.values;
   }
-  const values = all<{ key: string; value: string | null }>('select key, value from platform_settings').then(
-    (rows) => new Map(rows.filter((row) => (row.value ?? '').trim() !== '').map((row) => [row.key, String(row.value)]))
-  );
+  const values = all<{ key: string; value: string | null; is_secret: number | null }>(
+    'select key, value, is_secret from platform_settings'
+  ).then((rows) => {
+    encryptPlainSecrets(rows);
+    const map = new Map<string, string>();
+    for (const row of rows) {
+      const value = openSetting(row.value ?? null);
+      if (value !== null && value.trim() !== '') map.set(row.key, value);
+    }
+    return map;
+  });
   platformSettingsCache = { at: now, values };
   // a failed read is not kept, so the next caller tries again
   values.catch(() => {
     if (platformSettingsCache?.values === values) platformSettingsCache = null;
   });
   return values;
+}
+
+/**
+ * Secrets saved before encryption was set up (or before SETTINGS_ENCRYPTION_KEY
+ * existed) are encrypted in place the first time they are read with a key. The
+ * update only applies if the row still holds the same plain value.
+ */
+function encryptPlainSecrets(rows: { key: string; value: string | null; is_secret: number | null }[]): void {
+  if (!canEncryptSettings()) return;
+  for (const row of rows) {
+    const value = row.value ?? '';
+    if (value === '' || isEncrypted(value) || !isSecretSetting(row.key, Number(row.is_secret) === 1)) continue;
+    void unscoped(() =>
+      run('update platform_settings set value = ? where key = ? and value = ?', [sealSetting(value), row.key, value])
+    ).catch((error) => console.warn('[settings] could not encrypt', row.key, (error as Error).message));
+  }
 }
 
 export async function getPlatformSetting(key: string): Promise<string | null> {
@@ -1024,6 +1058,7 @@ export async function savePlatformSetting(input: {
   userId: string;
 }): Promise<void> {
   const existing = await one<{ key: string }>('select key from platform_settings where key = ?', [input.key]);
+  if (input.value !== null && isSecretSetting(input.key, input.isSecret)) input = { ...input, value: sealSetting(input.value) };
 
   if (existing) {
     if (input.value === null) {
@@ -1061,7 +1096,8 @@ export async function setPlatformValue(input: {
   value: string | null;
   userId: string | null;
 }): Promise<void> {
-  const stored = input.value && input.value.trim() !== '' ? input.value.trim() : '';
+  const trimmed = input.value && input.value.trim() !== '' ? input.value.trim() : '';
+  const stored = trimmed && isSecretSetting(input.key) ? sealSetting(trimmed) : trimmed;
   await run(
     `insert into platform_settings (key, label, value, is_secret, updated_by, updated_at)
      values (?, ?, ?, 0, ?, ?)
@@ -1826,7 +1862,22 @@ export async function menuUrlFor(menuSlug: string | null): Promise<string> {
  * The public menu for one branch slug. Wrapped in React's cache() so the page and
  * its generateMetadata share one read per request; outside rendering it reads fresh.
  */
-export const getPublicMenu = cache(readPublicMenu);
+export const getPublicMenu = cache((rawSlug: string) =>
+  // next dev reads fresh, so a change made straight in the database shows at once
+  process.env.NODE_ENV === 'production' ? cachedPublicMenu(rawSlug) : readPublicMenu(rawSlug)
+);
+
+/*
+ * Across requests the menu is kept in Next's data cache (shared by every Vercel
+ * instance) for up to 5 minutes. Any write to a table the menu is built from
+ * clears it at once (db.ts calls revalidateTag), so an edit or a sold-out item
+ * shows on the next visit. Order prices are never taken from here: orders are
+ * priced from the database (priceOrderLines).
+ */
+const cachedPublicMenu = unstable_cache((rawSlug: string) => readPublicMenu(rawSlug), ['public-menu-v1'], {
+  tags: [PUBLIC_MENU_TAG],
+  revalidate: 300,
+});
 
 async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null> {
   const slug = decodeSlug(rawSlug);

@@ -120,3 +120,68 @@ test.describe('each shop sees only its own data', () => {
     await expect(page.getByText(DEMO.customer)).toHaveCount(0);
   });
 });
+
+test.describe('the cached public menu', () => {
+  test('an item marked sold out leaves the menu on the next visit, and comes back', async ({ page, request }) => {
+    const itemId = await withDb(async (db) =>
+      (await db.query<{ id: string }>(
+        `select i.id from menu_items i join merchants m on m.id = i.merchant_id
+          where m.slug = 'al-waha-demo' and i.name_ar = $1 limit 1`,
+        [DEMO.item]
+      )).rows[0]!.id
+    );
+    // the menu page carries each item's id in the data it sends to the browser
+    const menuHasItem = async () => (await (await request.get(`/m/${DEMO.menuSlug}`)).text()).includes(itemId);
+
+    // a first visit puts the menu in the cache
+    expect(await menuHasItem()).toBe(true);
+
+    await signIn(page, DEMO.manager, DEMO.password);
+    const toggle = async (available: boolean) => {
+      await page.goto('/menu/items');
+      const form = page.locator('form').filter({ has: page.locator(`input[name=id][value="${itemId}"]`) });
+      await form.locator('button[role=switch]').click();
+      await expect
+        .poll(async () =>
+          withDb(async (db) => (await db.query('select is_available from menu_items where id = $1', [itemId])).rows[0].is_available)
+        )
+        .toBe(available ? 1 : 0);
+    };
+
+    await toggle(false);
+    expect(await menuHasItem()).toBe(false);
+
+    await toggle(true);
+    expect(await menuHasItem()).toBe(true);
+  });
+});
+
+test.describe('row level security', () => {
+  // APP_DATABASE_URL: the same database as the restricted role the app uses (menuos_app)
+  test.skip(!process.env.APP_DATABASE_URL, 'APP_DATABASE_URL is not set');
+
+  test('with a shop set, the database itself hides and refuses other shops', async () => {
+    const pg = (await import('pg')).default;
+    const app = new pg.Client({ connectionString: process.env.APP_DATABASE_URL });
+    await app.connect();
+    try {
+      const demoId = await withDb(async (db) => (await db.query<{ id: string }>("select id from merchants where slug = 'al-waha-demo'")).rows[0]!.id);
+      const otherId = await withDb(async (db) => (await db.query<{ id: string }>('select id from merchants where slug = $1', [OTHER.slug])).rows[0]!.id);
+
+      await app.query('begin');
+      await app.query("select set_config('app.merchant_id', $1, true)", [demoId]);
+      const seen = await app.query<{ merchant_id: string }>('select distinct merchant_id from customers');
+      expect(seen.rows.map((r) => r.merchant_id)).toEqual([demoId]);
+      await expect(
+        app.query("insert into customers (id, merchant_id, full_name, phone) values ('rls-e2e', $1, 'x', '0')", [otherId])
+      ).rejects.toThrow(/row-level security/);
+      await app.query('rollback');
+
+      // with no shop set (guests, daily jobs) nothing is hidden
+      const all = await app.query<{ n: number }>('select count(distinct merchant_id)::int as n from customers');
+      expect(all.rows[0]!.n).toBeGreaterThanOrEqual(2);
+    } finally {
+      await app.end();
+    }
+  });
+});
