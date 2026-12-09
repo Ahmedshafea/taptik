@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { contactPhoneHref, getContact } from '@/lib/contact';
+import { contactPhoneHref, getContact, TAX_REGISTRATION_NUMBER } from '@/lib/contact';
 
 /** One click to each legal page, from the landing footer, the app and the pages themselves. */
 export async function LegalLinks({ className = '' }: { className?: string }) {
@@ -18,6 +18,19 @@ export async function LegalLinks({ className = '' }: { className?: string }) {
         </Link>
       ))}
     </nav>
+  );
+}
+
+/** The tax registration number, on the landing footer and the legal pages alike. */
+export async function TaxNumber({ className = '' }: { className?: string }) {
+  const t = await getTranslations('landing.footer');
+  return (
+    <p data-testid="tax-number" className={className}>
+      {t('taxNumber')}:{' '}
+      <span dir="ltr" className="num">
+        {TAX_REGISTRATION_NUMBER}
+      </span>
+    </p>
   );
 }
 

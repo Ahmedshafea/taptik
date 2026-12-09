@@ -13,7 +13,7 @@ import { planPoints } from '@/lib/plan-points';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { BrandLogo } from '@/components/brand-logo';
 import { productTagline } from '@/lib/product';
-import { ContactDetails, LegalLinks } from '@/components/legal-footer';
+import { ContactDetails, LegalLinks, TaxNumber } from '@/components/legal-footer';
 
 export const dynamic = 'force-dynamic';
 
@@ -261,7 +261,10 @@ export default async function LandingPage() {
               <span>© {new Date().getFullYear()} {t('footer.rights')}</span>
             </div>
           </div>
-          <ContactDetails className="text-xs" />
+          <div className="text-xs">
+            <ContactDetails />
+            <TaxNumber className="mt-1" />
+          </div>
         </div>
       </footer>
     </div>
