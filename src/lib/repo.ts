@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { vercelBaseUrl } from '@/lib/app-url';
 import { createHash, randomBytes } from 'node:crypto';
 import { all, mutate, newId, nowIso, one, run, selectAll, selectOne, withTransaction, write, type Tx } from './db';
@@ -98,28 +99,74 @@ export async function createSession(
   const expires = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
   await run(
     'insert into sessions (id, user_id, expires_at, created_at, user_agent, ip, last_seen_at) values (?, ?, ?, ?, ?, ?, ?)',
-    [token, userId, expires, ts(), meta.userAgent ?? null, meta.ip ?? null, ts()]
+    [sessionKey(token), userId, expires, ts(), meta.userAgent ?? null, meta.ip ?? null, ts()]
   );
   return token;
 }
 
+/*
+ * The cookie holds a random token; the sessions table keeps only its SHA-256, so a
+ * copy of the database (or a backup) cannot be used to sign in as anyone.
+ * Every function here takes the raw token and hashes it itself.
+ */
+export function sessionKey(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
 export async function getSessionUser(token: string): Promise<UserRecord | null> {
   if (!token) return null;
+  const key = sessionKey(token);
   const row = await one<UserRecord & { expires_at: string }>(
     `select u.*, s.expires_at from sessions s join users u on u.id = s.user_id where s.id = ?`,
-    [token]
+    [key]
   );
   if (!row) return null;
   if (row.expires_at < ts()) {
-    await run('delete from sessions where id = ?', [token]);
+    await run('delete from sessions where id = ?', [key]);
     return null;
   }
   return row;
 }
 
+export type SessionContext = { user: UserRecord; staff: Staff | null; merchant: Merchant | null };
+
+/**
+ * The signed-in user with their staff row and shop, in one query instead of three.
+ * Columns come back through row_to_json; the three tables hold only text, integer
+ * and double columns, which read the same either way.
+ */
+export async function getSessionContext(token: string): Promise<SessionContext | null> {
+  if (!token) return null;
+  const key = sessionKey(token);
+  const row = await one<{
+    u: UserRecord;
+    expires_at: string;
+    st: Record<string, unknown> | null;
+    m: Record<string, unknown> | null;
+  }>(
+    `select row_to_json(u) as u, s.expires_at, row_to_json(st) as st, row_to_json(m) as m
+       from sessions s
+       join users u on u.id = s.user_id
+       left join staff st on st.user_id = u.id
+       left join merchants m on m.id = st.merchant_id
+      where s.id = ?`,
+    [key]
+  );
+  if (!row) return null;
+  if (row.expires_at < ts()) {
+    await run('delete from sessions where id = ?', [key]);
+    return null;
+  }
+  return {
+    user: row.u,
+    staff: row.st ? mapStaff(row.st) : null,
+    merchant: row.m ? mapMerchant(row.m) : null,
+  };
+}
+
 export async function deleteSession(token: string): Promise<void> {
   if (!token) return;
-  await run('delete from sessions where id = ?', [token]);
+  await run('delete from sessions where id = ?', [sessionKey(token)]);
 }
 
 export type SessionRow = {
@@ -145,7 +192,7 @@ export async function listSessions(userId: string, currentToken: string): Promis
     last_seen_at: (row.last_seen_at as string) ?? null,
     user_agent: (row.user_agent as string) ?? null,
     ip: (row.ip as string) ?? null,
-    current: String(row.id) === currentToken,
+    current: currentToken !== '' && String(row.id) === sessionKey(currentToken),
   }));
 }
 
@@ -156,7 +203,7 @@ export async function deleteSessionForUser(userId: string, id: string): Promise<
 
 /** Signs the user out everywhere except the session doing the asking. */
 export async function deleteOtherSessions(userId: string, keepToken: string): Promise<void> {
-  await run('delete from sessions where user_id = ? and id <> ?', [userId, keepToken]);
+  await run('delete from sessions where user_id = ? and id <> ?', [userId, sessionKey(keepToken)]);
 }
 
 /** Used after a password change: every old session stops working. */
@@ -935,10 +982,38 @@ export async function listPlatformSettings(): Promise<PlatformSetting[]> {
   return all<PlatformSetting>('select * from platform_settings order by key asc');
 }
 
+/*
+ * Platform settings change rarely but are read on almost every page, so the whole
+ * table is read at once and kept in memory for a short while. A save on this
+ * instance clears it at once; other running instances pick it up within the TTL.
+ */
+// `next dev` reads fresh every time, so a value changed straight in the database shows at once
+const PLATFORM_SETTINGS_TTL_MS = process.env.NODE_ENV === 'production' ? 30_000 : 0;
+let platformSettingsCache: { at: number; values: Promise<Map<string, string>> } | null = null;
+
+export function forgetPlatformSettings(): void {
+  platformSettingsCache = null;
+}
+
+/** Every platform setting as key → stored value; empty values are left out. */
+export async function platformSettingValues(): Promise<Map<string, string>> {
+  const now = Date.now();
+  if (platformSettingsCache && now - platformSettingsCache.at < PLATFORM_SETTINGS_TTL_MS) {
+    return platformSettingsCache.values;
+  }
+  const values = all<{ key: string; value: string | null }>('select key, value from platform_settings').then(
+    (rows) => new Map(rows.filter((row) => (row.value ?? '').trim() !== '').map((row) => [row.key, String(row.value)]))
+  );
+  platformSettingsCache = { at: now, values };
+  // a failed read is not kept, so the next caller tries again
+  values.catch(() => {
+    if (platformSettingsCache?.values === values) platformSettingsCache = null;
+  });
+  return values;
+}
+
 export async function getPlatformSetting(key: string): Promise<string | null> {
-  const row = await one<{ value: string | null }>('select value from platform_settings where key = ?', [key]);
-  const value = row?.value ?? null;
-  return value && value.trim() !== '' ? value : null;
+  return (await platformSettingValues()).get(key) ?? null;
 }
 
 export async function savePlatformSetting(input: {
@@ -965,6 +1040,7 @@ export async function savePlatformSetting(input: {
         [input.label, input.value, input.isSecret ? 1 : 0, input.userId, ts(), input.key]
       );
     }
+    forgetPlatformSettings();
     return;
   }
 
@@ -972,6 +1048,7 @@ export async function savePlatformSetting(input: {
     'insert into platform_settings (key, label, value, is_secret, updated_by, updated_at) values (?, ?, ?, ?, ?, ?)',
     [input.key, input.label, input.value, input.isSecret ? 1 : 0, input.userId, ts()]
   );
+  forgetPlatformSettings();
 }
 
 /**
@@ -992,10 +1069,12 @@ export async function setPlatformValue(input: {
                                    updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
     [input.key, input.label, stored, input.userId, ts()]
   );
+  forgetPlatformSettings();
 }
 
 export async function deletePlatformSetting(key: string): Promise<void> {
   await run('delete from platform_settings where key = ?', [key]);
+  forgetPlatformSettings();
 }
 
 export async function listPlatformLinks(): Promise<PlatformLink[]> {
@@ -1743,7 +1822,13 @@ export async function menuUrlFor(menuSlug: string | null): Promise<string> {
  * Public menu for one branch. No session: it only returns what a guest at the
  * table may see, and items marked unavailable are left out entirely.
  */
-export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null> {
+/**
+ * The public menu for one branch slug. Wrapped in React's cache() so the page and
+ * its generateMetadata share one read per request; outside rendering it reads fresh.
+ */
+export const getPublicMenu = cache(readPublicMenu);
+
+async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null> {
   const slug = decodeSlug(rawSlug);
   if (!slug) return null;
 
@@ -1759,29 +1844,41 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
   if (!branch) return null;
 
   const merchantId = String(branch.merchant_id);
-  const sections = (
-    await all<Record<string, unknown>>(
+  // independent reads, sent together so the page waits for one round trip, not six
+  const [sectionRows, itemRows, optionRows, program, ratingRow, siblings] = await Promise.all([
+    all<Record<string, unknown>>(
       'select * from menu_sections where merchant_id = ? and is_active = 1 order by sort_order asc, created_at asc',
       [merchantId]
-    )
-  ).map(mapMenuSection);
-  const items = (
-    await all<Record<string, unknown>>(
+    ),
+    all<Record<string, unknown>>(
       'select * from menu_items where merchant_id = ? and is_available = 1 order by sort_order asc, created_at asc',
       [merchantId]
-    )
-  ).map(mapMenuItem);
+    ),
+    all<Record<string, unknown>>(
+      `select g.id as group_id, g.item_id, g.name_ar, g.name_en, g.kind, g.is_required,
+              o.id as option_id, o.name_ar as option_name_ar, o.name_en as option_name_en,
+              o.price_delta, o.is_default
+         from menu_item_option_groups g
+         left join menu_item_options o on o.group_id = g.id
+        where g.merchant_id = ?
+        order by g.sort_order asc, o.sort_order asc`,
+      [merchantId]
+    ),
+    getActiveProgram(merchantId),
+    one<{ n: number; avg: number | null }>(
+      'select count(*) as n, avg(rating)::float as avg from order_ratings where merchant_id = ?',
+      [merchantId]
+    ),
+    all<{ name: string; city: string | null; menu_slug: string }>(
+      `select name, city, menu_slug from branches
+        where merchant_id = ? and is_active = 1 and menu_slug is not null and id <> ?
+        order by created_at asc`,
+      [merchantId, String(branch.id)]
+    ),
+  ]);
+  const sections = sectionRows.map(mapMenuSection);
+  const items = itemRows.map(mapMenuItem);
 
-  const optionRows = await all<Record<string, unknown>>(
-    `select g.id as group_id, g.item_id, g.name_ar, g.name_en, g.kind, g.is_required,
-            o.id as option_id, o.name_ar as option_name_ar, o.name_en as option_name_en,
-            o.price_delta, o.is_default
-       from menu_item_option_groups g
-       left join menu_item_options o on o.group_id = g.id
-      where g.merchant_id = ?
-      order by g.sort_order asc, o.sort_order asc`,
-    [merchantId]
-  );
   const groupsByItem = new Map<string, MenuOptionGroup[]>();
   for (const row of optionRows) {
     const itemId = String(row.item_id);
@@ -1810,18 +1907,6 @@ export async function getPublicMenu(rawSlug: string): Promise<PublicMenu | null>
       });
     }
   }
-
-  const program = await getActiveProgram(merchantId);
-  const ratingRow = await one<{ n: number; avg: number | null }>(
-    'select count(*) as n, avg(rating)::float as avg from order_ratings where merchant_id = ?',
-    [merchantId]
-  );
-  const siblings = await all<{ name: string; city: string | null; menu_slug: string }>(
-    `select name, city, menu_slug from branches
-      where merchant_id = ? and is_active = 1 and menu_slug is not null and id <> ?
-      order by created_at asc`,
-    [merchantId, String(branch.id)]
-  );
 
   return {
     merchant: {
@@ -3227,7 +3312,7 @@ export async function createImpersonationSession(ownerUserId: string, adminUserI
   const expires = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
   await run(
     'insert into sessions (id, user_id, expires_at, created_at, user_agent, ip, last_seen_at, impersonated_by) values (?, ?, ?, ?, ?, ?, ?, ?)',
-    [token, ownerUserId, expires, ts(), 'admin-support', null, ts(), adminUserId]
+    [sessionKey(token), ownerUserId, expires, ts(), 'admin-support', null, ts(), adminUserId]
   );
   return token;
 }
@@ -3236,7 +3321,7 @@ export async function getSessionImpersonator(token: string): Promise<{ admin_id:
   if (!token) return null;
   return one<{ admin_id: string; admin_email: string | null }>(
     'select s.impersonated_by as admin_id, u.email as admin_email from sessions s left join users u on u.id = s.impersonated_by where s.id = ? and s.impersonated_by is not null',
-    [token]
+    [sessionKey(token)]
   );
 }
 

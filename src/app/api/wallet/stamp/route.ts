@@ -18,19 +18,22 @@ export async function GET(request: Request) {
     'select background_color, text_color, stamps_required from programs where id = ?',
     [programId]
   );
+  // only real programs get an image: a random id cannot make the server draw one
+  if (!program) return new Response('not found', { status: 404 });
 
   const png = stampHeroPng({
     count,
     // the card image never draws more than 30 stamps, whatever the link says
-    total: Math.max(1, Math.min(30, Number(params.get('total')) || program?.stamps_required || 9)),
-    background: program?.background_color ?? '#0f172a',
-    foreground: program?.text_color ?? '#ffffff',
+    total: Math.max(1, Math.min(30, Number(params.get('total')) || program.stamps_required || 9)),
+    background: program.background_color ?? '#0f172a',
+    foreground: program.text_color ?? '#ffffff',
   });
 
   return new Response(new Uint8Array(png), {
     headers: {
       'content-type': 'image/png',
-      'cache-control': 'public, max-age=300',
+      // the CDN keeps each image for 5 minutes, so repeat fetches never reach this function
+      'cache-control': 'public, max-age=300, s-maxage=300',
     },
   });
 }

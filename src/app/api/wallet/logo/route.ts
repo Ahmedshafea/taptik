@@ -11,13 +11,15 @@ export async function GET(request: Request) {
     'select background_color, text_color from programs where id = ?',
     [programId]
   );
+  // only real programs get an image: a random id cannot make the server draw one
+  if (!program) return new Response('not found', { status: 404 });
 
   const png = programMarkPng({
-    background: program?.background_color ?? '#0f172a',
-    foreground: program?.text_color ?? '#ffffff',
+    background: program.background_color ?? '#0f172a',
+    foreground: program.text_color ?? '#ffffff',
   });
 
   return new Response(new Uint8Array(png), {
-    headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' },
+    headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400, s-maxage=86400' },
   });
 }

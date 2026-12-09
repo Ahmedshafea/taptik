@@ -1,7 +1,8 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { isPlatformConsole } from '@/lib/platform';
 import { redirect } from 'next/navigation';
-import { getMerchant, getSessionUser, getStaffByUserId } from './repo';
+import { getSessionContext, type SessionContext } from './repo';
 import type { Merchant, Role, Staff, UserRecord } from './types';
 
 export const SESSION_COOKIE = 'loyalty_session';
@@ -12,10 +13,21 @@ const SESSION_DAYS = 30;
  * sessions table in the local database. No external auth service.
  */
 export async function currentUser(): Promise<UserRecord | null> {
+  return (await sessionContext())?.user ?? null;
+}
+
+/*
+ * User, staff row and shop for this request's cookie, read in one query. Inside
+ * one server render the layout and the page share the result; server actions run
+ * outside a render, so React's cache() reads fresh there.
+ */
+const contextForToken = cache((token: string) => getSessionContext(token));
+
+async function sessionContext(): Promise<SessionContext | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value ?? '';
   if (!token) return null;
-  return getSessionUser(token);
+  return contextForToken(token);
 }
 
 const LOCAL_HOST = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/;
@@ -67,12 +79,11 @@ export async function requireUser(): Promise<UserRecord> {
 }
 
 export async function requireApp() {
-  const user = await requireUser();
-  const staff = await getStaffByUserId(user.id);
+  const context = await sessionContext();
+  if (!context) redirect('/login');
+  const { user, staff, merchant } = context;
   if (!staff) redirect('/onboarding');
   if (staff.status !== 'active') redirect('/login?error=disabled');
-
-  const merchant = await getMerchant(staff.merchant_id);
   if (!merchant) redirect('/onboarding');
 
   return { user, staff, merchant };
@@ -91,8 +102,9 @@ export async function requireRole(roles: Role[]) {
  * deleting; support admins are sent back to the admin home with a notice.
  */
 export async function requirePlatformAdmin(level: 'any' | 'full' = 'any') {
-  const user = await requireUser();
-  const staff = await getStaffByUserId(user.id);
+  const context = await sessionContext();
+  if (!context) redirect('/login');
+  const { user, staff } = context;
   if (!staff) redirect('/onboarding');
   if (!staff.is_platform_admin || staff.status !== 'active') redirect(homeForRole(staff.role));
   if (level === 'full' && staff.admin_role !== 'full') redirect('/admin?denied=1');
@@ -107,14 +119,10 @@ export type AppContext = { user: UserRecord; staff: Staff; merchant: Merchant };
 
 /** Same checks as requireApp, but returns null instead of redirecting (route handlers). */
 export async function appContextOrNull(): Promise<AppContext | null> {
-  const user = await currentUser();
-  if (!user) return null;
-
-  const staff = await getStaffByUserId(user.id);
-  if (!staff || staff.status !== 'active') return null;
-
-  const merchant = await getMerchant(staff.merchant_id);
-  if (!merchant) return null;
+  const context = await sessionContext();
+  if (!context) return null;
+  const { user, staff, merchant } = context;
+  if (!staff || staff.status !== 'active' || !merchant) return null;
 
   return { user, staff, merchant };
 }

@@ -12,8 +12,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   return new Response(new Uint8Array(bytes), {
     headers: {
       'content-type': uploadContentType(file),
-      // names are unique per upload, so a long cache is safe
-      'cache-control': 'public, max-age=31536000, immutable',
+      // names are unique per upload, so a long cache is safe. s-maxage lets Vercel's
+      // CDN keep a copy too, so a repeat request never reaches this function or the
+      // database; a week there means a deleted image stops being served within days.
+      'cache-control': 'public, max-age=31536000, s-maxage=604800, immutable',
       'x-content-type-options': 'nosniff',
       // an SVG opened directly can never run script or load anything
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",

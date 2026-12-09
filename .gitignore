@@ -17,3 +17,7 @@ data/
 .open-next
 .wrangler
 .dev.vars
+
+# end-to-end test output
+/test-results/
+/playwright-report/

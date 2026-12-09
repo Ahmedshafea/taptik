@@ -1989,6 +1989,12 @@
     "body": "The link may be mistyped, or the page was removed.",
     "home": "Home"
   },
+  "errorPage": {
+    "title": "Something went wrong opening this page",
+    "body": "Try again in a moment. If it keeps happening, go back home.",
+    "retry": "Try again",
+    "home": "Home"
+  },
   "planLock": {
     "orders": {
       "title": "Orders are not in your plan",

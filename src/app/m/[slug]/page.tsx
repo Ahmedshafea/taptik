@@ -40,10 +40,16 @@ export default async function PublicMenuPage({
   const locale = (await getLocale()) === 'en' ? 'en' : 'ar';
   const t = await getTranslations('publicMenu');
 
-  const theme = themeById(await getMerchantTheme(menu.merchant.id));
-  const { menu: menuSettings, bookings: bookingSettings } = await getAppSettings(menu.merchant.id);
-  // what the shop's plan includes: ordering (with delivery) and loyalty are paid extras
-  const plan = await getEntitlement(menu.merchant.id);
+  // independent reads, sent together; `plan` is what the shop's plan includes
+  // (ordering with delivery, and loyalty, are paid extras)
+  const [themeId, appSettings, plan, tables] = await Promise.all([
+    getMerchantTheme(menu.merchant.id),
+    getAppSettings(menu.merchant.id),
+    getEntitlement(menu.merchant.id),
+    listBranchTables(menu.merchant.id, menu.branch.id),
+  ]);
+  const theme = themeById(themeId);
+  const { menu: menuSettings, bookings: bookingSettings } = appSettings;
   // a shop waiting for activation, or past its paid time, shows no menu to guests
   // the shop's own staff still see it, to set it up before activation
   const viewer = menuIsOpen(plan) ? null : await currentUser();
@@ -63,7 +69,6 @@ export default async function PublicMenuPage({
   // the same switch the booking page checks, so the link never opens a closed page
   const canBook = canOrder && bookingSettings.enabled;
   const canJoin = plan.features.includes('loyalty');
-  const tables = await listBranchTables(menu.merchant.id, menu.branch.id);
   const hours = openState(menuSettings.opensAt, menuSettings.closesAt, menu.merchant.timezone);
   // The owner's chosen template; ?preview=<id> shows another one without saving it.
   const template = menuTemplateById(isMenuTemplateId(query.preview) ? query.preview : menuSettings.template);

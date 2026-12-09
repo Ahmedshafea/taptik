@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { all } from './db';
+import { platformSettingValues } from './repo';
 import { DEFAULT_TRIAL_DAYS } from './billing/trial';
 
 /**
@@ -56,12 +56,8 @@ function platformTrialDays(raw: string | undefined): number {
 }
 
 async function readConfig(): Promise<BillingConfig> {
-  const keys = Object.values(BILLING_KEYS);
-  const rows = await all<{ key: string; value: string | null }>(
-    `select key, value from platform_settings where key in (${keys.map(() => '?').join(', ')})`,
-    keys
-  );
-  const map = new Map(rows.map((row) => [row.key, (row.value ?? '').trim()]));
+  const values = await platformSettingValues();
+  const map = new Map(Object.values(BILLING_KEYS).map((key) => [key, (values.get(key) ?? '').trim()]));
   const grace = Number(map.get(BILLING_KEYS.graceDays) ?? '');
   return {
     graceDays: map.get(BILLING_KEYS.graceDays) && Number.isFinite(grace) ? Math.max(0, Math.min(60, Math.round(grace))) : 7,

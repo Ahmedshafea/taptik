@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { SESSION_COOKIE, requireUser } from '@/lib/auth';
-import { deleteOtherSessions, deleteSessionForUser, deleteSession, setUserPassword } from '@/lib/repo';
+import { deleteOtherSessions, deleteSessionForUser, deleteSession, sessionKey, setUserPassword } from '@/lib/repo';
 import { hashPassword, verifyPassword } from '@/lib/password';
 import { checkPassword, passwordErrorKey } from '@/lib/password-policy';
 
@@ -16,7 +16,7 @@ export async function revokeSessionAction(formData: FormData): Promise<void> {
   if (!id) return;
 
   await deleteSessionForUser(user.id, id);
-  if (id === current) {
+  if (current && id === sessionKey(current)) {
     await deleteSession(current);
     redirect('/login?error=signed_out');
   }

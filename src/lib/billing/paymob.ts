@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { newId, nowIso, one, run } from '../db';
-import { getPlatformSetting } from '../repo';
+import { forgetPlatformSettings, getPlatformSetting } from '../repo';
 
 /**
  * Paymob (Accept) helpers. Everything here follows Paymob's published docs:
@@ -65,8 +65,12 @@ export async function getPaymobConfig(): Promise<PaymobConfig> {
 
 /** Locally generated secret for test mode, created once and kept in platform_settings. */
 export async function getTestHmacSecret(): Promise<string> {
-  const existing = await getPlatformSetting('paymob_test_hmac_secret');
-  if (existing) return existing;
+  // read straight from the table: a short-lived cached copy could miss a secret
+  // another instance has just created and make a second one
+  const stored = await one<{ value: string | null }>('select value from platform_settings where key = ?', [
+    'paymob_test_hmac_secret',
+  ]);
+  if (stored?.value && stored.value.trim() !== '') return stored.value;
   const secret = crypto.randomBytes(32).toString('hex');
   const exists = await one('select key from platform_settings where key = ?', ['paymob_test_hmac_secret']);
   if (exists) {
@@ -77,6 +81,7 @@ export async function getTestHmacSecret(): Promise<string> {
       ['paymob_test_hmac_secret', 'Paymob TEST-mode HMAC secret (generated locally, only used with no live keys)', secret, nowIso()]
     );
   }
+  forgetPlatformSettings();
   return secret;
 }
 
