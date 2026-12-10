@@ -1,10 +1,12 @@
 import { one, run, unscoped } from './db';
+import { deleteObject, getObject, putObject, storageConfig } from './media-store';
 
 /**
- * Uploaded images (logos, menu item photos) are kept in the database table
- * `media_files` and served back through /api/media/<name>. Serverless hosts
- * such as Vercel have no lasting disk. Uploads are resized and re-encoded as
- * WebP before they are stored, so each picture takes a few hundred KB at most.
+ * Uploaded images (logos, menu item photos) are kept in Supabase Storage when it
+ * is set up (media-store.ts), otherwise in the database table `media_files`, and
+ * are served back through /api/media/<name> either way. Pictures uploaded before
+ * Storage was set up move there the first time they are read. Uploads are
+ * resized and re-encoded as WebP, so each picture takes a few hundred KB at most.
  */
 
 // Uploads are compressed before they are stored, so the cap only has to stay
@@ -62,7 +64,9 @@ export async function saveLogo(file: File, prefix: string, maxBytes = MAX_LOGO_B
     extension = real;
   }
   const name = `${prefix.replace(/[^a-zA-Z0-9_-]/g, '')}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${extension}`;
-  await run('insert into media_files (name, content_type, bytes) values (?, ?, ?)', [name, uploadContentType(name), stored]);
+  const storage = storageConfig();
+  if (storage) await putObject(storage, name, stored, uploadContentType(name));
+  else await run('insert into media_files (name, content_type, bytes) values (?, ?, ?)', [name, uploadContentType(name), stored]);
   return `/api/media/${name}`;
 }
 
@@ -106,15 +110,24 @@ export async function releaseMedia(url: string | null | undefined): Promise<void
   const name = nameFromUrl(url?.split('?')[0]);
   if (!name) return;
   const pattern = `%${name}%`;
-  // a picture can be shared between shops, so every shop's rows are checked
-  await unscoped(() => run(
-    `delete from media_files where name = ?
-       and not exists (select 1 from merchants where logo_url like ? or app_settings like ?)
-       and not exists (select 1 from programs where logo_url like ?)
-       and not exists (select 1 from menu_items where image_url like ?)
-       and not exists (select 1 from platform_settings where value like ?)`,
-    [name, pattern, pattern, pattern, pattern, pattern]
-  )).catch((error) => console.warn('[media] could not release', name, (error as Error).message));
+  try {
+    // a picture can be shared between shops, so every shop's rows are checked
+    const used = await unscoped(() =>
+      one<{ used: boolean }>(
+        `select (exists (select 1 from merchants where logo_url like ? or app_settings like ?)
+              or exists (select 1 from programs where logo_url like ?)
+              or exists (select 1 from menu_items where image_url like ?)
+              or exists (select 1 from platform_settings where value like ?)) as used`,
+        [pattern, pattern, pattern, pattern, pattern]
+      )
+    );
+    if (used?.used) return;
+    await unscoped(() => run('delete from media_files where name = ?', [name]));
+    const storage = storageConfig();
+    if (storage) await deleteObject(storage, name);
+  } catch (error) {
+    console.warn('[media] could not release', name, (error as Error).message);
+  }
 }
 
 function nameFromUrl(url: string | null | undefined): string | null {
@@ -131,8 +144,24 @@ export async function readMedia(url: string | null | undefined): Promise<Buffer 
 
 export async function readMediaByName(name: string): Promise<Buffer | null> {
   if (!/^[a-zA-Z0-9._-]+$/.test(name) || name.includes('..')) return null;
-  const row = await one<{ bytes: Buffer }>('select bytes from media_files where name = ?', [name]);
-  return row ? Buffer.from(row.bytes) : null;
+  const storage = storageConfig();
+  if (storage) {
+    const stored = await getObject(storage, name);
+    if (stored) return stored;
+  }
+  const row = await unscoped(() => one<{ bytes: Buffer }>('select bytes from media_files where name = ?', [name]));
+  if (!row) return null;
+  const bytes = Buffer.from(row.bytes);
+  // uploaded before Storage was set up: move it there, then free the database row
+  if (storage) {
+    try {
+      await putObject(storage, name, bytes, uploadContentType(name));
+      await unscoped(() => run('delete from media_files where name = ?', [name]));
+    } catch (error) {
+      console.warn('[media] could not move to storage', name, (error as Error).message);
+    }
+  }
+  return bytes;
 }
 
 export function uploadContentType(name: string): string {

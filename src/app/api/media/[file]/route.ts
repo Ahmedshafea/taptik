@@ -3,7 +3,7 @@ import { readMediaByName, uploadContentType } from '@/lib/uploads';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Serves uploaded images from the media_files table. */
+/** Serves uploaded images from Supabase Storage, or the media_files table (uploads.ts). */
 export async function GET(_request: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
   const bytes = await readMediaByName(file);
