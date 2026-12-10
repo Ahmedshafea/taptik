@@ -77,10 +77,11 @@ async function confirmByEmail(params: {
   try {
     // one address cannot be mailed over and over, one shop cannot send more than
     // its day plausibly needs, and the whole platform has a ceiling, since anyone
-    // can type any address into the public form
+    // can type any address into the public form. The daily ceiling leaves most of
+    // Gmail's ~500 a day for sign-in, password and receipt emails.
     const perAddress = await hit('booking-email', params.email, { windowMs: 60_000, max: 2, dayMax: 3 });
     const perShop = perAddress.ok ? await hit('booking-email-shop', params.merchantId, { windowMs: 3_600_000, max: 40, dayMax: 150 }) : perAddress;
-    const gate = perShop.ok ? await hit('booking-email-all', 'platform', { windowMs: 3_600_000, max: 150, dayMax: 500 }) : perShop;
+    const gate = perShop.ok ? await hit('booking-email-all', 'platform', { windowMs: 3_600_000, max: 30, dayMax: 150 }) : perShop;
     if (!gate.ok) {
       await markBookingEmail(params.merchantId, params.bookingId, false, 'rate_limited');
       return;

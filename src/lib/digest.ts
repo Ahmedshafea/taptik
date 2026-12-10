@@ -10,8 +10,8 @@ import { deliverMail, mailProvider } from './email';
  * The daily summary for the merchant owner.
  *
  * It is ALWAYS produced and written to data/outbox/ (and kept in the digests
- * table, readable on the /digest screen). It is only emailed when a Resend key
- * exists. Nothing here needs Resend, Vercel or any account.
+ * table, readable on the /digest screen). It is only emailed when the platform
+ * mail account (Gmail SMTP) is set up.
  */
 
 export interface DigestData {
@@ -273,7 +273,7 @@ export async function runDigest(merchantId: string, opts: { dayKey?: string; for
     console.warn('[digest] could not write the local copy', writeError);
   }
 
-  // 2. Email, only when a provider is set up (Gmail SMTP or Resend)
+  // 2. Email, only when the mail account is set up
   let status: DigestRun['status'] = 'written';
   let error: string | undefined;
   if ((await mailProvider()) && built.recipient) {

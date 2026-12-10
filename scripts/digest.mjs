@@ -1,8 +1,8 @@
 // Produce the daily digest for every shop, from one command, while the app is running:
 //   npm run digest                 (yesterday)
 //   npm run digest -- 2026-12-05   (a specific day, forces a re-run)
-// It always writes data/outbox/<day>-<shop>.txt and .html. It emails the owner through
-// Resend only when a Resend key is saved (Admin settings) or RESEND_API_KEY is set.
+// It always writes data/outbox/<day>-<shop>.txt and .html. It emails the owner when the
+// platform mail account (Gmail SMTP) is set in the admin settings or SMTP_USER/SMTP_PASS.
 const base = (process.env.APP_LOCAL_URL || 'http://localhost:3000').replace(/\/+$/, '');
 const day = process.argv[2];
 const headers = {};

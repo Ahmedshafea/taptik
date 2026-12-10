@@ -159,11 +159,7 @@ export default async function AdminSettingsPage({
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <p data-testid="mail-provider" className={provider ? 'text-emerald-700' : 'text-amber-700'}>
-                {provider?.kind === 'smtp'
-                  ? t('mailViaSmtp', { address: provider.user })
-                  : provider?.kind === 'resend'
-                    ? t('mailViaResend', { address: provider.from })
-                    : t('mailOff')}
+                {provider ? t('mailViaSmtp', { address: provider.user }) : t('mailOff')}
               </p>
               {mailMessage ? <p className={mailStatus === 'saved' || mailStatus === 'test_ok' ? 'text-emerald-700' : 'error-text'}>{mailMessage}</p> : null}
               <p className="hint-text">{t('mailHelp')}</p>

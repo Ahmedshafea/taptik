@@ -287,8 +287,8 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
 }
 
 /**
- * Email through a Gmail account (app password) until a domain is verified on
- * Resend. An empty password field keeps the stored one; "remove" clears both.
+ * All platform email goes through a Gmail account (app password). An empty
+ * password field keeps the stored one; "remove" clears both.
  */
 export async function saveMailAction(formData: FormData): Promise<void> {
   const { user } = await requirePlatformAdmin('full');

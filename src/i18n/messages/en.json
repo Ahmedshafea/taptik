@@ -570,7 +570,6 @@
     "planErrDup": "A plan with that key already exists",
     "mailTitle": "Email",
     "mailViaSmtp": "On: email goes out from {address}",
-    "mailViaResend": "On, through Resend from {address}",
     "mailOff": "Not set up: invites and password resets aren't emailed; use the manual links.",
     "mailHelp": "Until you have a domain, use a Gmail account: turn on 2-Step Verification, create an App password at myaccount.google.com/apppasswords and paste it here. Gmail allows about 500 emails a day.",
     "mailAddress": "Gmail address",
@@ -1210,8 +1209,8 @@
   "digest": {
     "title": "Daily digest",
     "subtitle": "Yesterday's summary by email every day: orders, sales and loyalty.",
-    "noKey": "Email sending is off because there is no Resend key. The digest is written as a file on this machine in data/outbox and you can read it here.",
-    "hasKey": "A Resend key exists: the digest is emailed and also saved here.",
+    "noKey": "Email sending is off because the mail account (Gmail) is not set in the platform settings. The digest is saved here for you to read.",
+    "hasKey": "The mail account is set: the digest is emailed and also saved here.",
     "run": "Make yesterday's summary now",
     "command": "From the command line:",
     "cronNote": "After a Vercel deploy it runs by itself every day around 6 AM Cairo time (the config is ready in vercel.json).",

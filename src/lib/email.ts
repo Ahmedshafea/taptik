@@ -5,26 +5,24 @@ import { isValidEmail, normalizeEmail } from './security';
 import { productName } from './product';
 
 /**
- * Outgoing email. Two providers, chosen from the platform admin settings
- * (or the matching environment variables):
+ * Outgoing email, all of it through one SMTP account: a Gmail address with an
+ * app password, set in the platform admin settings (or the environment).
+ *   smtp_user / SMTP_USER   the full address (also the sender)
+ *   smtp_pass / SMTP_PASS   the app password (stored encrypted, see secret-box.ts)
+ *   smtp_host / SMTP_HOST   default smtp.gmail.com
+ *   smtp_port / SMTP_PORT   default 465 (TLS)
  *
- *  - SMTP, e.g. a Gmail account with an app password. Works today with no
- *    domain of our own: mail goes out from that Gmail address.
- *      smtp_user / SMTP_USER   the full address (also the sender)
- *      smtp_pass / SMTP_PASS   the app password
- *      smtp_host / SMTP_HOST   default smtp.gmail.com
- *      smtp_port / SMTP_PORT   default 465 (TLS)
- *  - Resend, once a domain is verified there.
- *      resend_api_key / RESEND_API_KEY, resend_from_email / RESEND_FROM_EMAIL
- *
- * SMTP wins when both are set. Nothing here is ever sent to the browser.
+ * Gmail sends about 500 mails a day. Booking confirmations, which anyone can
+ * trigger from a public form, have their own smaller daily ceiling (see
+ * m/[slug]/book/actions.ts) so they can never use up what sign-in and password
+ * emails need. Nothing here is ever sent to the browser.
  */
 
 export type SendResult =
   | { sent: true }
   | { sent: false; reason: 'no_key' | 'api_error' | 'network'; detail?: string };
 
-export type MailProvider = { kind: 'smtp'; user: string; host: string } | { kind: 'resend'; from: string } | null;
+export type MailProvider = { kind: 'smtp'; user: string; host: string } | null;
 
 async function setting(key: string, env: string): Promise<string | null> {
   return ((await getPlatformSetting(key)) || process.env[env] || '').trim() || null;
@@ -43,15 +41,12 @@ async function smtpConfig() {
 /** Which provider would send right now (for the admin screen). */
 export async function mailProvider(): Promise<MailProvider> {
   const smtp = await smtpConfig();
-  if (smtp) return { kind: 'smtp', user: smtp.user, host: smtp.host };
-  const key = await setting('resend_api_key', 'RESEND_API_KEY');
-  if (key) return { kind: 'resend', from: (await setting('resend_from_email', 'RESEND_FROM_EMAIL')) || 'onboarding@resend.dev' };
-  return null;
+  return smtp ? { kind: 'smtp', user: smtp.user, host: smtp.host } : null;
 }
 
 /**
- * Sends one email with whichever provider is set up. `senderName` is shown as
- * the From name (the address itself is the provider's).
+ * Sends one email through the SMTP account. `senderName` is shown as the From
+ * name (the address itself is the account's). Never throws.
  */
 export async function deliverMail(params: {
   to: string;
@@ -60,45 +55,34 @@ export async function deliverMail(params: {
   html?: string;
   senderName?: string;
 }): Promise<SendResult> {
-  const name = (params.senderName ?? '').replace(/[<>"\r\n]/g, '').trim();
+  const name = cleanHeader(params.senderName ?? '').replace(/[<>"]/g, '');
+  const to = normalizeEmail(params.to);
+  if (!isValidEmail(to)) return { sent: false, reason: 'api_error', detail: 'invalid recipient' };
   const smtp = await smtpConfig();
-  if (smtp) {
-    try {
-      const transport = nodemailer.createTransport({
-        host: smtp.host,
-        port: smtp.port,
-        secure: smtp.port === 465,
-        auth: { user: smtp.user, pass: smtp.pass },
-        connectionTimeout: 10_000,
-        greetingTimeout: 10_000,
-        socketTimeout: 15_000,
-      });
-      await transport.sendMail({
-        from: name ? { name, address: smtp.user } : smtp.user,
-        to: params.to,
-        subject: params.subject,
-        text: params.text,
-        ...(params.html ? { html: params.html } : {}),
-      });
-      return { sent: true };
-    } catch (error) {
-      const detail = String((error as Error).message ?? error).slice(0, 300);
-      // a wrong password is a settings problem, not the network
-      return { sent: false, reason: /auth|credentials|535|534/i.test(detail) ? 'api_error' : 'network', detail };
-    }
+  if (!smtp) return { sent: false, reason: 'no_key' };
+  try {
+    const transport = nodemailer.createTransport({
+      host: smtp.host,
+      port: smtp.port,
+      secure: smtp.port === 465,
+      auth: { user: smtp.user, pass: smtp.pass },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
+    await transport.sendMail({
+      from: name ? { name, address: smtp.user } : smtp.user,
+      to,
+      subject: cleanHeader(params.subject),
+      text: params.text,
+      ...(params.html ? { html: params.html } : {}),
+    });
+    return { sent: true };
+  } catch (error) {
+    const detail = String((error as Error).message ?? error).slice(0, 300);
+    // a wrong password is a settings problem, not the network
+    return { sent: false, reason: /auth|credentials|535|534/i.test(detail) ? 'api_error' : 'network', detail };
   }
-
-  const apiKey = await setting('resend_api_key', 'RESEND_API_KEY');
-  if (!apiKey) return { sent: false, reason: 'no_key' };
-  const from = (await setting('resend_from_email', 'RESEND_FROM_EMAIL')) || 'onboarding@resend.dev';
-  return sendEmail({
-    to: params.to,
-    from: name ? `${name} <${from}>` : from,
-    subject: params.subject,
-    text: params.text,
-    html: params.html,
-    apiKey,
-  });
 }
 
 /** Staff invite in the inviter's language. */
@@ -117,58 +101,6 @@ export async function sendInviteEmail(params: {
   return deliverMail({ to: params.to, subject, text, senderName: params.merchantName });
 }
 
-/** Plain Resend send. RESEND_API_URL exists so tests can point at a stub. */
-export async function sendEmail(params: {
-  to: string;
-  from: string;
-  subject: string;
-  text: string;
-  html?: string;
-  apiKey: string | null;
-}): Promise<SendResult> {
-  const apiKey = params.apiKey || process.env.RESEND_API_KEY || '';
-  if (!apiKey) return { sent: false, reason: 'no_key' };
-  try {
-    const res = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: params.from,
-        to: [params.to],
-        subject: params.subject,
-        text: params.text,
-        ...(params.html ? { html: params.html } : {}),
-      }),
-      // a stuck mail service must not keep a button spinning
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!res.ok) return { sent: false, reason: 'api_error', detail: (await res.text()).slice(0, 300) };
-    return { sent: true };
-  } catch (error) {
-    return { sent: false, reason: 'network', detail: String(error).slice(0, 300) };
-  }
-}
-
-/* ------------------------------------------------------------------ Brevo */
-
-/**
- * Brevo's transactional API, the provider the booking confirmation uses. It
- * needs no domain of our own: a verified sender address is enough.
- *   brevo_api_key / BREVO_API_KEY        the v3 API key
- *   brevo_from_email / BREVO_FROM_EMAIL  the verified sender
- *
- * The key is read from the platform settings or the environment, never from
- * code, and is only ever sent to Brevo's own endpoint.
- */
-const BREVO_DEFAULT_FROM = 'ahmed@amsvaservices.com';
-
-async function brevoConfig(): Promise<{ key: string; from: string } | null> {
-  const key = await setting('brevo_api_key', 'BREVO_API_KEY');
-  if (!key) return null;
-  const from = (await setting('brevo_from_email', 'BREVO_FROM_EMAIL')) || BREVO_DEFAULT_FROM;
-  return { key, from };
-}
-
 /** Nothing a shop or a guest typed may carry a line break into a mail header. */
 function cleanHeader(value: string): string {
   return value.replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200);
@@ -181,40 +113,6 @@ function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-export async function sendViaBrevo(params: {
-  to: string;
-  subject: string;
-  text: string;
-  html: string;
-  senderName?: string;
-}): Promise<SendResult> {
-  const config = await brevoConfig();
-  if (!config) return { sent: false, reason: 'no_key' };
-
-  const to = normalizeEmail(params.to);
-  if (!isValidEmail(to)) return { sent: false, reason: 'api_error', detail: 'invalid recipient' };
-
-  try {
-    const res = await fetch(process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'api-key': config.key, 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({
-        sender: { email: config.from, name: cleanHeader(params.senderName ?? '') || 'TapTik' },
-        to: [{ email: to }],
-        subject: cleanHeader(params.subject),
-        textContent: params.text,
-        htmlContent: params.html,
-      }),
-      // a stuck mail service must not keep the guest waiting on their booking
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return { sent: false, reason: 'api_error', detail: (await res.text()).slice(0, 300) };
-    return { sent: true };
-  } catch (error) {
-    return { sent: false, reason: 'network', detail: String(error).slice(0, 300) };
-  }
 }
 
 /* ------------------------------------------------- the booking confirmation */
@@ -340,14 +238,13 @@ export function buildBookingEmail(input: BookingEmailInput): { subject: string; 
 }
 
 /**
- * Sends the guest their confirmation, through Brevo only. The booking form is
- * public, so whoever fills it chooses the address: these mails never go out
- * through the platform's own mailbox (the one that sends sign-up, password and
- * receipt emails), never carry text the guest typed, and go out under the
- * platform's name, not a name a shop picked. Without a Brevo key nothing is
- * sent and the booking page alone confirms the booking. Never throws.
+ * Sends the guest their confirmation through the platform's mail account. The
+ * booking form is public, so whoever fills it chooses the address: these mails
+ * never carry text the guest typed, go out under the platform's name rather
+ * than one a shop picked, and are capped per address, per shop and per day
+ * (book/actions.ts). Never throws.
  */
 export async function sendBookingConfirmation(input: BookingEmailInput): Promise<SendResult> {
   const { subject, text, html } = buildBookingEmail({ ...input, note: null });
-  return sendViaBrevo({ to: input.to, subject, text, html, senderName: await productName('ar') });
+  return deliverMail({ to: input.to, subject, text, html, senderName: await productName('ar') });
 }

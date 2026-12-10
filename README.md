@@ -203,7 +203,7 @@
 
 - الصفحة بتعرض نص الملخص كامل لكل يوم، وحالته (اتكتب محلياً / اتبعت بالإيميل / فشل).
 - **دايماً** بيتكتب ملف محلي: `data/outbox/<اليوم>-<اسم المحل>.txt` و`.html`، وكمان سطر في جدول `digests`. يعني الملخص بيشتغل من غير أي مفتاح.
-- الإيميل بيتبعت **بس** لو فيه مفتاح Resend: من صفحة مدير المنصة (`resend_api_key`) أو `RESEND_API_KEY` في `.env.local`، ومعاه `RESEND_FROM_EMAIL` (لازم دومين متحقق منه في Resend). من غير مفتاح الصفحة بتقولك إنه مش مظبوط وبتفضل تكتب الملف.
+- الإيميل بيتبعت **بس** لو حساب الإيميل (Gmail بكلمة سر تطبيقات) متضاف في إعدادات المنصة، أو `SMTP_USER` و`SMTP_PASS` في `.env.local`. من غيره الصفحة بتقولك إنه مش مظبوط وبتفضل تكتب الملف.
 - **بأمر واحد على جهازك** (والتطبيق شغال في نافذة تانية): `npm run digest`، أو ليوم معين: `npm run digest -- 2026-12-05`. لو التطبيق على بورت تاني: `APP_LOCAL_URL=http://localhost:3100 npm run digest`.
 - **على Vercel بعد ما تنشر:** `vercel.json` فيه cron بينادي `/api/cron/digest` الساعة 4 الصبح UTC. لو حطيت `CRON_SECRET` في متغيرات البيئة، Vercel بيبعته تلقائياً كـ Bearer. من غير سر، الراوت بيقبل الطلبات من localhost بس. مفيش أي حاجة في التطبيق بتعتمد على Vercel.
 
@@ -318,7 +318,7 @@ Node.js 20 or newer (built and tested on Node 22). Windows, macOS or Linux. No b
 
 **Roles.** `owner` (everything, including merchant settings), `manager` (dashboard, branches, staff, customers, cashier), `cashier` (cashier screen only, bound to one branch). Guards live in `requireRole()` per page and are re-checked inside every server action.
 
-**Invites.** Creating a staff row with `status='invited'` and an `invite_token` produces `/invite/<token>`; the owner copies it from the Staff page. The invited person sets their name and password there, and the staff row is linked to that user. If `RESEND_API_KEY` is configured (platform admin page or `.env.local`) the same link is also emailed.
+**Invites.** Creating a staff row with `status='invited'` and an `invite_token` produces `/invite/<token>`; the owner copies it from the Staff page. The invited person sets their name and password there, and the staff row is linked to that user. If the mail account (Gmail SMTP) is set in the platform settings, or `SMTP_USER`/`SMTP_PASS` in `.env.local`, the same link is also emailed.
 
 **Platform admin.** `staff.is_platform_admin` marks the platform owner. The first account that creates a merchant gets the flag; later owners do not. `/admin` (provider keys), `/admin/links` (hosting/domain links) and `/admin/merchants` (all tenants, read-only counts) are guarded server-side. Secrets are read on the server only; the UI shows a mask with the last 4 characters, and an empty field keeps the stored value.
 
