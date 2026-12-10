@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { ArrowRight, Banknote, CreditCard, Printer, ReceiptText, Utensils } from 'lucide-react';
+import { ArrowRight, Printer, ReceiptText, Utensils } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import { billLines, getAppSettings, listTableBills } from '@/lib/repo';
@@ -8,14 +8,15 @@ import { featureBlockReason } from '@/lib/billing/entitlements';
 import { PlanLocked } from '@/components/plan-locked';
 import { LiveRefresh } from '@/components/live-refresh';
 import { Elapsed } from '@/components/elapsed';
-import { ReadySubmit } from '@/components/ready-submit';
-import { closeTableBillAction } from '../actions';
+import { cookies } from 'next/headers';
+import { PayBillButtons } from './pay-bill-buttons';
+import { BILL_RESULT_COOKIE, readBillResult } from './bill-result';
 
 export const dynamic = 'force-dynamic';
 
 const MESSAGES = { paid: 'msgPaid', alreadyClosed: 'msgAlreadyClosed', invalid: 'msgInvalid' } as const;
 
-export default async function TableBillsPage({ searchParams }: { searchParams: Promise<{ msg?: string; table?: string }> }) {
+export default async function TableBillsPage() {
   const { staff, merchant } = await requireRole(['owner', 'manager', 'cashier']);
   const planLock = await featureBlockReason(merchant.id, 'orders');
   if (planLock) return <PlanLocked feature="orders" reason={planLock} />;
@@ -29,8 +30,8 @@ export default async function TableBillsPage({ searchParams }: { searchParams: P
   const money = (value: number) => formatMoney(value, merchant.currency, moneyLocale);
   const showBranch = new Set(bills.map((bill) => bill.branch_id)).size > 1;
 
-  const query = await searchParams;
-  const msgKey = query.msg && query.msg in MESSAGES ? MESSAGES[query.msg as keyof typeof MESSAGES] : null;
+  const result = readBillResult((await cookies()).get(BILL_RESULT_COOKIE)?.value);
+  const msgKey = result ? MESSAGES[result.msg] : null;
 
   return (
     <div className="space-y-5">
@@ -54,7 +55,7 @@ export default async function TableBillsPage({ searchParams }: { searchParams: P
           data-testid="bill-message"
           className={`rounded-lg px-3 py-2 text-sm ${msgKey === 'msgInvalid' ? 'bg-destructive/10 text-destructive' : 'bg-emerald-500/10 text-emerald-700'}`}
         >
-          {t(msgKey, { table: query.table ?? '' })}
+          {t(msgKey, { table: result?.table ?? '' })}
         </p>
       ) : null}
 
@@ -139,26 +140,12 @@ export default async function TableBillsPage({ searchParams }: { searchParams: P
                 ) : null}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {(['cash', 'card'] as const).map((method) => (
-                    <form key={method} action={closeTableBillAction} className="flex-1">
-                      <input type="hidden" name="method" value={method} />
-                      <input type="hidden" name="branch" value={bill.branch_id} />
-                      <input type="hidden" name="table" value={bill.table_label} />
-                      {bill.orders.map((order) => (
-                        <input key={order.id} type="hidden" name="order" value={order.id} />
-                      ))}
-                      <ReadySubmit
-                        data-testid={`pay-${method}`}
-                        pendingLabel={t('saving')}
-                        className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-bold disabled:opacity-60 ${
-                          method === 'cash' ? 'bg-primary text-primary-foreground' : 'border border-primary text-primary'
-                        }`}
-                      >
-                        {method === 'cash' ? <Banknote className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />}
-                        {t(method === 'cash' ? 'payCash' : 'payCard')}
-                      </ReadySubmit>
-                    </form>
-                  ))}
+                  <PayBillButtons
+                    branchId={bill.branch_id}
+                    tableLabel={bill.table_label}
+                    orderIds={bill.orders.map((order) => order.id)}
+                    labels={{ cash: t('payCash'), card: t('payCard'), saving: t('saving') }}
+                  />
                   <a
                     href={printHref}
                     target="_blank"

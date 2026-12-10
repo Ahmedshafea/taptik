@@ -322,3 +322,48 @@ test.describe('table bills', () => {
     await expect(page.getByTestId('bill-paid')).toBeVisible();
   });
 });
+
+test.describe('floor screen', () => {
+  test('shows each table of the branch with its state and today\'s numbers', async ({ page, request, browser }) => {
+    const merchantId = await withDb(async (db) =>
+      (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id
+    );
+    const reset = () =>
+      withDb(async (db) => {
+        await db.query(`update orders set paid_at = coalesce(paid_at, now()::text), status = 'served' where merchant_id = $1 and table_label in ('7', '8') and status <> 'cancelled'`, [merchantId]);
+        await db.query(`update waiter_calls set status = 'done' where merchant_id = $1 and table_label in ('7', '8')`, [merchantId]);
+      });
+    await reset();
+
+    // table 7 orders and asks for the bill; table 8 only calls the waiter
+    await page.goto(`/m/${DEMO.menuSlug}?table=7`);
+    await page.getByRole('button', { name: /أضف|إضافة/ }).first().click();
+    const sheetAdd = page.getByRole('button', { name: /أضف للسلة/ });
+    if (await sheetAdd.first().isVisible().catch(() => false)) await sheetAdd.first().click();
+    await page.getByRole('button', { name: /عرض السلة/ }).first().click();
+    await page.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+    await Promise.all([page.waitForURL(/\/order\//, { timeout: 30_000 }), page.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+    await page.getByTestId('request-bill').click();
+    await expect(page.getByTestId('request-bill')).toContainText('طلبنا الحساب');
+    const call = await request.post('/api/waiter-call', { form: { slug: DEMO.menuSlug, table: '8', back: `/m/${DEMO.menuSlug}` }, maxRedirects: 0 });
+    expect(call.status()).toBe(303);
+
+    try {
+      const staff = await browser.newPage();
+      await signIn(staff, DEMO.cashier, DEMO.password);
+      await staff.goto('/orders/floor');
+      const tile = (label: string) => staff.locator(`[data-testid=floor-table][data-table="${label}"]`);
+      await expect(tile('7')).toHaveAttribute('data-state', 'bill');
+      await expect(tile('8')).toHaveAttribute('data-state', 'waiter');
+      await expect(tile('2')).toHaveAttribute('data-state', 'free');
+      await expect(staff.getByTestId('floor-stats').locator('[data-stat=orders] dd')).not.toHaveText('0');
+      // the busy table opens its bill
+      await tile('7').getByRole('link').click();
+      await expect(staff).toHaveURL(/\/orders\/tables/);
+      await expect(staff.locator('[data-testid=table-bill][data-table="7"]')).toBeVisible();
+      await staff.close();
+    } finally {
+      await reset();
+    }
+  });
+});

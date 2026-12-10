@@ -1,9 +1,10 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { BILL_RESULT_COOKIE } from './tables/bill-result';
 import { requireApp } from '@/lib/auth';
 import { closeTableBill, PAYMENT_METHODS, RepoError, resolveWaiterCall, setOrderStatus, type PaymentMethod } from '@/lib/repo';
-import { redirect } from 'next/navigation';
 import type { OrderStatus } from '@/lib/types';
 
 const STATUSES: OrderStatus[] = ['new', 'preparing', 'ready', 'served', 'cancelled'];
@@ -60,5 +61,14 @@ export async function closeTableBillAction(formData: FormData): Promise<void> {
   }
   revalidatePath('/orders');
   revalidatePath('/orders/tables');
-  redirect(`/orders/tables?msg=${msg}&table=${encodeURIComponent(tableLabel)}`);
+  revalidatePath('/orders/floor');
+  // The result is shown by the page itself on the refresh that follows this action.
+  // A redirect back to the same page with ?msg= did not always repaint it.
+  (await cookies()).set(BILL_RESULT_COOKIE, JSON.stringify({ msg, table: tableLabel.slice(0, 20) }), {
+    path: '/orders',
+    maxAge: 15,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+  });
 }

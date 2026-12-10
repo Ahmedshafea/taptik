@@ -184,3 +184,57 @@ export function billLines(bill: TableBill): BillLine[] {
   }
   return [...lines.values()];
 }
+
+export type FloorState = 'free' | 'busy' | 'waiter' | 'bill';
+
+export interface FloorTable {
+  label: string;
+  state: FloorState;
+  /** the open bill, when the table has one */
+  bill: TableBill | null;
+  /** a guest at this table called the waiter and nobody answered yet */
+  waiter_call: boolean;
+}
+
+export interface Floor {
+  tables: FloorTable[];
+  /** orders sent from the menu that nobody started yet */
+  waiting_orders: number;
+}
+
+/**
+ * Every table of one branch with what is happening at it now, in the order the
+ * shop set the tables. A table that has orders but is no longer in the list
+ * (renamed or removed) still shows, at the end, so no open bill is hidden.
+ */
+export async function getFloor(merchantId: string, branchId: string): Promise<Floor> {
+  const since = new Date(Date.now() - 3_600_000).toISOString();
+  const [tables, bills, calls, waiting] = await Promise.all([
+    all<{ label: string }>(
+      'select label from branch_tables where merchant_id = ? and branch_id = ? and is_active = 1 order by sort_order asc, created_at asc',
+      [merchantId, branchId]
+    ),
+    listTableBills(merchantId, branchId),
+    all<{ table_label: string }>(
+      `select distinct table_label from waiter_calls
+        where merchant_id = ? and branch_id = ? and kind = 'waiter' and status = 'open' and created_at >= ? and coalesce(table_label, '') <> ''`,
+      [merchantId, branchId, since]
+    ),
+    one<{ n: number }>(`select count(*)::int as n from orders where merchant_id = ? and branch_id = ? and status = 'new'`, [merchantId, branchId]),
+  ]);
+
+  const billByLabel = new Map(bills.map((bill) => [bill.table_label, bill]));
+  const calling = new Set(calls.map((call) => call.table_label));
+  const labels = tables.map((table) => table.label);
+  for (const label of [...billByLabel.keys(), ...calling]) if (!labels.includes(label)) labels.push(label);
+
+  return {
+    tables: labels.map((label) => {
+      const bill = billByLabel.get(label) ?? null;
+      const waiterCall = calling.has(label);
+      const state: FloorState = bill?.bill_requested ? 'bill' : waiterCall ? 'waiter' : bill ? 'busy' : 'free';
+      return { label, state, bill, waiter_call: waiterCall };
+    }),
+    waiting_orders: Number(waiting?.n ?? 0),
+  };
+}

@@ -87,7 +87,8 @@
     "adminRoleFull": "مشرف كامل",
     "adminRoleSupport": "دعم فني",
     "bookings": "الحجوزات",
-    "tableBills": "حسابات الترابيزات"
+    "tableBills": "حسابات الترابيزات",
+    "floor": "الصالة دلوقتي"
   },
   "auth": {
     "loginTitle": "تسجيل الدخول",
@@ -1823,7 +1824,8 @@
     "openBill": "افتح الحساب",
     "tableBillsLink": "حسابات الترابيزات",
     "paidCash": "اتدفع كاش",
-    "paidCard": "اتدفع كارت"
+    "paidCard": "اتدفع كارت",
+    "floorLink": "الصالة"
   },
   "menuSettings": {
     "title": "إعدادات المنيو",
@@ -2158,5 +2160,27 @@
     "msgInvalid": "مقدرناش نقفل الحساب. افتح الصفحة تاني وجرّب.",
     "backToOrders": "لوحة الطلبات",
     "saving": "جاري الحفظ…"
+  },
+  "floor": {
+    "title": "الصالة دلوقتي",
+    "subtitle": "حالة كل ترابيزة وأرقام النهارده. بتتحدّث كل 15 ثانية.",
+    "occupancy": "ترابيزات شغالة",
+    "occupancyValue": "{busy} من {total}",
+    "sales": "مبيعات النهارده",
+    "avgTicket": "متوسط الطلب",
+    "orders": "طلبات النهارده",
+    "openBills": "حسابات مفتوحة",
+    "waiting": "{n} طلب جديد مستني حد يبدأه",
+    "waitingCta": "لوحة الطلبات",
+    "stateFree": "فاضية",
+    "stateBusy": "شغالة",
+    "stateWaiter": "بتنادي الويتر",
+    "stateBill": "طالبة الحساب",
+    "table": "ترابيزة {label}",
+    "notServed": "{n} لسه ما اتقدّمش",
+    "noTables": "الفرع ده مفيهوش ترابيزات.",
+    "noTablesHint": "ضيف أرقام الترابيزات من إعدادات المنيو، وكل ترابيزة بيبقى ليها QR.",
+    "noTablesCta": "ضيف الترابيزات",
+    "legend": "دلالة الألوان"
   }
 }

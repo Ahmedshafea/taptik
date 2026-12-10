@@ -34,6 +34,7 @@ export default async function AppShell({
   const all: RoleItem[] = [
     { href: '/dashboard', label: t('dashboard'), icon: 'dashboard', roles: ['owner', 'manager'] },
     { href: '/orders', label: t('orders'), icon: 'orders', roles: ['owner', 'manager', 'cashier'] },
+    { href: '/orders/floor', label: t('floor'), icon: 'orders', roles: ['owner', 'manager', 'cashier'] },
     { href: '/orders/tables', label: t('tableBills'), icon: 'orders', roles: ['owner', 'manager', 'cashier'] },
     { href: '/bookings', label: t('bookings'), icon: 'calendar', roles: ['owner', 'manager', 'cashier'] },
     { href: '/cashier', label: t('cashier'), icon: 'cashier', roles: ['owner', 'manager', 'cashier'] },
@@ -67,7 +68,7 @@ export default async function AppShell({
   const sections: NavSection[] = (
     [
       { key: 'home', label: t('dashboard'), icon: 'dashboard', href: '/dashboard', hrefs: ['/dashboard'] },
-      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/orders/tables', '/bookings'] },
+      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/orders/floor', '/orders/tables', '/bookings'] },
       { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/qr'] },
       { key: 'branches', label: t('branches'), icon: 'branches', href: '/branches', hrefs: ['/branches'] },
       { key: 'team', label: t('staff'), icon: 'staff', href: '/staff', hrefs: ['/staff'] },

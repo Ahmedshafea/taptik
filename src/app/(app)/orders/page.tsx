@@ -8,7 +8,7 @@ import { LiveRefresh } from '@/components/live-refresh';
 import { Elapsed } from '@/components/elapsed';
 import { OrderSound } from '@/components/order-sound';
 import { getAppSettings, listOpenWaiterCalls } from '@/lib/repo';
-import { Printer } from 'lucide-react';
+import { LayoutGrid, Printer } from 'lucide-react';
 import { resolveWaiterAction } from './actions';
 import { BellRing } from 'lucide-react';
 import { ActionMenu, ActionMenuItem } from '@/components/ui/action-menu';
@@ -113,6 +113,14 @@ export default async function OrdersPage() {
           <p className="page-subtitle">{t('subtitle')}</p>
         </div>
         <div className="no-print flex items-center gap-2">
+          <a
+            href="/orders/floor"
+            data-testid="floor-link"
+            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            {t('floorLink')}
+          </a>
           <a
             href="/orders/tables"
             data-testid="table-bills-link"

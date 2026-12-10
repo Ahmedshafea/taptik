@@ -87,7 +87,8 @@
     "adminRoleFull": "Full admin",
     "adminRoleSupport": "Support",
     "bookings": "Bookings",
-    "tableBills": "Table bills"
+    "tableBills": "Table bills",
+    "floor": "Floor now"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -1823,7 +1824,8 @@
     "openBill": "Open the bill",
     "tableBillsLink": "Table bills",
     "paidCash": "Paid cash",
-    "paidCard": "Paid by card"
+    "paidCard": "Paid by card",
+    "floorLink": "Floor"
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -2158,5 +2160,27 @@
     "msgInvalid": "The bill could not be closed. Reload the page and try again.",
     "backToOrders": "Orders board",
     "saving": "Saving…"
+  },
+  "floor": {
+    "title": "Floor now",
+    "subtitle": "Every table's state and today's numbers. Updates every 15 seconds.",
+    "occupancy": "Tables in use",
+    "occupancyValue": "{busy} of {total}",
+    "sales": "Sales today",
+    "avgTicket": "Average order",
+    "orders": "Orders today",
+    "openBills": "Open bills",
+    "waiting": "{n} new orders waiting to be started",
+    "waitingCta": "Orders board",
+    "stateFree": "Free",
+    "stateBusy": "In use",
+    "stateWaiter": "Calling the waiter",
+    "stateBill": "Asking for the bill",
+    "table": "Table {label}",
+    "notServed": "{n} not served yet",
+    "noTables": "This branch has no tables.",
+    "noTablesHint": "Add table numbers in the menu settings; each table gets its own QR code.",
+    "noTablesCta": "Add tables",
+    "legend": "What the colors mean"
   }
 }
