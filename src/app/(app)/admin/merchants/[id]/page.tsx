@@ -1,3 +1,4 @@
+import { adminGrantDays } from '@/lib/billing/trial';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -137,7 +138,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
               <input type="hidden" name="merchant_id" value={id} />
               <div className="flex flex-wrap gap-2">
                 <select name="plan_id" defaultValue={sub?.plan_id} className={field}>{planOptions}</select>
-                <input name="days" type="number" min={1} max={90} dir="ltr" defaultValue={currentPlan?.trial_days || rules.trialDays || 14} className={`${field} w-20`} aria-label={t('trialDays')} />
+                <input name="days" type="number" min={1} max={90} dir="ltr" defaultValue={adminGrantDays(rules.trialDays, currentPlan?.trial_days)} className={`${field} w-20`} aria-label={t('trialDays')} />
                 <input name="reason" placeholder={t('reasonOptional')} className={`${field} flex-1`} />
                 <button type="submit" className={ghost}>{t('startTrial')}</button>
               </div>

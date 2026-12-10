@@ -30,9 +30,21 @@ export interface TrialDecision {
   source: TrialSource;
 }
 
-const MAX_TRIAL_DAYS = 90;
+export const MAX_TRIAL_DAYS = 90;
 
-function clampDays(value: number | null | undefined): number {
+/**
+ * What the admin's "start a trial" box offers for one shop: that shop's plan
+ * trial, else the platform trial, else two weeks. A suggestion the admin can
+ * change, separate from what a new shop gets on its own (resolveTrial).
+ */
+export const ADMIN_GRANT_DEFAULT_DAYS = 14;
+
+export function adminGrantDays(platformDays: number, planTrialDays?: number | null): number {
+  return clampDays(planTrialDays) || clampDays(platformDays) || ADMIN_GRANT_DEFAULT_DAYS;
+}
+
+/** Any day count made a whole number from 0 to MAX_TRIAL_DAYS. */
+export function clampDays(value: number | null | undefined): number {
   const n = Math.round(Number(value));
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.min(MAX_TRIAL_DAYS, n);

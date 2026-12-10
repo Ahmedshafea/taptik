@@ -10,6 +10,7 @@ import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import { shopState, type ShopState } from '@/lib/shop-state';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { adminTrialAction } from './merchants/actions';
+import { adminGrantDays } from '@/lib/billing/trial';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +43,7 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
     return plan ? planLabel(plan, locale) : id ?? '—';
   };
   // the quick "start a trial" button offers the platform trial length
-  const trialDefault = rules.trialDays > 0 ? rules.trialDays : 14;
+  const trialDefault = adminGrantDays(rules.trialDays);
   const endOf = (shop: (typeof shops)[number]) =>
     shop.merchant.sub_status === 'trialing' ? shop.merchant.sub_trial_ends_at : shop.merchant.sub_period_end;
 

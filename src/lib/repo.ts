@@ -1,3 +1,4 @@
+import { clampDays } from './billing/trial';
 import { canEncryptSettings, isEncrypted, isSecretSetting, openSetting, sealSetting } from './secret-box';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
@@ -281,7 +282,7 @@ export async function createMerchantForUser(input: {
   const subscriptionId = newId();
   const programId = newId();
   const time = ts();
-  const trialDays = Math.max(0, Math.min(90, Math.round(Number(input.trialDays) || 0)));
+  const trialDays = clampDays(input.trialDays);
   const trialEnds = trialDays > 0 ? new Date(Date.now() + trialDays * 86_400_000).toISOString() : null;
 
   // Platform admin comes from configuration only: PLATFORM_ADMIN_EMAIL or
