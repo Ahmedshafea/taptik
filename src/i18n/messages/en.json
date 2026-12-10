@@ -2156,6 +2156,7 @@
     "msgPaid": "Table {table} bill closed.",
     "msgAlreadyClosed": "Table {table} bill was already closed.",
     "msgInvalid": "The bill could not be closed. Reload the page and try again.",
-    "backToOrders": "Orders board"
+    "backToOrders": "Orders board",
+    "saving": "Saving…"
   }
 }

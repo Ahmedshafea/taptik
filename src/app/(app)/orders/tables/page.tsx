@@ -8,6 +8,7 @@ import { featureBlockReason } from '@/lib/billing/entitlements';
 import { PlanLocked } from '@/components/plan-locked';
 import { LiveRefresh } from '@/components/live-refresh';
 import { Elapsed } from '@/components/elapsed';
+import { ReadySubmit } from '@/components/ready-submit';
 import { closeTableBillAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -146,16 +147,16 @@ export default async function TableBillsPage({ searchParams }: { searchParams: P
                       {bill.orders.map((order) => (
                         <input key={order.id} type="hidden" name="order" value={order.id} />
                       ))}
-                      <button
-                        type="submit"
+                      <ReadySubmit
                         data-testid={`pay-${method}`}
-                        className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-bold ${
+                        pendingLabel={t('saving')}
+                        className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-bold disabled:opacity-60 ${
                           method === 'cash' ? 'bg-primary text-primary-foreground' : 'border border-primary text-primary'
                         }`}
                       >
                         {method === 'cash' ? <Banknote className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />}
                         {t(method === 'cash' ? 'payCash' : 'payCard')}
-                      </button>
+                      </ReadySubmit>
                     </form>
                   ))}
                   <a

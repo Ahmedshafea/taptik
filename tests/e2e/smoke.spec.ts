@@ -258,8 +258,9 @@ test.describe('table bills', () => {
     );
     // start from a table with no open bill
     await withDb((db) =>
-      db.query(`update orders set paid_at = now()::text where merchant_id = $1 and table_label = $2 and paid_at is null`, [merchantId, table])
+      db.query(`update orders set paid_at = coalesce(paid_at, now()::text), status = 'served' where merchant_id = $1 and table_label = $2 and status <> 'cancelled'`, [merchantId, table])
     );
+    await withDb((db) => db.query(`update waiter_calls set status = 'done' where merchant_id = $1 and table_label = $2`, [merchantId, table]));
 
     // the guests order at table 3, then ask for the bill from their order page
     await page.goto(`/m/${DEMO.menuSlug}?table=${table}`);
@@ -284,7 +285,7 @@ test.describe('table bills', () => {
     const staff = await browser.newPage();
     await signIn(staff, DEMO.cashier, DEMO.password);
     await staff.goto('/orders');
-    await expect(staff.getByTestId('waiter-calls').locator('[data-kind=bill]')).toContainText(`ترابيزة ${table}`);
+    await expect(staff.getByTestId('waiter-calls').locator('[data-kind=bill]').filter({ hasText: `ترابيزة ${table} ` })).toHaveCount(1);
     await staff.goto('/orders/tables');
     const bill = staff.locator(`[data-testid=table-bill][data-table="${table}"]`);
     await expect(bill.getByTestId('bill-requested')).toBeVisible();
@@ -297,6 +298,7 @@ test.describe('table bills', () => {
     await expect(staff.getByTestId('bill-receipt')).toContainText(`ترابيزة ${table}`);
 
     await staff.goto('/orders/tables');
+    // the button waits for the page to be ready; Playwright's click waits for it to be enabled
     await staff.locator(`[data-testid=table-bill][data-table="${table}"]`).getByTestId('pay-cash').click();
     await expect(staff.getByTestId('bill-message')).toContainText(`ترابيزة ${table}`);
     await expect(staff.locator(`[data-testid=table-bill][data-table="${table}"]`)).toHaveCount(0);
