@@ -61,6 +61,6 @@ export default withSentryConfig(withNextIntl(nextConfig), {
   silent: !process.env.CI,
   widenClientFileUpload: true,
   // the uploaded source maps are not served to browsers
-  sourcemaps: { deleteSourcemapsAfterUpload: true },
+  sourcemaps: { delete: true },
   telemetry: false,
 });
