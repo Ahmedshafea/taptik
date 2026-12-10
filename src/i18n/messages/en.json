@@ -1957,7 +1957,9 @@
     "includedService": "Includes service {rate}%",
     "includedTax": "Includes VAT {rate}%",
     "billTitle": "Table {label} bill",
-    "billOrders": "Orders {list}"
+    "billOrders": "Orders {list}",
+    "paidCash": "Paid cash",
+    "paidCard": "Paid by card"
   },
   "itemOptions": {
     "title": "Options for {name}",

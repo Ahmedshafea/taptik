@@ -57,6 +57,8 @@ export function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Orde
     merchant_id: String(row.merchant_id),
     branch_id: String(row.branch_id),
     branch_name: (row.branch_name as string) ?? undefined,
+    branch_address: (row.branch_address as string) ?? null,
+    merchant_timezone: (row.merchant_timezone as string) ?? undefined,
     order_number: Number(row.order_number ?? 0),
     mode: row.mode === 'pickup' || row.mode === 'delivery' ? row.mode : 'dine_in',
     table_label: (row.table_label as string) ?? null,
@@ -557,7 +559,7 @@ export async function listOrdersForExport(merchantId: string, limit = 20000): Pr
 
 export async function getOrderById(merchantId: string, orderId: string): Promise<Order | null> {
   const rows = await all<Record<string, unknown>>(
-    `select o.*, b.name as branch_name, m.currency, m.name as merchant_name
+    `select o.*, b.name as branch_name, b.address as branch_address, m.currency, m.name as merchant_name, m.timezone as merchant_timezone
        from orders o join branches b on b.id = o.branch_id join merchants m on m.id = o.merchant_id
       where o.merchant_id = ? and o.id = ?`,
     [merchantId, orderId]
@@ -616,7 +618,7 @@ export async function getPublicOrder(rawSlug: string, trackingToken: string): Pr
   const token = (trackingToken ?? '').trim().toLowerCase();
   if (!slug || !/^[a-f0-9]{32}$/.test(token)) return null;
   const row = await one<Record<string, unknown>>(
-    `select o.*, b.name as branch_name, m.currency, m.name as merchant_name
+    `select o.*, b.name as branch_name, b.address as branch_address, m.currency, m.name as merchant_name, m.timezone as merchant_timezone
        from orders o
        join branches b on b.id = o.branch_id
        join merchants m on m.id = o.merchant_id

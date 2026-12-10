@@ -1957,7 +1957,9 @@
     "includedService": "منها خدمة {rate}%",
     "includedTax": "منها ضريبة {rate}%",
     "billTitle": "حساب ترابيزة {label}",
-    "billOrders": "طلبات رقم {list}"
+    "billOrders": "طلبات رقم {list}",
+    "paidCash": "مدفوع كاش",
+    "paidCard": "مدفوع كارت"
   },
   "itemOptions": {
     "title": "خيارات {name}",

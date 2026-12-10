@@ -277,6 +277,8 @@ export interface Order {
   merchant_id: string;
   branch_id: string;
   branch_name?: string;
+  branch_address?: string | null;
+  merchant_timezone?: string;
   order_number: number;
   mode: OrderMode;
   table_label: string | null;

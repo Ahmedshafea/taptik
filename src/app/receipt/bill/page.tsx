@@ -4,6 +4,7 @@ import { requireApp } from '@/lib/auth';
 import { billLines, getAppSettings, getTableBill } from '@/lib/repo';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { PrintAuto } from '@/components/print-auto';
+import { ReceiptPageSize } from '@/components/receipt-page-size';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,9 +29,10 @@ export default async function TableBillReceiptPage({
   const money = (value: number) => formatMoney(value, currency, locale);
 
   return (
-    <main className="mx-auto bg-white p-4 text-black print:p-0" style={{ width }} data-testid="bill-receipt">
+    <main className="receipt mx-auto bg-white px-[3mm] py-[4mm] text-black" style={{ width }} data-testid="bill-receipt">
+      <ReceiptPageSize width={width} />
       {query.auto === '1' ? <PrintAuto /> : null}
-      <style>{`@media print { body { background: #fff; } @page { size: ${width} auto; margin: 4mm; } }`}</style>
+      <style>{`@media print { html, body { background: #fff !important; margin: 0 !important; } @page { margin: 0; } .receipt { width: ${width} !important; margin: 0 !important; } }`}</style>
 
       <h1 className="text-center text-sm font-extrabold">{merchant.name}</h1>
       <p className="mt-0.5 text-center text-[11px]">{bill.branch_name}</p>

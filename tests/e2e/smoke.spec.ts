@@ -235,6 +235,12 @@ test.describe('VAT and service', () => {
       expect(order.total).toBeCloseTo(round(order.subtotal + service + tax), 2);
       // the guest's tracking page lists them too
       await expect(page.getByTestId('track-charges')).toContainText('14%');
+      // "print the receipt" opens the order as a till receipt, not the page
+      const receiptHref = await page.getByTestId('print-button').getAttribute('href');
+      expect(receiptHref).toMatch(/\/receipt\?auto=1$/);
+      await page.goto(receiptHref!.replace('?auto=1', ''));
+      await expect(page.getByTestId('receipt')).toBeVisible();
+      await expect(page.getByTestId('receipt-charges')).toContainText('14%');
 
       // a later change in the settings never changes an order already placed
       settings.menu.taxRate = 0;

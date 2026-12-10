@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { BellRing, Bike, Star, CheckCircle2, Clock, CreditCard, MapPin, Receipt, Sparkles, Utensils } from 'lucide-react';
+import { BellRing, Bike, Star, CheckCircle2, Clock, CreditCard, MapPin, Receipt, Sparkles, Utensils, Printer } from 'lucide-react';
 import { joinPath } from '@/lib/slug';
 import { EXISTING_CARD } from '@/lib/order-card';
 import { getOrderRating, getPublicOrder, getPublicMenu } from '@/lib/repo';
@@ -12,7 +12,6 @@ import { menuThemeCss, themeById } from '@/lib/themes';
 import { formatMoney } from '@/lib/format';
 import { merchantTimeZone } from '@/lib/timezone';
 import { LiveRefresh } from '@/components/live-refresh';
-import { PrintButton } from '@/components/print-button';
 import { ClearCart } from './clear-cart';
 
 export const dynamic = 'force-dynamic';
@@ -345,11 +344,16 @@ export default async function OrderStatusPage({
       ) : null}
 
       <div className="no-print mt-6 flex justify-center px-4">
-        <PrintButton
-          label={t('printInvoice')}
+        {/* opens the order as a till receipt, sized for a receipt printer, and prints it */}
+        <a
+          href={`/m/${encodeURIComponent(slug)}/order/${token}/receipt?auto=1`}
           className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-bold"
           style={{ borderColor: theme.menu.border, backgroundColor: theme.menu.card, color: theme.menu.fg }}
-        />
+          data-testid="print-button"
+        >
+          <Printer className="h-4 w-4" />
+          {t('printInvoice')}
+        </a>
       </div>
 
       <div className="no-print mt-3 px-4 text-center">
