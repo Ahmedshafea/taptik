@@ -6,6 +6,8 @@ import { requireUser } from '@/lib/auth';
 import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, isMenuSlugFree, RepoError } from '@/lib/repo';
 import { listPlans } from '@/lib/billing/entitlements';
 import { resolveTrialDays } from '@/lib/billing/trial';
+import { getPaymobConfig } from '@/lib/billing/paymob';
+import { BillingError, createCheckout } from '@/lib/billing/service';
 import { getBillingConfig } from '@/lib/platform-config';
 import { isValidPhone } from '@/lib/phone';
 import { notifyNewSignup } from '@/lib/signup-notice';
@@ -74,6 +76,7 @@ export async function createMerchantAction(
   const billing = await getBillingConfig();
   const chosen = plans.find((plan) => plan.id === String(formData.get('plan_id') ?? '')) ?? plans.find((plan) => plan.id === 'menu') ?? plans[0];
 
+  const trialDays = resolveTrialDays({ enabled: billing.trialEnabled, days: billing.trialDays }, chosen?.trial_days);
   let merchantId: string;
   try {
     merchantId = await createMerchantForUser({
@@ -87,7 +90,7 @@ export async function createMerchantAction(
       phone,
       planId: chosen?.id ?? 'menu',
       // the plan decides: 0 trial days means no trial, and the shop waits for activation
-      trialDays: resolveTrialDays({ enabled: billing.trialEnabled, days: billing.trialDays }, chosen?.trial_days),
+      trialDays,
     });
   } catch (error) {
     if (error instanceof RepoError) return fail(`errors.${error.code}`, 'general');
@@ -101,5 +104,20 @@ export async function createMerchantAction(
   await notifyNewSignup(merchantId);
 
   revalidatePath('/', 'layout');
+
+  // No trial on this plan and card payment switched on: straight to Paymob. The
+  // payment notification activates the shop; if the owner leaves the payment page,
+  // the shop waits as before and the billing page offers the payment again.
+  if (trialDays === 0 && chosen && (await getPaymobConfig()).mode === 'live') {
+    let paymentUrl: string | null = null;
+    try {
+      paymentUrl = (await createCheckout(merchantId, chosen.id, 'checkout')).payment_url;
+    } catch (error) {
+      if (!(error instanceof BillingError)) throw error;
+      console.error('[onboarding] checkout failed', error.code);
+      redirect(`/billing?msg=${encodeURIComponent(error.code)}`);
+    }
+    if (paymentUrl) redirect(paymentUrl);
+  }
   redirect('/dashboard');
 }

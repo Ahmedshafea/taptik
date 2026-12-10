@@ -39,10 +39,13 @@ export function MerchantForm({
   defaultName,
   locale,
   plans,
+  payOnline = false,
 }: {
   defaultName: string;
   locale: string;
   plans: PlanChoice[];
+  /** card payment is switched on: a plan with no trial is paid right after signing up */
+  payOnline?: boolean;
 }) {
   const [state, formAction] = useActionState<OnboardingState, FormData>(createMerchantAction, {});
   // A rejected submit remounts the fields with what the owner had typed, so a
@@ -55,6 +58,7 @@ export function MerchantForm({
       defaultName={defaultName}
       locale={locale}
       plans={plans}
+      payOnline={payOnline}
     />
   );
 }
@@ -65,12 +69,14 @@ function Fields({
   defaultName,
   locale,
   plans,
+  payOnline,
 }: {
   state: OnboardingState;
   formAction: (formData: FormData) => void;
   defaultName: string;
   locale: string;
   plans: PlanChoice[];
+  payOnline: boolean;
 }) {
   const t = useTranslations('onboarding');
   const tAuth = useTranslations('auth');
@@ -219,7 +225,9 @@ function Fields({
               })}
             </div>
             <FieldError code={state.error} field={state.field} show="plan" />
-            <p className="hint-text">{trialDays > 0 ? t('trialNote', { n: trialDays }) : t('activationNote')}</p>
+            <p className="hint-text" data-testid="signup-plan-note">
+              {trialDays > 0 ? t('trialNote', { n: trialDays }) : payOnline ? t('payNote') : t('activationNote')}
+            </p>
           </fieldset>
 
           <div className="field">
@@ -230,7 +238,7 @@ function Fields({
           <FieldError code={state.error} field={state.field} show="general" />
         </CardContent>
         <CardFooter>
-          <SubmitButton className="w-full">{t('create')}</SubmitButton>
+          <SubmitButton className="w-full">{trialDays === 0 && payOnline ? t('createAndPay') : t('create')}</SubmitButton>
         </CardFooter>
       </form>
     </Card>

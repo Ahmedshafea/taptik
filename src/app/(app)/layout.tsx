@@ -4,6 +4,7 @@ import AppShell from '@/components/app-shell';
 import { cookies } from 'next/headers';
 import { requireApp, SESSION_COOKIE } from '@/lib/auth';
 import { getEntitlement } from '@/lib/billing/entitlements';
+import { getPaymobConfig } from '@/lib/billing/paymob';
 import { getMerchantTheme, getSessionImpersonator } from '@/lib/repo';
 import { endImpersonationAction } from './admin/merchants/actions';
 import { themeCss } from '@/lib/themes';
@@ -17,13 +18,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const themeId = await getMerchantTheme(merchant.id);
 
   // subscription notice for owner and manager, computed from the server clock
-  let notice: { tone: 'info' | 'warn' | 'bad'; text: string } | null = null;
+  let notice: { tone: 'info' | 'warn' | 'bad'; text: string; pay?: boolean } | null = null;
   if (staff.role !== 'cashier' && !isPlatformConsole(merchant)) {
     const t = await getTranslations('billing.banner');
     const ent = await getEntitlement(merchant.id);
     const days = Math.max(0, Math.ceil(ent.msLeft / 86_400_000));
     const graceDays = Math.max(0, Math.ceil(ent.graceMsLeft / 86_400_000));
-    if (ent.state === 'pending') notice = { tone: 'warn', text: t('pending') };
+    if (ent.state === 'pending') {
+      // with card payment on, the owner can start the plan himself
+      const payOnline = staff.role === 'owner' && (await getPaymobConfig()).mode === 'live';
+      notice = payOnline ? { tone: 'warn', text: t('pendingPay'), pay: true } : { tone: 'warn', text: t('pending') };
+    }
     else if (ent.state === 'blocked') notice = { tone: 'bad', text: ent.menuOpen ? t('blockedMenu') : t('blocked') };
     else if (ent.state === 'grace') notice = { tone: 'warn', text: t('grace', { n: graceDays }) };
     else if (ent.state === 'trial') notice = { tone: 'info', text: t('trial', { n: days }) };
@@ -49,8 +54,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {notice ? (
         <div data-testid="subscription-notice" className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm print:hidden ${tone[notice.tone]}`}>
           <span>{notice.text}</span>
-          <Link href="/billing" className="rounded-md border border-current px-2 py-0.5 text-xs">
-            {(await getTranslations('billing.banner'))('cta')}
+          <Link
+            href="/billing"
+            data-testid={notice.pay ? 'banner-pay' : undefined}
+            className={notice.pay ? 'rounded-md bg-primary px-3 py-1 text-xs font-bold text-primary-foreground' : 'rounded-md border border-current px-2 py-0.5 text-xs'}
+          >
+            {(await getTranslations('billing.banner'))(notice.pay ? 'payNowCta' : 'cta')}
           </Link>
         </div>
       ) : null}

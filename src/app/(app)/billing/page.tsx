@@ -115,7 +115,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
-          {ent.state === 'pending' ? <p data-testid="pending-note" className="rounded-md bg-amber-50 p-2 text-amber-900">{t('pendingNote')}</p> : null}
+          {ent.state === 'pending' ? (
+            <p data-testid="pending-note" className="rounded-md bg-amber-50 p-2 text-amber-900">
+              {cfg.mode === 'live' ? t('pendingNotePay') : t('pendingNote')}
+            </p>
+          ) : null}
           {ent.endsAt ? (
           <p>
             {ent.state === 'trial' ? t('trialEnds') : t('renewsOn')}:{' '}

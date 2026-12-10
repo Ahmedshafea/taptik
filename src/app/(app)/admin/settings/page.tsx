@@ -7,7 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { WalletPanel } from '../wallet-panel';
 import { AddSettingForm, SettingRow } from '../setting-row';
 import { mailProvider } from '@/lib/email';
-import { saveContactAction, saveMailAction, savePaymentDetailsAction, saveSubscriptionRulesAction, testMailAction } from '../actions';
+import { saveContactAction, saveMailAction, savePaymentDetailsAction, savePaymobAction, saveSubscriptionRulesAction, testMailAction } from '../actions';
+import { getPaymobConfig } from '@/lib/billing/paymob';
+import { publicBase } from '@/lib/billing/service';
+import { CopyButton } from '@/components/copy-button';
+import { ReadySubmit } from '@/components/ready-submit';
 import { BILLING_KEYS, getBillingConfig } from '@/lib/platform-config';
 import { DEFAULT_PRODUCT, getProduct } from '@/lib/product';
 import { getContact } from '@/lib/contact';
@@ -24,7 +28,7 @@ type Tab = (typeof TABS)[number];
 export default async function AdminSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; mail?: string; rules?: string; pay?: string; sec?: string; contact?: string }>;
+  searchParams: Promise<{ tab?: string; mail?: string; rules?: string; pay?: string; sec?: string; contact?: string; paymob?: string }>;
 }) {
   const { user, staff } = await requirePlatformAdmin();
   const full = staff.admin_role === 'full';
@@ -34,7 +38,8 @@ export default async function AdminSettingsPage({
   const mailStatus = sp.mail ?? '';
   const t = await getTranslations('admin');
 
-  const ownCards: string[] = ['smtp_user', 'smtp_pass', 'support_whatsapp', 'signup_notify_email', 'landing_content', ...Object.values(BILLING_KEYS)];
+  const PAYMOB_CARD_KEYS = ['paymob_api_key', 'paymob_secret_key', 'paymob_public_key', 'paymob_hmac_secret', 'paymob_integration_id', 'paymob_wallet_integration_id'];
+  const ownCards: string[] = ['smtp_user', 'smtp_pass', 'support_whatsapp', 'signup_notify_email', 'landing_content', ...Object.values(BILLING_KEYS), ...PAYMOB_CARD_KEYS];
   const settings = (await listPlatformSettings()).filter((setting) => !ownCards.includes(setting.key));
   const rules = await getBillingConfig();
   const provider = await mailProvider();
@@ -52,6 +57,17 @@ export default async function AdminSettingsPage({
   const admins = tab === 'security' && full ? await listPlatformAdmins() : [];
   const product = tab === 'identity' ? await getProduct() : null;
   const contact = tab === 'identity' ? await getContact() : null;
+  const paymob = tab === 'payment' ? await getPaymobConfig() : null;
+  const appBase = tab === 'payment' ? await publicBase() : '';
+  const paymobMissing = paymob
+    ? [
+        !paymob.apiKey ? t('paymobSecretKey') : null,
+        !paymob.publicKey && !paymob.iframeId ? t('paymobPublicKey') : null,
+        !paymob.hmacSecret ? t('paymobHmac') : null,
+        !paymob.cardIntegration && !paymob.walletIntegration ? t('paymobCardIntegration') : null,
+      ].filter((item): item is string => Boolean(item))
+    : [];
+  const paymobTestKeys = Boolean(paymob?.apiKey?.includes('_test_'));
 
   return (
     <div className="space-y-5">
@@ -117,6 +133,79 @@ export default async function AdminSettingsPage({
 
       {tab === 'payment' ? (
         <>
+          <Card id="paymob" data-testid="paymob-card">
+            <CardHeader>
+              <CardTitle className="text-base">{t('paymobTitle')}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              {paymob?.mode === 'live' ? (
+                <p className="rounded-md bg-emerald-50 p-2 text-emerald-800" data-testid="paymob-status" data-live="1">
+                  {t(paymobTestKeys ? 'paymobLiveTest' : 'paymobLive')}
+                </p>
+              ) : (
+                <p className="rounded-md bg-amber-50 p-2 text-amber-900" data-testid="paymob-status" data-live="0">
+                  {t('paymobOff', { missing: paymobMissing.join('، ') })}
+                </p>
+              )}
+              {sp.paymob === 'saved' ? <p className="text-emerald-700">{t('paySaved')}</p> : null}
+              {sp.paymob && sp.paymob !== 'saved' ? <p className="error-text" role="alert">{t(`paymob_${sp.paymob}` as never)}</p> : null}
+              <p className="hint-text">{t('paymobHelp')}</p>
+              <form action={savePaymobAction} className="grid gap-3 sm:grid-cols-2" data-testid="paymob-form">
+                <label className="field">
+                  <span className="text-xs font-medium">{t('paymobSecretKey')}</span>
+                  <input
+                    name="paymob_secret_key"
+                    type="password"
+                    dir="ltr"
+                    autoComplete="off"
+                    placeholder={paymob?.apiKey ? t('paymobKeepSecret') : 'egy_sk_live_…'}
+                    className="input"
+                  />
+                </label>
+                <label className="field">
+                  <span className="text-xs font-medium">{t('paymobPublicKey')}</span>
+                  <input name="paymob_public_key" dir="ltr" autoComplete="off" defaultValue={paymob?.publicKey ?? ''} placeholder="egy_pk_live_…" className="input" />
+                </label>
+                <label className="field">
+                  <span className="text-xs font-medium">{t('paymobHmac')}</span>
+                  <input
+                    name="paymob_hmac_secret"
+                    type="password"
+                    dir="ltr"
+                    autoComplete="off"
+                    placeholder={paymob?.hmacSecret ? t('paymobKeepSecret') : ''}
+                    className="input"
+                  />
+                  <span className="hint-text">{t('paymobHmacHint')}</span>
+                </label>
+                <label className="field">
+                  <span className="text-xs font-medium">{t('paymobCardIntegration')}</span>
+                  <input name="paymob_integration_id" dir="ltr" inputMode="numeric" defaultValue={paymob?.cardIntegration ?? ''} placeholder="6100106" className="input" />
+                </label>
+                <label className="field">
+                  <span className="text-xs font-medium">{t('paymobWalletIntegration')}</span>
+                  <input name="paymob_wallet_integration_id" dir="ltr" inputMode="numeric" defaultValue={paymob?.walletIntegration ?? ''} className="input" />
+                  <span className="hint-text">{t('paymobWalletHint')}</span>
+                </label>
+                <div className="sm:col-span-2">
+                  <ReadySubmit className="h-9 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-60" data-testid="paymob-save">
+                    {t('save')}
+                  </ReadySubmit>
+                </div>
+              </form>
+              <div className="space-y-2 rounded-md border p-3">
+                <p className="text-xs font-medium">{t('paymobCallbacks')}</p>
+                <div className="grid gap-1">
+                  <span className="text-xs text-muted-foreground">{t('paymobProcessed')}</span>
+                  <span className="flex items-center gap-2"><code dir="ltr" className="flex-1 truncate rounded bg-muted px-2 py-1 text-xs">{`${appBase}/api/paymob/webhook`}</code><CopyButton value={`${appBase}/api/paymob/webhook`} /></span>
+                </div>
+                <div className="grid gap-1">
+                  <span className="text-xs text-muted-foreground">{t('paymobResponse')}</span>
+                  <span className="flex items-center gap-2"><code dir="ltr" className="flex-1 truncate rounded bg-muted px-2 py-1 text-xs">{`${appBase}/billing`}</code><CopyButton value={`${appBase}/billing`} /></span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
           <Card id="pay">
             <CardHeader>
               <CardTitle className="text-base">{t('payTitle')}</CardTitle>

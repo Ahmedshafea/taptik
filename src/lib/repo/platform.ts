@@ -19,17 +19,24 @@ export async function listPlatformSettings(): Promise<PlatformSetting[]> {
 // `next dev` reads fresh every time, so a value changed straight in the database shows at once
 export const PLATFORM_SETTINGS_TTL_MS = process.env.NODE_ENV === 'production' ? 30_000 : 0;
 
-export let platformSettingsCache: { at: number; values: Promise<Map<string, string>> } | null = null;
+/*
+ * Kept on globalThis: Next loads this module more than once in one server (the
+ * page renders and the server actions each get a copy), and a cache per copy let
+ * a save in one copy leave the other serving old values for up to the TTL.
+ */
+type SettingsCache = { at: number; values: Promise<Map<string, string>> } | null;
+const shared = globalThis as typeof globalThis & { __platformSettingsCache?: SettingsCache };
 
 export function forgetPlatformSettings(): void {
-  platformSettingsCache = null;
+  shared.__platformSettingsCache = null;
 }
 
 /** Every platform setting as key → stored value; empty values are left out. */
 export async function platformSettingValues(): Promise<Map<string, string>> {
   const now = Date.now();
-  if (platformSettingsCache && now - platformSettingsCache.at < PLATFORM_SETTINGS_TTL_MS) {
-    return platformSettingsCache.values;
+  const cached = shared.__platformSettingsCache;
+  if (cached && now - cached.at < PLATFORM_SETTINGS_TTL_MS) {
+    return cached.values;
   }
   const values = all<{ key: string; value: string | null; is_secret: number | null }>(
     'select key, value, is_secret from platform_settings'
@@ -42,10 +49,10 @@ export async function platformSettingValues(): Promise<Map<string, string>> {
     }
     return map;
   });
-  platformSettingsCache = { at: now, values };
+  shared.__platformSettingsCache = { at: now, values };
   // a failed read is not kept, so the next caller tries again
   values.catch(() => {
-    if (platformSettingsCache?.values === values) platformSettingsCache = null;
+    if (shared.__platformSettingsCache?.values === values) shared.__platformSettingsCache = null;
   });
   return values;
 }

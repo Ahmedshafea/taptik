@@ -156,7 +156,9 @@
     "activationNote": "Set up your menu after signing up; it opens to guests once we activate your plan after the transfer.",
     "trialBadge": "{n}-day trial",
     "phone": "Your mobile number",
-    "phoneHint": "Used to reach you about your subscription. Guests never see it."
+    "phoneHint": "Used to reach you about your subscription. Guests never see it.",
+    "payNote": "After signing up you go to the payment page, and the plan starts as soon as you pay. To pay later, the billing page has the button.",
+    "createAndPay": "Sign up and pay"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1019,7 +1021,26 @@
     "contactEmail": "Email",
     "contactSaved": "Contact details saved.",
     "contactBadPhone": "That phone number is not valid. Use an Egyptian mobile such as 01228160348.",
-    "contactBadEmail": "That email address is not valid."
+    "contactBadEmail": "That email address is not valid.",
+    "paymobTitle": "Online payment (Paymob)",
+    "paymobLive": "Online payment is on. Owners can pay by card and the subscription turns on by itself once paid.",
+    "paymobLiveTest": "Online payment is on with Paymob test keys: no real money is taken. Put the live keys in when ready.",
+    "paymobOff": "Online payment is off; subscribers transfer by hand and you activate them. Missing: {missing}",
+    "paymobHelp": "The keys and the HMAC are on the Settings page of the Paymob dashboard; the integration ID is under Payment Integrations. The old API key is not needed.",
+    "paymobSecretKey": "Secret key",
+    "paymobPublicKey": "Public key",
+    "paymobHmac": "HMAC",
+    "paymobHmacHint": "Must match the one in Paymob, or payment notifications are refused.",
+    "paymobCardIntegration": "Card integration ID",
+    "paymobWalletIntegration": "Wallet integration ID",
+    "paymobWalletHint": "Optional: mobile wallets.",
+    "paymobKeepSecret": "Saved. Leave empty to keep it",
+    "paymobCallbacks": "Put these two addresses in Paymob, in the integration settings (Integration Callbacks):",
+    "paymobProcessed": "Transaction processed callback",
+    "paymobResponse": "Transaction response callback",
+    "paymob_bad_secret": "That does not look like the secret key, which starts with egy_sk_. Check it was not swapped with the public key.",
+    "paymob_bad_public": "That does not look like the public key, which starts with egy_pk_.",
+    "paymob_bad_integration": "The integration ID must be digits only, like 6100106."
   },
   "programs": {
     "title": "Loyalty programs",
@@ -1330,7 +1351,9 @@
       "blocked": "Subscription ended: menu, orders and loyalty are paused. Renew to continue.",
       "cta": "Billing",
       "pending": "Waiting for activation: set up your menu; it opens to guests once your plan is active.",
-      "blockedMenu": "Your plan has ended: only the menu shows to guests; orders and loyalty are stopped. Renew your plan."
+      "blockedMenu": "Your plan has ended: only the menu shows to guests; orders and loyalty are stopped. Renew your plan.",
+      "payNowCta": "Pay and activate",
+      "pendingPay": "Your plan is waiting for payment. Pay online and it starts at once, or transfer and we activate it."
     },
     "testPayNote": "This is not a real payment: a stand-in for Paymob's page that sends the same signed callback to the webhook.",
     "testPayAmount": "Amount: {amount}",
@@ -1355,7 +1378,8 @@
     "payInstapay": "InstaPay",
     "payVodafone": "Vodafone Cash",
     "payBank": "Bank transfer",
-    "blockedNoteMenu": "Your plan has ended: guests still see the menu, but orders and loyalty are stopped. All your data is kept and comes back when you renew."
+    "blockedNoteMenu": "Your plan has ended: guests still see the menu, but orders and loyalty are stopped. All your data is kept and comes back when you renew.",
+    "pendingNotePay": "Your account is ready for setting up the menu and branches. Pay online below and the plan starts at once, or transfer and we activate it."
   },
   "landing": {
     "metaTitle": "TapTik | Digital menu, orders and delivery for restaurants, no commission",

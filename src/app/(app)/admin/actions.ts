@@ -441,3 +441,34 @@ export async function saveLandingAction(formData: FormData): Promise<void> {
   revalidatePath('/admin/landing');
   redirect(`/admin/landing?lang=${lang}&saved=1`);
 }
+
+/**
+ * Paymob, from the Payment tab. The secret key and the HMAC are written only when
+ * typed (an empty box keeps what is stored) and are stored encrypted. The keys are
+ * checked for the common mix-up of public and secret key before anything is saved.
+ */
+export async function savePaymobAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin('full');
+  const text = (name: string, max = 400) => String(formData.get(name) ?? '').replace(/\s+/g, '').slice(0, max);
+  const secretKey = text('paymob_secret_key');
+  const publicKey = text('paymob_public_key');
+  const hmac = text('paymob_hmac_secret', 200);
+  const card = text('paymob_integration_id', 20);
+  const wallet = text('paymob_wallet_integration_id', 20);
+
+  const fail = (code: string): never => redirect(`/admin/settings?tab=payment&paymob=${code}`);
+  if (secretKey && !/_sk_/.test(secretKey)) fail('bad_secret');
+  if (publicKey && !/_pk_/.test(publicKey)) fail('bad_public');
+  if ((card && !/^\d{3,12}$/.test(card)) || (wallet && !/^\d{3,12}$/.test(wallet))) fail('bad_integration');
+
+  // secrets: only when typed, so saving the form again never wipes them
+  if (secretKey) await savePlatformSetting({ key: 'paymob_api_key', label: 'Paymob secret key', value: secretKey, isSecret: true, userId: user.id });
+  if (hmac) await savePlatformSetting({ key: 'paymob_hmac_secret', label: 'Paymob HMAC secret', value: hmac, isSecret: true, userId: user.id });
+  // plain values: what the form shows is what is stored
+  await savePlatformSetting({ key: 'paymob_public_key', label: 'Paymob public key', value: publicKey, isSecret: false, userId: user.id });
+  await savePlatformSetting({ key: 'paymob_integration_id', label: 'Paymob card integration ID', value: card, isSecret: false, userId: user.id });
+  await savePlatformSetting({ key: 'paymob_wallet_integration_id', label: 'Paymob wallet integration ID', value: wallet, isSecret: false, userId: user.id });
+
+  await logAdmin({ admin: { id: user.id, email: user.email }, action: 'paymob_settings' });
+  redirect('/admin/settings?tab=payment&paymob=saved');
+}

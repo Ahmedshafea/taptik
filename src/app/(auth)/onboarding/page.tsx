@@ -4,6 +4,7 @@ import { currentUser } from '@/lib/auth';
 import { completeOnboarding, ensureDefaultBranch, getMerchant, getStaffByUserId, listPlansAdmin } from '@/lib/repo';
 import { listPlans, planLabel } from '@/lib/billing/entitlements';
 import { resolveTrialDays } from '@/lib/billing/trial';
+import { getPaymobConfig } from '@/lib/billing/paymob';
 import { getBillingConfig } from '@/lib/platform-config';
 import { planPoints } from '@/lib/plan-points';
 import { CURRENCIES } from '@/lib/countries';
@@ -53,7 +54,7 @@ export default async function OnboardingPage() {
         <h1 className="text-xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
-      <MerchantForm defaultName={user.full_name ?? ''} locale={locale} plans={choices} />
+      <MerchantForm defaultName={user.full_name ?? ''} locale={locale} plans={choices} payOnline={(await getPaymobConfig()).mode === 'live'} />
     </div>
   );
 }

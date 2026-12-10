@@ -455,3 +455,94 @@ test.describe('menu import', () => {
     }
   });
 });
+
+test.describe('online payment at signup', () => {
+  test('Paymob keys from the Payment tab turn card payment on, and a no-trial signup is sent to pay', async ({ page, browser }) => {
+    const PAYMOB_KEYS = ['paymob_api_key', 'paymob_public_key', 'paymob_hmac_secret', 'paymob_integration_id', 'paymob_wallet_integration_id'];
+    const saved = await withDb(async (db) =>
+      (await db.query<{ key: string; label: string | null; value: string | null; is_secret: number }>(
+        'select key, label, value, is_secret from platform_settings where key = any($1)',
+        [PAYMOB_KEYS]
+      )).rows
+    );
+    const plan = await withDb(async (db) => (await db.query<{ trial_days: number | null }>(`select trial_days from plans where id = 'menu'`)).rows[0]!);
+    const email = `e2e-pay-${Date.now()}@example.test`;
+
+    try {
+      // 1. the platform admin fills in Paymob on the Payment tab
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/admin/settings?tab=payment');
+      const card = page.getByTestId('paymob-card');
+      await expect(card.getByTestId('paymob-status')).toBeVisible();
+      await expect(card).toContainText('/api/paymob/webhook');
+
+      // a public key typed into the secret box is refused
+      await card.locator('input[name=paymob_secret_key]').fill('egy_pk_test_swapped');
+      await Promise.all([page.waitForURL(/paymob=bad_secret/), card.getByTestId('paymob-save').click()]);
+      await expect(page.getByTestId('paymob-card').getByRole('alert')).toContainText('egy_sk_');
+
+      await page.goto('/admin/settings?tab=payment');
+      const form = page.getByTestId('paymob-card');
+      await form.locator('input[name=paymob_secret_key]').fill('egy_sk_test_e2e_not_real');
+      await form.locator('input[name=paymob_public_key]').fill('egy_pk_test_e2e_not_real');
+      await form.locator('input[name=paymob_hmac_secret]').fill('E2E0HMAC0NOT0REAL');
+      await form.locator('input[name=paymob_integration_id]').fill('6100106');
+      await Promise.all([page.waitForURL(/paymob=saved/), form.getByTestId('paymob-save').click()]);
+      await expect(page.getByTestId('paymob-status')).toHaveAttribute('data-live', '1');
+      // the secret is stored encrypted, never as typed
+      const stored = await withDb(async (db) =>
+        (await db.query<{ value: string }>(`select value from platform_settings where key = 'paymob_api_key'`)).rows[0]!.value
+      );
+      expect(stored.startsWith('enc:v1:')).toBe(true);
+
+      // 2. a new owner signs up on a plan with no trial
+      await withDb((db) => db.query(`update plans set trial_days = 0 where id = 'menu'`));
+      const owner = await browser.newPage();
+      await owner.goto('/signup');
+      await owner.locator('input[name=full_name]').fill('مالك تجربة الدفع');
+      await owner.locator('input[name=email]').fill(email);
+      await owner.locator('input[name=password]').fill('Pay#Test2026x');
+      await Promise.all([owner.waitForURL(/\/onboarding/), owner.getByRole('button', { name: /حساب|تسجيل|سجّل/ }).last().click()]);
+      await owner.locator('input[name=name]').fill('مطعم تجربة الدفع');
+      await owner.locator('input[name=slug]').fill(`e2e-pay-${Date.now().toString(36)}`);
+      await owner.locator('input[name=phone]').fill('01001234567');
+      await owner.locator('input[name=plan_id][value=menu]').check();
+      await expect(owner.getByTestId('signup-plan-note')).toContainText('صفحة الدفع');
+      // the fake keys make Paymob refuse the payment, so the owner lands on billing with the error,
+      // still waiting, and with the pay button there
+      await owner.getByRole('button', { name: 'سجّل وادفع' }).click();
+      await owner.waitForURL(/\/billing\?msg=/, { timeout: 30_000 });
+      await expect(owner.getByTestId('pending-note')).toContainText('ادفع أونلاين');
+      await expect(owner.getByTestId('banner-pay')).toBeVisible();
+      await expect(owner.getByTestId('pay-now')).toBeVisible();
+      const state = await withDb(async (db) =>
+        (await db.query<{ status: string; payments: number }>(
+          `select s.status, (select count(*)::int from payments p where p.merchant_id = s.merchant_id) as payments
+             from subscriptions s join staff st on st.merchant_id = s.merchant_id join users u on u.id = st.user_id where u.email = $1`,
+          [email]
+        )).rows[0]!
+      );
+      expect(state.status).toBe('pending');
+      expect(state.payments).toBe(1);
+      await owner.close();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('update plans set trial_days = $1 where id = $2', [plan.trial_days, 'menu']);
+        await db.query('delete from platform_settings where key = any($1)', [PAYMOB_KEYS]);
+        for (const row of saved) {
+          await db.query(`insert into platform_settings (key, label, value, is_secret, updated_at) values ($1, $2, $3, $4, now()::text)`, [
+            row.key,
+            row.label,
+            row.value,
+            row.is_secret,
+          ]);
+        }
+        await db.query(
+          `delete from merchants where id in (select st.merchant_id from staff st join users u on u.id = st.user_id where u.email = $1)`,
+          [email]
+        );
+        await db.query('delete from users where email = $1', [email]);
+      });
+    }
+  });
+});
