@@ -106,6 +106,7 @@ export default async function PublicMenuPage({
           deliveryFee={menuSettings.deliveryFee}
           deliveryMin={menuSettings.deliveryMin}
           deliveryArea={menuSettings.deliveryArea}
+          charges={{ taxRate: menuSettings.taxRate, serviceRate: menuSettings.serviceRate, included: menuSettings.chargesIncluded }}
           tables={tables}
           initialTable={tableParam}
           welcome={menuSettings.welcome}

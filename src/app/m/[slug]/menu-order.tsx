@@ -2,6 +2,7 @@
 
 import { isMenuIcon, menuIcon } from '@/lib/menu-icons';
 import { formatMoney } from '@/lib/format';
+import { hasCharges, orderCharges, type ChargeRates } from '@/lib/charges';
 import { startTransition, useActionState, useEffect, useMemo, useState } from 'react';
 import { isValidPhone, phonePlaceholder } from '@/lib/phone';
 import { DEFAULT_MENU_TEMPLATE, menuTemplateById, ordinalAr, type MenuTemplate } from '@/lib/menu-templates';
@@ -49,6 +50,7 @@ export function MenuOrder({
   deliveryFee = 0,
   deliveryMin = 0,
   deliveryArea = '',
+  charges = { taxRate: 0, serviceRate: 0, included: false },
   tables = [],
   initialTable = '',
   welcome = '',
@@ -73,6 +75,8 @@ export function MenuOrder({
   deliveryMin?: number;
   /** Where the shop delivers, in the owner's words. */
   deliveryArea?: string;
+  /** The shop's VAT and service; the cart shows them before the order is sent. */
+  charges?: ChargeRates;
   tables?: { id: string; label: string }[];
   initialTable?: string;
   welcome?: string;
@@ -191,7 +195,18 @@ export function MenuOrder({
   };
   const subtotal = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
   const fee = mode === 'delivery' ? deliveryFee : 0;
-  const total = subtotal + fee;
+  const extra = orderCharges(subtotal, mode, charges);
+  const total = Math.round((subtotal + extra.added + fee) * 100) / 100;
+  const chargesNote = hasCharges(charges)
+    ? t(charges.included ? 'chargesIncludedNote' : 'chargesExtra', {
+        parts: [
+          charges.serviceRate > 0 ? t('chargesService', { rate: charges.serviceRate }) : null,
+          charges.taxRate > 0 ? t('chargesTax', { rate: charges.taxRate }) : null,
+        ]
+          .filter(Boolean)
+          .join(t('chargesAnd')),
+      })
+    : null;
   const belowDeliveryMin = mode === 'delivery' && deliveryMin > 0 && subtotal < deliveryMin;
   // An order was placed and the guest came back through "العودة إلى المنيو": this page
   // is reused with its old state, so it has to hear that the cart is finished.
@@ -363,6 +378,9 @@ export function MenuOrder({
         <span>{t('subtotal')}</span>
         <span dir="ltr" style={{ color: brand }}>{money(subtotal)}</span>
       </div>
+      {chargesNote ? (
+        <p className={`text-xs ${skin.muted}`} data-testid="charges-note">{chargesNote}</p>
+      ) : null}
       <button
         type="button"
         disabled={count === 0}
@@ -587,6 +605,18 @@ export function MenuOrder({
                 </p>
               ) : null}
 
+              {!extra.included && extra.service > 0 ? (
+                <div className={`flex items-center justify-between text-xs ${skin.muted}`} data-testid="cart-service">
+                  <span>{t('service', { rate: extra.serviceRate })}</span>
+                  <span dir="ltr">{formatMoney(extra.service, menu.merchant.currency, locale)}</span>
+                </div>
+              ) : null}
+              {!extra.included && extra.tax > 0 ? (
+                <div className={`flex items-center justify-between text-xs ${skin.muted}`} data-testid="cart-tax">
+                  <span>{t('tax', { rate: extra.taxRate })}</span>
+                  <span dir="ltr">{formatMoney(extra.tax, menu.merchant.currency, locale)}</span>
+                </div>
+              ) : null}
               {fee > 0 ? (
                 <div className={`flex items-center justify-between text-xs ${skin.muted}`}>
                   <span>{t('deliveryFee')}</span>

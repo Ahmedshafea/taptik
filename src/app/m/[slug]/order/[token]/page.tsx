@@ -38,6 +38,7 @@ export default async function OrderStatusPage({
   const locale = (await getLocale()) === 'en' ? 'en' : 'ar';
   const t = await getTranslations('publicMenu');
   const tOrders = await getTranslations('orders');
+  const tReceipt = await getTranslations('receipt');
   const query = await searchParams;
   const waiterSent = query.waiter === '1';
   // what this page just did: the items went onto this order, or this is a new order
@@ -193,6 +194,22 @@ export default async function OrderStatusPage({
           ))}
         </ul>
 
+        {order.service_amount > 0 || order.tax_amount > 0 ? (
+          <div className="mt-3 space-y-1 border-t pt-2 text-xs" style={{ borderColor: theme.menu.border, color: theme.menu.muted }} data-testid="track-charges">
+            {order.service_amount > 0 ? (
+              <div className="flex items-center justify-between">
+                <span>{order.charges_included ? tReceipt('includedService', { rate: order.service_rate }) : t('service', { rate: order.service_rate })}</span>
+                <span dir="ltr">{formatMoney(order.service_amount, order.currency ?? 'EGP', locale)}</span>
+              </div>
+            ) : null}
+            {order.tax_amount > 0 ? (
+              <div className="flex items-center justify-between">
+                <span>{order.charges_included ? tReceipt('includedTax', { rate: order.tax_rate }) : t('tax', { rate: order.tax_rate })}</span>
+                <span dir="ltr">{formatMoney(order.tax_amount, order.currency ?? 'EGP', locale)}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {order.delivery_fee > 0 ? (
           <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs" style={{ borderColor: theme.menu.border, color: theme.menu.muted }}>
             <span>{t('deliveryFee')}</span>

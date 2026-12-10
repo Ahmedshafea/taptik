@@ -185,3 +185,67 @@ test.describe('row level security', () => {
     }
   });
 });
+
+test.describe('VAT and service', () => {
+  test('a dine-in order adds service and VAT, and the guest sees them before sending', async ({ page, browser }) => {
+    const merchantId = await withDb(async (db) =>
+      (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id
+    );
+    const saved = await withDb(async (db) =>
+      (await db.query<{ app_settings: string | null }>('select app_settings from merchants where id = $1', [merchantId])).rows[0]!.app_settings
+    );
+    const settings = JSON.parse(saved || '{}');
+    settings.menu = { ...(settings.menu ?? {}), ordersEnabled: true, taxRate: 14, serviceRate: 12, chargesIncluded: false };
+    await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+
+    try {
+      await page.goto(`/m/${DEMO.menuSlug}?table=1`);
+      await page.getByRole('button', { name: /أضف|إضافة/ }).first().click();
+      const sheetAdd = page.getByRole('button', { name: /أضف للسلة/ });
+      if (await sheetAdd.first().isVisible().catch(() => false)) await sheetAdd.first().click();
+      await page.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await expect(page.getByTestId('charges-note').first()).toContainText('12%');
+      await expect(page.getByTestId('charges-note').first()).toContainText('14%');
+      await page.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      await expect(page.getByTestId('cart-service')).toContainText('12%');
+      await expect(page.getByTestId('cart-tax')).toContainText('14%');
+      const name = page.locator('input[name=customer_name]');
+      if (await name.isVisible().catch(() => false)) await name.fill('ضيف الضريبة');
+      await Promise.all([
+        page.waitForURL(/\/order\//, { timeout: 30_000 }),
+        page.getByRole('button', { name: /إرسال الطلب/ }).click(),
+      ]);
+
+      const order = await withDb(async (db) =>
+        (await db.query(
+          `select o.id, o.mode, o.total::float as total, o.service_amount::float as service, o.tax_amount::float as tax,
+                  o.service_rate::float as service_rate, o.tax_rate::float as tax_rate,
+                  (select sum(unit_price * qty)::float from order_items where order_id = o.id) as subtotal
+             from orders o where o.merchant_id = $1 order by o.created_at desc limit 1`,
+          [merchantId]
+        )).rows[0]
+      );
+      const round = (value: number) => Math.round(value * 100) / 100;
+      const service = round(order.subtotal * 0.12);
+      const tax = round((order.subtotal + service) * 0.14);
+      expect(order.mode).toBe('dine_in');
+      expect([order.service_rate, order.tax_rate]).toEqual([12, 14]);
+      expect(order.service).toBeCloseTo(service, 2);
+      expect(order.tax).toBeCloseTo(tax, 2);
+      expect(order.total).toBeCloseTo(round(order.subtotal + service + tax), 2);
+      // the guest's tracking page lists them too
+      await expect(page.getByTestId('track-charges')).toContainText('14%');
+
+      // a later change in the settings never changes an order already placed
+      settings.menu.taxRate = 0;
+      await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+      const staff = await browser.newPage();
+      await signIn(staff, DEMO.manager, DEMO.password);
+      await staff.goto(`/receipt/${order.id}`);
+      await expect(staff.getByTestId('receipt-charges')).toContainText('14%');
+      await staff.close();
+    } finally {
+      await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [saved, merchantId]));
+    }
+  });
+});

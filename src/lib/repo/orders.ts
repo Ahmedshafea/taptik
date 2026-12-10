@@ -7,6 +7,9 @@ import { maskPhone } from '../security';
 import { getAppSettings } from './alerts';
 import { RepoError, ts } from './core';
 import { normalizePhone } from './join';
+import { orderCharges } from '../charges';
+
+const money2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 /* ------------------------------------------------------------------ orders */
 
@@ -62,6 +65,11 @@ export function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Orde
     note: (row.note as string) ?? null,
     delivery_address: (row.delivery_address as string) ?? null,
     delivery_fee: Number(row.delivery_fee ?? 0),
+    service_amount: Number(row.service_amount ?? 0),
+    tax_amount: Number(row.tax_amount ?? 0),
+    service_rate: Number(row.service_rate ?? 0),
+    tax_rate: Number(row.tax_rate ?? 0),
+    charges_included: Number(row.charges_included ?? 0) === 1,
     loyalty_card_code: (row.loyalty_card_code as string) ?? null,
     status: String(row.status ?? 'new') as OrderStatus,
     total: Number(row.total ?? 0),
@@ -94,7 +102,7 @@ export interface GuestOrderResult {
   merged: boolean;
   /** the whole order after this send */
   total: number;
-  /** what this send added, before any fee already on the order */
+  /** what this send added, before any fee, service or VAT */
   added_subtotal: number;
   /** another order of the same guest is already with the kitchen */
   other_in_progress: boolean;
@@ -287,6 +295,11 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
   const subtotal = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0);
   const deliveryMin = Math.max(0, Number(settings.menu.deliveryMin) || 0);
   if (input.mode === 'delivery' && deliveryMin > 0 && subtotal < deliveryMin) throw new RepoError('orders.deliveryMin');
+  const shopRates = {
+    taxRate: settings.menu.taxRate,
+    serviceRate: settings.menu.serviceRate,
+    included: settings.menu.chargesIncluded,
+  };
 
   const dayStart = settings.cashier.numbering === 'daily' ? await startOfLocalDay(merchantId) : null;
   // the shop can let new orders go straight to the kitchen board
@@ -340,13 +353,16 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
             order_number: number;
             tracking_token: string;
             delivery_fee: number;
+            tax_rate: number;
+            service_rate: number;
+            charges_included: number;
             customer_name: string | null;
             customer_phone: string | null;
             note: string | null;
             delivery_address: string | null;
           }>(
             tx,
-            `select id, order_number, tracking_token, delivery_fee, customer_name, customer_phone, note, delivery_address
+            `select id, order_number, tracking_token, delivery_fee, tax_rate, service_rate, charges_included, customer_name, customer_phone, note, delivery_address
                from orders
               where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and created_at >= ?
                 and ${GUEST_MATCH_SQL}
@@ -365,15 +381,23 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         [mergeable.id]
       );
       const fee = Number(mergeable.delivery_fee ?? 0);
-      const total = Number(sum?.subtotal ?? 0) + fee;
+      // the rates written on the order when it was placed, not today's settings
+      const charges = orderCharges(Number(sum?.subtotal ?? 0), input.mode, {
+        taxRate: Number(mergeable.tax_rate ?? 0),
+        serviceRate: Number(mergeable.service_rate ?? 0),
+        included: Number(mergeable.charges_included ?? 0) === 1,
+      });
+      const total = money2(Number(sum?.subtotal ?? 0) + charges.added + fee);
       await mutate(
         tx,
         `update orders
-            set total = ?, note = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
+            set total = ?, service_amount = ?, tax_amount = ?, note = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
                 items_added_at = ?, updated_at = ?
           where id = ? and merchant_id = ?`,
         [
           total,
+          charges.service,
+          charges.tax,
           mergeNote(mergeable.note, input.note),
           mergeable.customer_name ?? input.customer_name,
           mergeable.customer_phone ?? input.customer_phone,
@@ -410,13 +434,16 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
     const orderId = newId();
     // The public tracking page is opened with this token, never by guessing numbers.
     const trackingToken = randomBytes(16).toString('hex');
-    const total = subtotal + deliveryFee;
+    const charges = orderCharges(subtotal, input.mode, shopRates);
+    const total = money2(subtotal + charges.added + deliveryFee);
 
     await mutate(
       tx,
       `insert into orders (id, merchant_id, branch_id, order_number, mode, table_label, customer_name, customer_phone,
-                           note, status, total, tracking_token, delivery_address, delivery_fee, device_id, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           note, status, total, tracking_token, delivery_address, delivery_fee,
+                           service_amount, tax_amount, service_rate, tax_rate, charges_included,
+                           device_id, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         merchantId,
@@ -432,6 +459,11 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         trackingToken,
         address,
         deliveryFee,
+        charges.service,
+        charges.tax,
+        charges.serviceRate,
+        charges.taxRate,
+        charges.included ? 1 : 0,
         deviceId,
         time,
         time,

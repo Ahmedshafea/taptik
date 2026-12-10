@@ -24,6 +24,8 @@ export default async function ReceiptPage({
   const t = await getTranslations('receipt');
   const width = cashier.printing === '58mm' ? '58mm' : '80mm';
   const auto = (await searchParams).auto === '1';
+  const currency = order.currency ?? 'SAR';
+  const subtotal = order.items.reduce((sum, item) => sum + item.unit_price * item.qty, 0);
 
   return (
     <main className="mx-auto bg-white p-4 text-black print:p-0" style={{ width }} data-testid="receipt">
@@ -68,6 +70,28 @@ export default async function ReceiptPage({
         </tbody>
       </table>
 
+      {order.service_amount > 0 || order.tax_amount > 0 ? (
+        <div className="mt-2 space-y-0.5 border-t border-black/30 pt-1 text-[11px]" data-testid="receipt-charges">
+          {!order.charges_included ? (
+            <p className="flex items-center justify-between">
+              <span>{t('subtotal')}</span>
+              <span>{formatMoney(subtotal, currency, locale)}</span>
+            </p>
+          ) : null}
+          {order.service_amount > 0 ? (
+            <p className="flex items-center justify-between">
+              <span>{t(order.charges_included ? 'includedService' : 'service', { rate: order.service_rate })}</span>
+              <span>{formatMoney(order.service_amount, currency, locale)}</span>
+            </p>
+          ) : null}
+          {order.tax_amount > 0 ? (
+            <p className="flex items-center justify-between">
+              <span>{t(order.charges_included ? 'includedTax' : 'tax', { rate: order.tax_rate })}</span>
+              <span>{formatMoney(order.tax_amount, currency, locale)}</span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {order.delivery_fee > 0 ? (
         <p className="mt-2 flex items-center justify-between border-t border-black/30 pt-1 text-[11px]">
           <span>{t('deliveryFee')}</span>

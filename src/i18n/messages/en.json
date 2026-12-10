@@ -1744,7 +1744,14 @@
     "otherOrderInProgress": "Another order is already being prepared",
     "otherOrderInProgressHint": "This one was placed as a new order because an order already in preparation cannot take more items. If that is not what you meant, tell the counter.",
     "orderUpdated": "Your order was updated",
-    "orderUpdatedHint": "The new items went onto the same order, and this page keeps updating as before."
+    "orderUpdatedHint": "The new items went onto the same order, and this page keeps updating as before.",
+    "service": "Service {rate}%",
+    "tax": "VAT {rate}%",
+    "chargesExtra": "Prices exclude {parts}.",
+    "chargesIncludedNote": "Prices include {parts}.",
+    "chargesService": "{rate}% service",
+    "chargesTax": "{rate}% VAT",
+    "chargesAnd": " and "
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -1886,7 +1893,16 @@
     "bookingConfirmAuto": "Automatic, the table is held at once",
     "bookingConfirmManual": "I confirm every booking myself",
     "bookingsLocked": "Bookings are part of the orders plan. Upgrade to switch them on.",
-    "bookingLinkHint": "The booking page is the menu link plus /book, e.g. /m/saber-cafe/book."
+    "bookingLinkHint": "The booking page is the menu link plus /book, e.g. /m/saber-cafe/book.",
+    "chargesTitle": "VAT and service",
+    "taxRate": "VAT (%)",
+    "taxRateHint": "14% in Egypt. Enter 0 if the shop is not VAT-registered.",
+    "serviceRate": "Service (%)",
+    "serviceRateHint": "Charged on dine-in orders only, not on pickup or delivery. 12% is common.",
+    "chargesMode": "Menu prices",
+    "chargesExclusive": "Exclude VAT and service: they are added to the bill",
+    "chargesIncludedOption": "Include VAT and service: the bill is the item prices",
+    "chargesModeHint": "Guests see the charges before they send the order; they also show on the receipt and in the orders file."
   },
   "cashierSettings": {
     "title": "Order settings",
@@ -1923,7 +1939,12 @@
     "testNote": "If this sheet came out of the printer, printing works on this device.",
     "testItemA": "Coffee (test)",
     "testItemB": "Something sweet (test)",
-    "testTable": "Table 4"
+    "testTable": "Table 4",
+    "subtotal": "Subtotal",
+    "service": "Service {rate}%",
+    "tax": "VAT {rate}%",
+    "includedService": "Includes service {rate}%",
+    "includedTax": "Includes VAT {rate}%"
   },
   "itemOptions": {
     "title": "Options for {name}",

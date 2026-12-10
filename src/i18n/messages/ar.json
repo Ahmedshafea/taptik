@@ -1744,7 +1744,14 @@
     "otherOrderInProgress": "فيه طلب تاني بيتحضر دلوقتي",
     "otherOrderInProgressHint": "الطلب ده اتسجل كطلب جديد لأنه مش ممكن يضاف على طلب بدأ التحضير. لو مش قاصد، قول للكاشير.",
     "orderUpdated": "تم تحديث طلبك",
-    "orderUpdatedHint": "ضفنا الأصناف الجديدة على نفس الطلب، والصفحة دي بتتحدث لوحدها زي الأول."
+    "orderUpdatedHint": "ضفنا الأصناف الجديدة على نفس الطلب، والصفحة دي بتتحدث لوحدها زي الأول.",
+    "service": "خدمة {rate}%",
+    "tax": "ضريبة القيمة المضافة {rate}%",
+    "chargesExtra": "الأسعار لا تشمل {parts}.",
+    "chargesIncludedNote": "الأسعار شاملة {parts}.",
+    "chargesService": "خدمة {rate}%",
+    "chargesTax": "ضريبة {rate}%",
+    "chargesAnd": " و"
   },
   "orders": {
     "waiterCalls": "نداءات الويتر ({n})",
@@ -1886,7 +1893,16 @@
     "bookingConfirmAuto": "تلقائي، الترابيزة بتتحجز على طول",
     "bookingConfirmManual": "أنا أأكد الحجوزات بنفسي",
     "bookingsLocked": "الحجز جزء من باقة الطلبات. رقّي الباقة عشان تشغله.",
-    "bookingLinkHint": "لينك الحجز هو لينك المنيو نفسه وبعده /book، زي /m/saber-cafe/book."
+    "bookingLinkHint": "لينك الحجز هو لينك المنيو نفسه وبعده /book، زي /m/saber-cafe/book.",
+    "chargesTitle": "الضريبة والخدمة",
+    "taxRate": "ضريبة القيمة المضافة (%)",
+    "taxRateHint": "في مصر 14%. اكتب 0 لو المحل مش مسجّل في الضريبة.",
+    "serviceRate": "الخدمة (%)",
+    "serviceRateHint": "بتتحسب على طلبات الصالة بس، مش على التيك أواي والدليفري. الشائع 12%.",
+    "chargesMode": "أسعار المنيو",
+    "chargesExclusive": "من غير الضريبة والخدمة: بيتضافوا على الحساب",
+    "chargesIncludedOption": "شاملة الضريبة والخدمة: الحساب = أسعار الأصناف",
+    "chargesModeHint": "الضيف بيشوف الإضافات قبل ما يبعت الطلب، وبتظهر في الإيصال وملف الطلبات."
   },
   "cashierSettings": {
     "title": "إعدادات الطلبات",
@@ -1923,7 +1939,12 @@
     "testNote": "لو الورقة دي طلعت من الطابعة، يبقى الطباعة شغالة على الجهاز ده.",
     "testItemA": "قهوة (تجريبي)",
     "testItemB": "حاجة حلوة (تجريبي)",
-    "testTable": "ترابيزة 4"
+    "testTable": "ترابيزة 4",
+    "subtotal": "المجموع",
+    "service": "خدمة {rate}%",
+    "tax": "ضريبة القيمة المضافة {rate}%",
+    "includedService": "منها خدمة {rate}%",
+    "includedTax": "منها ضريبة {rate}%"
   },
   "itemOptions": {
     "title": "خيارات {name}",

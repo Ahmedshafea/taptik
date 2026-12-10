@@ -14,6 +14,11 @@ export interface MenuSettings {
   deliveryMin: number;
   /** Where the shop delivers, shown to the customer, e.g. "سموحة وجليم". */
   deliveryArea: string;
+  /** VAT and service in percent (0 = none); service is charged on dine-in only. */
+  taxRate: number;
+  serviceRate: number;
+  /** true: the menu prices already include VAT and service, so nothing is added. */
+  chargesIncluded: boolean;
   /** Usual wait shown under the name, e.g. 15-20 minutes; 0 hides it. */
   prepMin: number;
   prepMax: number;
@@ -75,6 +80,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     deliveryFee: 0,
     deliveryMin: 0,
     deliveryArea: '',
+    taxRate: 0,
+    serviceRate: 0,
+    chargesIncluded: false,
     prepMin: 0,
     prepMax: 0,
     opensAt: '',

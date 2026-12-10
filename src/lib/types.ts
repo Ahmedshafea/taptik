@@ -285,6 +285,12 @@ export interface Order {
   note: string | null;
   delivery_address: string | null;
   delivery_fee: number;
+  /** service and VAT on the order; with charges_included they are part of the item prices */
+  service_amount: number;
+  tax_amount: number;
+  service_rate: number;
+  tax_rate: number;
+  charges_included: boolean;
   loyalty_card_code: string | null;
   status: OrderStatus;
   total: number;

@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   if (blocked) return Response.redirect(new URL(`/orders?msg=${blocked}`, request.url), 303);
 
   const orders = await listOrdersForExport(context.merchant.id);
-  const header = ['order_number', 'created_at', 'status', 'mode', 'branch', 'table', 'customer_name', 'customer_phone', 'address', 'items', 'subtotal', 'delivery_fee', 'total', 'note'];
+  const header = ['order_number', 'created_at', 'status', 'mode', 'branch', 'table', 'customer_name', 'customer_phone', 'address', 'items', 'subtotal', 'service', 'vat', 'prices_include_charges', 'delivery_fee', 'total', 'note'];
   const body = orders.map((order) => [
     order.order_number,
     order.created_at,
@@ -32,6 +32,9 @@ export async function GET(request: Request) {
       .map((line) => `${line.qty}x ${line.name_ar}${line.options && line.options.length > 0 ? ` (${line.options.map((option) => option.option_name).join(', ')})` : ''}`)
       .join(' | '),
     order.items.reduce((sum, line) => sum + line.unit_price * line.qty, 0),
+    order.service_amount,
+    order.tax_amount,
+    order.charges_included ? 'yes' : 'no',
     order.delivery_fee,
     order.total,
     order.note,

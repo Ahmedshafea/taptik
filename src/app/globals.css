@@ -54,8 +54,16 @@
 }
 
 @layer components {
+  /* a label above its control, with an optional hint under it */
   .field {
-    @apply space-y-1.5;
+    @apply flex flex-col gap-1.5;
+  }
+  /* the same look as components/ui/input, for plain <input>, <select> and <textarea> */
+  .input {
+    @apply flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  textarea.input {
+    @apply h-auto min-h-[4.5rem] py-2;
   }
   .error-text {
     @apply rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive;

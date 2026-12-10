@@ -9,6 +9,7 @@ import { isMenuTemplateId } from '@/lib/menu-templates';
 import { MAX_COVER_BYTES, releaseMedia, saveLogo } from '@/lib/uploads';
 import { isThemeId } from '@/lib/themes';
 import { flag } from '@/lib/app-settings';
+import { cleanRate } from '@/lib/charges';
 
 /** One click on a theme card applies it to the dashboard and the customer menu. */
 export async function setThemeAction(formData: FormData): Promise<void> {
@@ -51,6 +52,9 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       deliveryFee: Math.max(0, Math.min(100000, Number(String(formData.get('deliveryFee') ?? '0').replace(',', '.')) || 0)),
       deliveryMin: Math.max(0, Math.min(1000000, Number(String(formData.get('deliveryMin') ?? '0').replace(',', '.')) || 0)),
       deliveryArea: String(formData.get('deliveryArea') ?? '').trim().replace(/\s+/g, ' ').slice(0, 160),
+      taxRate: cleanRate(formData.get('taxRate')),
+      serviceRate: cleanRate(formData.get('serviceRate')),
+      chargesIncluded: String(formData.get('chargesIncluded') ?? '') === 'included',
       ...prepRange(formData),
       opensAt: clockOrEmpty(formData.get('opensAt')),
       closesAt: clockOrEmpty(formData.get('closesAt')),

@@ -394,6 +394,27 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
                   <input name="deliveryArea" maxLength={160} defaultValue={menu.deliveryArea} placeholder={t('deliveryAreaPlaceholder')} className="input" />
                   <span className="hint-text">{t('deliveryAreaHint')}</span>
                 </label>
+                <div className="grid gap-3 rounded-lg border border-dashed p-3 md:col-span-2 md:grid-cols-2" data-testid="charges-settings">
+                  <p className="text-sm font-semibold md:col-span-2">{t('chargesTitle')}</p>
+                  <label className="field">
+                    <span className="text-sm font-medium">{t('taxRate')}</span>
+                    <input name="taxRate" type="number" min={0} max={30} step="0.5" defaultValue={menu.taxRate || ''} placeholder="0" className="input" dir="ltr" />
+                    <span className="hint-text">{t('taxRateHint')}</span>
+                  </label>
+                  <label className="field">
+                    <span className="text-sm font-medium">{t('serviceRate')}</span>
+                    <input name="serviceRate" type="number" min={0} max={30} step="0.5" defaultValue={menu.serviceRate || ''} placeholder="0" className="input" dir="ltr" />
+                    <span className="hint-text">{t('serviceRateHint')}</span>
+                  </label>
+                  <label className="field md:col-span-2">
+                    <span className="text-sm font-medium">{t('chargesMode')}</span>
+                    <select name="chargesIncluded" defaultValue={menu.chargesIncluded ? 'included' : 'extra'} className="input">
+                      <option value="extra">{t('chargesExclusive')}</option>
+                      <option value="included">{t('chargesIncludedOption')}</option>
+                    </select>
+                    <span className="hint-text">{t('chargesModeHint')}</span>
+                  </label>
+                </div>
               </>
             ) : (
               <>
@@ -404,6 +425,9 @@ export default async function MenuSettingsPage({ searchParams }: { searchParams:
                 <input type="hidden" name="deliveryFee" value={menu.deliveryFee} />
                 <input type="hidden" name="deliveryMin" value={menu.deliveryMin} />
                 <input type="hidden" name="deliveryArea" value={menu.deliveryArea} />
+                <input type="hidden" name="taxRate" value={menu.taxRate} />
+                <input type="hidden" name="serviceRate" value={menu.serviceRate} />
+                <input type="hidden" name="chargesIncluded" value={menu.chargesIncluded ? 'included' : 'extra'} />
                 <p className="text-sm text-muted-foreground md:col-span-2">
                   {t('ordersLocked')}{' '}
                   <a href="/billing" className="font-semibold text-primary underline-offset-2 hover:underline">{t('ordersLockedCta')}</a>
