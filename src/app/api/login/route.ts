@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   if (!email || !password) return fail('credentials');
 
   const user = await findUserByEmail(email);
-  const passwordOk = Boolean(user && verifyPassword(password, user.password_hash));
+  const passwordOk = Boolean(user && (await verifyPassword(password, user.password_hash)));
 
   if (!passwordOk) {
     // wrong password: the account moves toward its lockout, and the address gets a

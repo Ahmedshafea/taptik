@@ -63,7 +63,9 @@ export async function notifyNewSignup(merchantId: string): Promise<void> {
     ].join('\n');
 
     await Promise.all(
-      recipients.map((to) => deliverMail({ to, subject: `اشتراك جديد: ${row.name}`, text }).catch(() => undefined))
+      recipients.map((to) => deliverMail({ to, subject: `اشتراك جديد: ${row.name}`, text }).catch((error) =>
+          console.warn('[signup-notice] email failed', (error as Error).message)
+        ))
     );
   } catch (error) {
     console.warn('[signup notice] not sent', (error as Error).message);

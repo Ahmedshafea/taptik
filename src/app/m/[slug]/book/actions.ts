@@ -104,7 +104,9 @@ async function confirmByEmail(params: {
     }
   } catch (error) {
     console.error(`[bookings] confirmation email for ${params.reference} threw`, error);
-    await markBookingEmail(params.merchantId, params.bookingId, false, 'exception').catch(() => undefined);
+    await markBookingEmail(params.merchantId, params.bookingId, false, 'exception').catch((error) =>
+      console.warn('[booking] could not record the email result', (error as Error).message)
+    );
   }
 }
 

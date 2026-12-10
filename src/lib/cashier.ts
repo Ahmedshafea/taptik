@@ -296,7 +296,7 @@ async function runOperation(
       );
       if (!manager || manager.status !== 'active') throw new Refused('approval_invalid');
       if (manager.role !== 'owner' && manager.role !== 'manager') throw new Refused('approval_invalid');
-      if (!verifyPassword(approval.password, manager.password_hash)) throw new Refused('approval_invalid');
+      if (!(await verifyPassword(approval.password, manager.password_hash))) throw new Refused('approval_invalid');
       approvedBy = manager.id;
     }
 

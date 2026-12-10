@@ -114,7 +114,7 @@ export async function releaseMedia(url: string | null | undefined): Promise<void
        and not exists (select 1 from menu_items where image_url like ?)
        and not exists (select 1 from platform_settings where value like ?)`,
     [name, pattern, pattern, pattern, pattern, pattern]
-  )).catch(() => undefined);
+  )).catch((error) => console.warn('[media] could not release', name, (error as Error).message));
 }
 
 function nameFromUrl(url: string | null | undefined): string | null {

@@ -194,8 +194,9 @@ export async function brandColorFor(merchant: { brand_color: string | null; logo
       const fromLogo = dominantColorOfPng(bytes);
       if (fromLogo) return fromLogo;
     }
-  } catch {
+  } catch (error) {
     // a broken or exotic logo must never break the customer menu
+    console.warn('[brand] could not read the logo colour', (error as Error).message);
   }
   return DEFAULT_BRAND_COLOR;
 }

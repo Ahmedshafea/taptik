@@ -39,12 +39,12 @@ export async function changePasswordAction(_prev: PasswordState, formData: FormD
   const next = String(formData.get('password') ?? '');
   const confirm = String(formData.get('confirm') ?? '');
 
-  if (!verifyPassword(currentPassword, user.password_hash)) return { error: 'password.wrongCurrent' };
+  if (!(await verifyPassword(currentPassword, user.password_hash))) return { error: 'password.wrongCurrent' };
   if (next !== confirm) return { error: 'password.mismatch' };
   const problem = checkPassword(next, user.email);
   if (problem) return { error: passwordErrorKey(problem) };
 
-  await setUserPassword(user.id, hashPassword(next));
+  await setUserPassword(user.id, await hashPassword(next));
   const current = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
   await deleteOtherSessions(user.id, current);
   return { ok: true };

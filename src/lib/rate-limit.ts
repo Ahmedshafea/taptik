@@ -125,7 +125,7 @@ export async function clearFailures(bucket: string, key: string): Promise<void> 
     Date.now(),
     Date.now(),
     `${bucket}:${key}`,
-  ]).catch(() => undefined);
+  ]).catch((error) => console.warn('[rate-limit] could not record', (error as Error).message));
 }
 
 /** Arabic reply for a throttled public request. */

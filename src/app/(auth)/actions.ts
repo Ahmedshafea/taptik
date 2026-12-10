@@ -73,7 +73,7 @@ export async function resetPasswordAction(_prev: ResetState, formData: FormData)
   const userId = await consumePasswordReset(token);
   if (!userId) return { error: 'errors.reset_invalid' };
 
-  await setUserPassword(userId, hashPassword(password));
+  await setUserPassword(userId, await hashPassword(password));
   await deleteSessionsForUser(userId);
   redirect('/login?reset=1');
 }
@@ -94,7 +94,7 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   const existing = await findUserByEmail(email);
   if (existing) return { error: 'auth.emailTaken' };
 
-  const userId = await createUser(email, hashPassword(password), fullName || null);
+  const userId = await createUser(email, await hashPassword(password), fullName || null);
   const token = await createSession(userId);
   await setSessionCookie(token);
 
@@ -128,7 +128,7 @@ export async function acceptInviteAction(_prev: FormState, formData: FormData): 
     if (problem) return { error: passwordErrorKey(problem) };
     if (await findUserByEmail(email)) return { error: 'auth.emailTaken' };
 
-    const userId = await createUser(email, hashPassword(password), fullName || null);
+    const userId = await createUser(email, await hashPassword(password), fullName || null);
     const sessionToken = await createSession(userId);
     await setSessionCookie(sessionToken);
     user = { id: userId, email, password_hash: '', full_name: fullName || null, created_at: '' };

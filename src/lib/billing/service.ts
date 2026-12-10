@@ -765,8 +765,9 @@ async function manualReminder(
   let emailed = false;
   try {
     if (owner?.email) emailed = (await deliverMail({ to: owner.email, subject, text: bodyText })).sent;
-  } catch {
+  } catch (error) {
     // the notice is best effort; the banner in the dashboard says the same
+    console.warn('[billing] renewal notice email failed', (error as Error).message);
   }
   await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [key, nowIso(), sub.id]);
   return { merchantId: sub.merchant_id, action: 'link', emailed, note: `whatsapp:${stage}` };
