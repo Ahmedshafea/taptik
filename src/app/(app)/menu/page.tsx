@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Download, Plus, QrCode } from 'lucide-react';
+import { Download, FileSpreadsheet, Plus, QrCode } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { listBranches, listMenu, menuUrlFor } from '@/lib/repo';
 import { AddSectionForm, MenuEditor } from './menu-editor';
@@ -31,6 +31,14 @@ export default async function MenuPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <MenuTabs />
         <div className="flex items-center gap-2">
+          <Link
+            href="/menu/import"
+            data-testid="menu-import"
+            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            {t('importExcel')}
+          </Link>
           <a
             href="/menu/export"
             data-testid="menu-export"

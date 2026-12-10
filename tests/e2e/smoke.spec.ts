@@ -373,3 +373,85 @@ test.describe('floor screen', () => {
     }
   });
 });
+
+test.describe('menu import', () => {
+  test('a spreadsheet adds and updates items after a preview, and the guest menu shows them', async ({ page, request }) => {
+    const merchantId = await withDb(async (db) =>
+      (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id
+    );
+    const existing = await withDb(async (db) =>
+      (await db.query<{ id: string; name_ar: string; price: number; section: string }>(
+        `select i.id, i.name_ar, i.price::float as price, s.name_ar as section
+           from menu_items i join menu_sections s on s.id = i.section_id
+          where i.merchant_id = $1 order by s.sort_order, i.sort_order limit 1`,
+        [merchantId]
+      )).rows[0]!
+    );
+    const newSection = 'قسم الاستيراد التجريبي';
+    const cleanup = () =>
+      withDb(async (db) => {
+        await db.query('update menu_items set price = $1 where id = $2', [existing.price, existing.id]);
+        await db.query('delete from menu_sections where merchant_id = $1 and name_ar = $2', [merchantId, newSection]);
+      });
+    await cleanup();
+
+    const csv = [
+      'القسم,الصنف,السعر,الوصف,متاح',
+      `${newSection},عصير تجريبي,٤٢,عصير طازة,نعم`,
+      `,كيكة تجريبية,30 ج.م,,لا`,
+      `${existing.section},${existing.name_ar},${existing.price + 1},,`,
+      `${newSection},صنف بسعر غلط,abc,,`,
+    ].join('\n');
+
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu');
+      await expect(page.getByTestId('menu-import')).toHaveAttribute('href', '/menu/import');
+      await page.goto('/menu/import');
+
+      // the template downloads as an Excel file
+      const template = await page.request.get('/menu/import/template');
+      expect(template.status()).toBe(200);
+      expect(template.headers()['content-type']).toContain('spreadsheetml');
+
+      await page.getByTestId('import-file').setInputFiles({ name: 'menu.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+      await page.getByTestId('import-preview').click();
+      const plan = page.getByTestId('import-plan');
+      await expect(plan.locator('[data-summary=sections] dd')).toHaveText('1');
+      await expect(plan.locator('[data-summary=new] dd')).toHaveText('2');
+      await expect(plan.locator('[data-summary=updated] dd')).toHaveText('1');
+      await expect(plan.locator('[data-summary=problems] dd')).toHaveText('1');
+      await expect(page.getByTestId('import-problems')).toContainText('abc');
+      await expect(page.getByTestId('import-updated')).toContainText(existing.name_ar);
+
+      // nothing is saved before the confirmation
+      const before = await withDb(async (db) =>
+        (await db.query('select count(*)::int as n from menu_sections where merchant_id = $1 and name_ar = $2', [merchantId, newSection])).rows[0].n
+      );
+      expect(before).toBe(0);
+
+      await page.getByTestId('import-confirm').click();
+      await expect(page.getByTestId('import-done')).toBeVisible();
+
+      const saved = await withDb(async (db) => ({
+        items: (await db.query(
+          `select i.name_ar, i.price::float as price, i.is_available from menu_items i join menu_sections s on s.id = i.section_id
+            where s.merchant_id = $1 and s.name_ar = $2 order by i.sort_order`,
+          [merchantId, newSection]
+        )).rows,
+        price: (await db.query('select price::float as price from menu_items where id = $1', [existing.id])).rows[0].price,
+      }));
+      expect(saved.items).toEqual([
+        { name_ar: 'عصير تجريبي', price: 42, is_available: 1 },
+        { name_ar: 'كيكة تجريبية', price: 30, is_available: 0 },
+      ]);
+      expect(saved.price).toBeCloseTo(existing.price + 1, 2);
+
+      // the guest menu shows the new section right away
+      const menu = await request.get(`/m/${DEMO.menuSlug}`);
+      expect(await menu.text()).toContain('عصير تجريبي');
+    } finally {
+      await cleanup();
+    }
+  });
+});

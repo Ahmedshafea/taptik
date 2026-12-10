@@ -40,6 +40,7 @@
     "@sentry/nextjs": "^11.25.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fflate": "^0.8.4",
     "html5-qrcode": "^2.3.8",
     "lucide-react": "^0.475.0",
     "next": "15.5.29",
@@ -50,6 +51,7 @@
     "qrcode-generator": "^2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "read-excel-file": "^9.3.25",
     "sharp": "^0.35.6",
     "tailwind-merge": "^2.6.0"
   },
