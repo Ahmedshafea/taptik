@@ -24,3 +24,4 @@ export * from './repo/admin-shops';
 export * from './repo/login-challenges';
 export * from './repo/admins';
 export * from './repo/bookings';
+export * from './repo/bills';

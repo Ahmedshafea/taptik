@@ -86,7 +86,8 @@
     "adminTrialShort": "Trial",
     "adminRoleFull": "Full admin",
     "adminRoleSupport": "Support",
-    "bookings": "Bookings"
+    "bookings": "Bookings",
+    "tableBills": "Table bills"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -1751,7 +1752,10 @@
     "chargesIncludedNote": "Prices include {parts}.",
     "chargesService": "{rate}% service",
     "chargesTax": "{rate}% VAT",
-    "chargesAnd": " and "
+    "chargesAnd": " and ",
+    "requestBill": "Ask for the bill",
+    "billRequested": "Bill requested, someone is coming",
+    "billPaid": "The bill is paid. Thanks for visiting"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -1814,7 +1818,12 @@
     "sheetTitle": "Orders sheet",
     "sheetCounts": "{live} live · {done} finished",
     "updated": "items added at {time}",
-    "addedItem": "added"
+    "addedItem": "added",
+    "billRequest": "Table {label} asks for the bill",
+    "openBill": "Open the bill",
+    "tableBillsLink": "Table bills",
+    "paidCash": "Paid cash",
+    "paidCard": "Paid by card"
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -1944,7 +1953,9 @@
     "service": "Service {rate}%",
     "tax": "VAT {rate}%",
     "includedService": "Includes service {rate}%",
-    "includedTax": "Includes VAT {rate}%"
+    "includedTax": "Includes VAT {rate}%",
+    "billTitle": "Table {label} bill",
+    "billOrders": "Orders {list}"
   },
   "itemOptions": {
     "title": "Options for {name}",
@@ -2124,5 +2135,27 @@
     "emailLabel": "Email (optional)",
     "emailHint": "If you leave an email, we send the confirmation there and you can open your booking from it any time.",
     "printSheet": "Print booking"
+  },
+  "tableBills": {
+    "title": "Table bills",
+    "subtitle": "Each table with its unpaid orders, as one bill.",
+    "empty": "No table has an open bill.",
+    "emptyHint": "As soon as a table orders from the menu, its bill shows here.",
+    "table": "Table {label}",
+    "ordersCount": "{n} orders",
+    "requested": "Asked for the bill",
+    "inKitchen": "{n} not served yet",
+    "subtotal": "Subtotal",
+    "service": "Service",
+    "tax": "VAT",
+    "includedCharges": "Includes service and VAT",
+    "total": "Total",
+    "print": "Print the bill",
+    "payCash": "Paid cash",
+    "payCard": "Paid by card",
+    "msgPaid": "Table {table} bill closed.",
+    "msgAlreadyClosed": "Table {table} bill was already closed.",
+    "msgInvalid": "The bill could not be closed. Reload the page and try again.",
+    "backToOrders": "Orders board"
   }
 }

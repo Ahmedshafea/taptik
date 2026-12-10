@@ -70,6 +70,8 @@ export function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Orde
     service_rate: Number(row.service_rate ?? 0),
     tax_rate: Number(row.tax_rate ?? 0),
     charges_included: Number(row.charges_included ?? 0) === 1,
+    paid_at: (row.paid_at as string) ?? null,
+    payment_method: row.payment_method === 'cash' || row.payment_method === 'card' ? row.payment_method : null,
     loyalty_card_code: (row.loyalty_card_code as string) ?? null,
     status: String(row.status ?? 'new') as OrderStatus,
     total: Number(row.total ?? 0),
@@ -167,7 +169,7 @@ export async function findOpenOrderForGuest(
   const row = await one<{ id: string; order_number: number; tracking_token: string }>(
     `select id, order_number, tracking_token
        from orders
-      where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and created_at >= ?
+      where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and paid_at is null and created_at >= ?
         and ${GUEST_MATCH_SQL}
       order by created_at desc
       limit 1`,
@@ -364,7 +366,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
             tx,
             `select id, order_number, tracking_token, delivery_fee, tax_rate, service_rate, charges_included, customer_name, customer_phone, note, delivery_address
                from orders
-              where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and created_at >= ?
+              where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and paid_at is null and created_at >= ?
                 and ${GUEST_MATCH_SQL}
               order by created_at desc
               limit 1

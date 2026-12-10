@@ -291,6 +291,9 @@ export interface Order {
   service_rate: number;
   tax_rate: number;
   charges_included: boolean;
+  /** set when the staff closed the table's bill (dine-in) */
+  paid_at: string | null;
+  payment_method: 'cash' | 'card' | null;
   loyalty_card_code: string | null;
   status: OrderStatus;
   total: number;

@@ -3,7 +3,7 @@ import { Banknote, Bike, Clock, Download, MapPin, Phone, PlusCircle, Receipt, Ut
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import { merchantTimeZone } from '@/lib/timezone';
-import { listFinishedOrders, listLiveOrders } from '@/lib/repo';
+import { countOpenTableBills, listFinishedOrders, listLiveOrders } from '@/lib/repo';
 import { LiveRefresh } from '@/components/live-refresh';
 import { Elapsed } from '@/components/elapsed';
 import { OrderSound } from '@/components/order-sound';
@@ -58,7 +58,10 @@ export default async function OrdersPage() {
       ? t(order.status === 'ready' ? 'status.outForDelivery' : 'status.delivered')
       : t(`status.${order.status}` as never);
 
-  const waiterCalls = await listOpenWaiterCalls(staff.merchant_id, branchId);
+  const [waiterCalls, openBills] = await Promise.all([
+    listOpenWaiterCalls(staff.merchant_id, branchId),
+    countOpenTableBills(staff.merchant_id, branchId),
+  ]);
   const settings = await getAppSettings(staff.merchant_id);
   const money = (value: number) => formatMoney(value, merchant.currency, settings.cashier.currencyDisplay === 'code' ? 'en' : locale);
 
@@ -71,8 +74,26 @@ export default async function OrdersPage() {
           </p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {waiterCalls.map((call) => (
-              <li key={call.id} className="flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs">
-                <span className="font-semibold">{call.table_label ? t('waiterTable', { label: call.table_label }) : call.branch_name}</span>
+              <li
+                key={call.id}
+                data-kind={call.kind}
+                className="flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                <span className="font-semibold">
+                  {call.kind === 'bill' && call.table_label
+                    ? t('billRequest', { label: call.table_label })
+                    : call.table_label
+                      ? t('waiterTable', { label: call.table_label })
+                      : call.branch_name}
+                </span>
+                {call.kind === 'bill' && call.table_label ? (
+                  <a
+                    href={`/orders/tables#table-${call.branch_id}-${call.table_label}`}
+                    className="rounded-md bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white"
+                  >
+                    {t('openBill')}
+                  </a>
+                ) : null}
                 <form action={resolveWaiterAction}>
                   <input type="hidden" name="id" value={call.id} />
                   <button type="submit" className="rounded-md bg-amber-600 px-2 py-0.5 text-[11px] font-semibold text-white">{t('waiterDone')}</button>
@@ -92,6 +113,15 @@ export default async function OrdersPage() {
           <p className="page-subtitle">{t('subtitle')}</p>
         </div>
         <div className="no-print flex items-center gap-2">
+          <a
+            href="/orders/tables"
+            data-testid="table-bills-link"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/5"
+          >
+            <Utensils className="h-3.5 w-3.5" />
+            {t('tableBillsLink')}
+            {openBills > 0 ? <span className="num rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{openBills}</span> : null}
+          </a>
           <a
             href="/orders/export"
             data-testid="orders-export"
@@ -176,8 +206,15 @@ export default async function OrdersPage() {
                       {time(order.created_at)}
                     </p>
                   </div>
-                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
-                    {statusLabel(order)}
+                  <span className="flex flex-col items-end gap-1">
+                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
+                      {statusLabel(order)}
+                    </span>
+                    {order.paid_at ? (
+                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700" data-testid="order-paid">
+                        {t(order.payment_method === 'card' ? 'paidCard' : 'paidCash')}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
 

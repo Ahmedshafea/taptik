@@ -249,3 +249,74 @@ test.describe('VAT and service', () => {
     }
   });
 });
+
+test.describe('table bills', () => {
+  test('a table asks for the bill, the cashier sees it as one bill and closes it', async ({ page, browser }) => {
+    const table = '3';
+    const merchantId = await withDb(async (db) =>
+      (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id
+    );
+    // start from a table with no open bill
+    await withDb((db) =>
+      db.query(`update orders set paid_at = now()::text where merchant_id = $1 and table_label = $2 and paid_at is null`, [merchantId, table])
+    );
+
+    // the guests order at table 3, then ask for the bill from their order page
+    await page.goto(`/m/${DEMO.menuSlug}?table=${table}`);
+    await page.getByRole('button', { name: /أضف|إضافة/ }).first().click();
+    const sheetAdd = page.getByRole('button', { name: /أضف للسلة/ });
+    if (await sheetAdd.first().isVisible().catch(() => false)) await sheetAdd.first().click();
+    await page.getByRole('button', { name: /عرض السلة/ }).first().click();
+    await page.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+    await Promise.all([page.waitForURL(/\/order\//, { timeout: 30_000 }), page.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+    const trackUrl = page.url();
+    await page.getByTestId('request-bill').click();
+    await expect(page.getByTestId('request-bill')).toContainText('طلبنا الحساب');
+
+    const order = await withDb(async (db) =>
+      (await db.query(
+        `select id, total::float as total from orders where merchant_id = $1 and table_label = $2 and paid_at is null order by created_at desc limit 1`,
+        [merchantId, table]
+      )).rows[0]
+    );
+
+    // the cashier of that branch sees the request and the bill
+    const staff = await browser.newPage();
+    await signIn(staff, DEMO.cashier, DEMO.password);
+    await staff.goto('/orders');
+    await expect(staff.getByTestId('waiter-calls').locator('[data-kind=bill]')).toContainText(`ترابيزة ${table}`);
+    await staff.goto('/orders/tables');
+    const bill = staff.locator(`[data-testid=table-bill][data-table="${table}"]`);
+    await expect(bill.getByTestId('bill-requested')).toBeVisible();
+    const shown = Number((await bill.getByTestId('bill-total').locator('dd').innerText()).replace(/,/g, '').match(/\d+(\.\d+)?/)?.[0]);
+    expect(shown).toBeCloseTo(order.total, 2);
+
+    // the printed bill opens
+    const printHref = await bill.getByTestId('print-bill').getAttribute('href');
+    await staff.goto(printHref!);
+    await expect(staff.getByTestId('bill-receipt')).toContainText(`ترابيزة ${table}`);
+
+    await staff.goto('/orders/tables');
+    await staff.locator(`[data-testid=table-bill][data-table="${table}"]`).getByTestId('pay-cash').click();
+    await expect(staff.getByTestId('bill-message')).toContainText(`ترابيزة ${table}`);
+    await expect(staff.locator(`[data-testid=table-bill][data-table="${table}"]`)).toHaveCount(0);
+
+    const stored = await withDb(async (db) =>
+      (await db.query(
+        `select paid_at, payment_method, paid_by,
+                (select count(*)::int from waiter_calls where merchant_id = $1 and table_label = $2 and kind = 'bill' and status = 'open') as open_calls
+           from orders where id = $3`,
+        [merchantId, table, order.id]
+      )).rows[0]
+    );
+    expect(stored.paid_at).toBeTruthy();
+    expect(stored.payment_method).toBe('cash');
+    expect(stored.paid_by).toBeTruthy();
+    expect(stored.open_calls).toBe(0);
+    await staff.close();
+
+    // the guests see it is paid
+    await page.goto(trackUrl);
+    await expect(page.getByTestId('bill-paid')).toBeVisible();
+  });
+});

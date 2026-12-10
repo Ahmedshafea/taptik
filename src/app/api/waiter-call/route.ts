@@ -19,13 +19,19 @@ export async function POST(request: Request) {
   const slug = String(form.get('slug') ?? '');
   const table = String(form.get('table') ?? '').trim().slice(0, 20) || null;
   const back = String(form.get('back') ?? '');
+  // 'bill': the guests ask for the bill; it needs a table, and works even with the waiter button off
+  const kind = form.get('kind') === 'bill' ? 'bill' : 'waiter';
 
   const menu = await getPublicMenu(slug);
-  // a shop that turned the waiter button off doesn't receive calls from an old link either
-  if (menu && (await getAppSettings(menu.merchant.id)).menu.waiterCall && (await hasFeature(menu.merchant.id, 'orders'))) {
-    await createWaiterCall(menu.merchant.id, menu.branch.id, table);
+  if (menu && (await hasFeature(menu.merchant.id, 'orders'))) {
+    if (kind === 'bill') {
+      if (table) await createWaiterCall(menu.merchant.id, menu.branch.id, table, 'bill');
+    } else if ((await getAppSettings(menu.merchant.id)).menu.waiterCall) {
+      // a shop that turned the waiter button off doesn't receive calls from an old link either
+      await createWaiterCall(menu.merchant.id, menu.branch.id, table);
+    }
   }
 
   const target = back.startsWith('/m/') ? back : `/m/${encodeURIComponent(slug)}`;
-  return NextResponse.redirect(new URL(`${target}${target.includes('?') ? '&' : '?'}waiter=1`, request.url), 303);
+  return NextResponse.redirect(new URL(`${target}${target.includes('?') ? '&' : '?'}${kind}=1`, request.url), 303);
 }

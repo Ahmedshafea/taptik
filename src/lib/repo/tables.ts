@@ -37,33 +37,37 @@ export async function saveBranchTables(merchantId: string, branchId: string, lab
   ]);
 }
 
+/** 'waiter': come to the table; 'bill': bring the bill. */
+export type WaiterCallKind = 'waiter' | 'bill';
+
 export async function createWaiterCall(
   merchantId: string,
   branchId: string,
-  tableLabel: string | null
+  tableLabel: string | null,
+  kind: WaiterCallKind = 'waiter'
 ): Promise<void> {
-  // one open call per table, and no more than one every two minutes
+  // one open call of each kind per table, and no more than one every two minutes
   const recent = await one<{ id: string }>(
     `select id from waiter_calls
-      where merchant_id = ? and branch_id = ? and status = 'open'
+      where merchant_id = ? and branch_id = ? and status = 'open' and kind = ?
         and coalesce(table_label, '') = coalesce(?, '')
         and created_at >= ?
       limit 1`,
-    [merchantId, branchId, tableLabel, new Date(Date.now() - 120_000).toISOString()]
+    [merchantId, branchId, kind, tableLabel, new Date(Date.now() - 120_000).toISOString()]
   );
   if (recent) return;
   await run(
-    'insert into waiter_calls (id, merchant_id, branch_id, table_label, status, created_at) values (?, ?, ?, ?, ?, ?)',
-    [newId(), merchantId, branchId, tableLabel, 'open', ts()]
+    'insert into waiter_calls (id, merchant_id, branch_id, table_label, status, kind, created_at) values (?, ?, ?, ?, ?, ?, ?)',
+    [newId(), merchantId, branchId, tableLabel, 'open', kind, ts()]
   );
 }
 
 export async function listOpenWaiterCalls(
   merchantId: string,
   branchId?: string | null
-): Promise<{ id: string; table_label: string | null; created_at: string; branch_name: string }[]> {
+): Promise<{ id: string; table_label: string | null; created_at: string; branch_name: string; branch_id: string; kind: WaiterCallKind }[]> {
   const rows = await all<Record<string, unknown>>(
-    `select w.id, w.table_label, w.created_at, b.name as branch_name
+    `select w.id, w.table_label, w.created_at, w.kind, w.branch_id, b.name as branch_name
        from waiter_calls w join branches b on b.id = w.branch_id
       where w.merchant_id = ? and w.status = 'open' and w.created_at >= ? ${branchId ? 'and w.branch_id = ?' : ''}
       order by w.created_at desc limit 20`,
@@ -75,6 +79,8 @@ export async function listOpenWaiterCalls(
     table_label: (row.table_label as string) ?? null,
     created_at: String(row.created_at),
     branch_name: String(row.branch_name),
+    branch_id: String(row.branch_id),
+    kind: row.kind === 'bill' ? 'bill' : 'waiter',
   }));
 }
 

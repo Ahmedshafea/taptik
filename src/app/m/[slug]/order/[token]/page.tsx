@@ -24,7 +24,7 @@ export default async function OrderStatusPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
-  searchParams: Promise<{ waiter?: string; added?: string; split?: string }>;
+  searchParams: Promise<{ waiter?: string; bill?: string; added?: string; split?: string }>;
 }) {
   const { slug, token } = await params;
   const order = await getPublicOrder(slug, token);
@@ -41,6 +41,7 @@ export default async function OrderStatusPage({
   const tReceipt = await getTranslations('receipt');
   const query = await searchParams;
   const waiterSent = query.waiter === '1';
+  const billSent = query.bill === '1';
   // what this page just did: the items went onto this order, or this is a new order
   // while another one of the guest's is already in the kitchen
   const itemsAdded = query.added === '1';
@@ -272,6 +273,34 @@ export default async function OrderStatusPage({
               {waiterSent ? t('waiterSent') : t('callWaiter')}
             </button>
           </form>
+        ) : null}
+        {order.mode === 'dine_in' && order.table_label && status !== 'cancelled' ? (
+          order.paid_at ? (
+            <p
+              className="no-print mt-3 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold"
+              style={{ backgroundColor: theme.menu.accent, color: brand }}
+              data-testid="bill-paid"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {t('billPaid')}
+            </p>
+          ) : (
+            <form action="/api/waiter-call" method="post" className="no-print mt-2">
+              <input type="hidden" name="slug" value={slug} />
+              <input type="hidden" name="kind" value="bill" />
+              <input type="hidden" name="table" value={order.table_label} />
+              <input type="hidden" name="back" value={`/m/${slug}/order/${token}`} />
+              <button
+                type="submit"
+                data-testid="request-bill"
+                className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold"
+                style={{ backgroundColor: brand, color: onBrand(brand) }}
+              >
+                <Receipt className="h-4 w-4" />
+                {billSent ? t('billRequested') : t('requestBill')}
+              </button>
+            </form>
+          )
         ) : null}
       </div>
 

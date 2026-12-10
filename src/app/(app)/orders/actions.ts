@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireApp } from '@/lib/auth';
-import { resolveWaiterCall, setOrderStatus } from '@/lib/repo';
+import { closeTableBill, PAYMENT_METHODS, RepoError, resolveWaiterCall, setOrderStatus, type PaymentMethod } from '@/lib/repo';
+import { redirect } from 'next/navigation';
 import type { OrderStatus } from '@/lib/types';
 
 const STATUSES: OrderStatus[] = ['new', 'preparing', 'ready', 'served', 'cancelled'];
@@ -29,4 +30,35 @@ export async function resolveWaiterAction(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '');
   if (id) await resolveWaiterCall(staff.merchant_id, id, branchScopeFor(staff));
   revalidatePath('/orders');
+}
+
+/**
+ * The guests paid: the orders shown on the table's bill are closed. Owners,
+ * managers and cashiers can close a bill; a cashier only in their own branch.
+ */
+export async function closeTableBillAction(formData: FormData): Promise<void> {
+  const { staff } = await requireApp();
+  const method = String(formData.get('method') ?? '') as PaymentMethod;
+  const tableLabel = String(formData.get('table') ?? '').trim();
+  const branchId = String(formData.get('branch') ?? '');
+  const orderIds = formData.getAll('order').map(String);
+  let msg = 'paid';
+  if (!PAYMENT_METHODS.includes(method) || !tableLabel || !branchId) {
+    msg = 'invalid';
+  } else {
+    try {
+      const closed = await closeTableBill(
+        staff.merchant_id,
+        { branchId, tableLabel, orderIds, method, staffId: staff.id },
+        branchScopeFor(staff)
+      );
+      if (closed === 0) msg = 'alreadyClosed';
+    } catch (error) {
+      if (!(error instanceof RepoError)) throw error;
+      msg = 'invalid';
+    }
+  }
+  revalidatePath('/orders');
+  revalidatePath('/orders/tables');
+  redirect(`/orders/tables?msg=${msg}&table=${encodeURIComponent(tableLabel)}`);
 }

@@ -86,7 +86,8 @@
     "adminTrialShort": "التجربة",
     "adminRoleFull": "مشرف كامل",
     "adminRoleSupport": "دعم فني",
-    "bookings": "الحجوزات"
+    "bookings": "الحجوزات",
+    "tableBills": "حسابات الترابيزات"
   },
   "auth": {
     "loginTitle": "تسجيل الدخول",
@@ -1751,7 +1752,10 @@
     "chargesIncludedNote": "الأسعار شاملة {parts}.",
     "chargesService": "خدمة {rate}%",
     "chargesTax": "ضريبة {rate}%",
-    "chargesAnd": " و"
+    "chargesAnd": " و",
+    "requestBill": "اطلب الحساب",
+    "billRequested": "طلبنا الحساب، حد جاي لك",
+    "billPaid": "الحساب اتدفع. شكراً لزيارتك"
   },
   "orders": {
     "waiterCalls": "نداءات الويتر ({n})",
@@ -1814,7 +1818,12 @@
     "sheetTitle": "كشف طلبات اليوم",
     "sheetCounts": "{live} طلب شغال · {done} خلصوا",
     "updated": "اتضافت أصناف الساعة {time}",
-    "addedItem": "اتضاف"
+    "addedItem": "اتضاف",
+    "billRequest": "ترابيزة {label} طالبة الحساب",
+    "openBill": "افتح الحساب",
+    "tableBillsLink": "حسابات الترابيزات",
+    "paidCash": "اتدفع كاش",
+    "paidCard": "اتدفع كارت"
   },
   "menuSettings": {
     "title": "إعدادات المنيو",
@@ -1944,7 +1953,9 @@
     "service": "خدمة {rate}%",
     "tax": "ضريبة القيمة المضافة {rate}%",
     "includedService": "منها خدمة {rate}%",
-    "includedTax": "منها ضريبة {rate}%"
+    "includedTax": "منها ضريبة {rate}%",
+    "billTitle": "حساب ترابيزة {label}",
+    "billOrders": "طلبات رقم {list}"
   },
   "itemOptions": {
     "title": "خيارات {name}",
@@ -2124,5 +2135,27 @@
     "emailLabel": "الإيميل (اختياري)",
     "emailHint": "لو كتبت إيميلك، هنبعتلك تأكيد الحجز عليه وتقدر تفتح الحجز منه في أي وقت.",
     "printSheet": "اطبع الحجز"
+  },
+  "tableBills": {
+    "title": "حسابات الترابيزات",
+    "subtitle": "كل ترابيزة وطلباتها اللي لسه ما اتدفعتش، في حساب واحد.",
+    "empty": "مفيش ترابيزة عليها حساب مفتوح.",
+    "emptyHint": "أول ما ترابيزة تطلب من المنيو، حسابها بيظهر هنا.",
+    "table": "ترابيزة {label}",
+    "ordersCount": "{n} طلب",
+    "requested": "طالبين الحساب",
+    "inKitchen": "{n} طلب لسه ما اتقدّمش",
+    "subtotal": "المجموع",
+    "service": "الخدمة",
+    "tax": "ضريبة القيمة المضافة",
+    "includedCharges": "شامل الخدمة والضريبة",
+    "total": "الإجمالي",
+    "print": "اطبع الحساب",
+    "payCash": "اتدفع كاش",
+    "payCard": "اتدفع كارت",
+    "msgPaid": "اتقفل حساب ترابيزة {table}.",
+    "msgAlreadyClosed": "حساب ترابيزة {table} كان اتقفل قبل كده.",
+    "msgInvalid": "مقدرناش نقفل الحساب. افتح الصفحة تاني وجرّب.",
+    "backToOrders": "لوحة الطلبات"
   }
 }
