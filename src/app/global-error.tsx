@@ -1,10 +1,17 @@
 'use client';
 
+import { useEffect } from 'react';
+import { reportClientError } from '@/lib/report-client-error';
+
 /**
  * Last resort when the root layout itself fails: no translations or styles are
  * loaded here, so the text is in both languages and the styling is inline.
  */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    reportClientError(error, 'global-error');
+  }, [error]);
+
   return (
     <html lang="ar" dir="rtl">
       <body style={{ margin: 0, fontFamily: 'system-ui, sans-serif', background: '#f6f8f7', color: '#1f2a28' }}>

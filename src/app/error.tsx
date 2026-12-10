@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { reportClientError } from '@/lib/report-client-error';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
@@ -11,6 +12,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   useEffect(() => {
     // the digest matches the line in the server logs
     console.error('page error', error.digest ?? '', error);
+    reportClientError(error, 'error-boundary');
   }, [error]);
 
   return (
