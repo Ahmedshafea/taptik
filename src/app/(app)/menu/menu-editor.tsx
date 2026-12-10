@@ -147,7 +147,6 @@ function SectionRow({ section }: { section: MenuSectionWithItems }) {
 
 export function AddSectionForm() {
   const t = useTranslations('menu');
-  const tCommon = useTranslations('common');
   const [state, formAction, pending] = useActionState(addSectionAction, EMPTY);
 
   return (

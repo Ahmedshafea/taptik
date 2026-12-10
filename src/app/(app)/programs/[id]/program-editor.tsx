@@ -45,7 +45,7 @@ export function ProgramEditor({
   const [rewardTitle, setRewardTitle] = useState(program.reward_title ?? '');
   const [stampsRequired, setStampsRequired] = useState(String(program.stamps_required ?? 8));
   const [currencyPer, setCurrencyPer] = useState(String(program.currency_per_point ?? 1));
-  const [rewardCost, setRewardCost] = useState(String(program.reward_cost_points ?? 100));
+  const [rewardCost] = useState(String(program.reward_cost_points ?? 100));
   const [terms, setTerms] = useState(program.terms ?? '');
   const [background, setBackground] = useState(program.background_color || '#0f172a');
   const [textColor, setTextColor] = useState(program.text_color || '#ffffff');

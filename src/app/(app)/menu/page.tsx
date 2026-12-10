@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { ExternalLink, Download, Plus, QrCode } from 'lucide-react';
+import { Download, Plus, QrCode } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { listBranches, listMenu, menuUrlFor } from '@/lib/repo';
-import { CopyButton } from '@/components/copy-button';
 import { AddSectionForm, MenuEditor } from './menu-editor';
 import { MenuTabs } from './tabs';
 
@@ -12,7 +11,6 @@ export const dynamic = 'force-dynamic';
 export default async function MenuPage() {
   const { merchant } = await requireRole(['owner', 'manager']);
   const t = await getTranslations('menu');
-  const tCommon = await getTranslations('common');
 
   const [sections, branches] = await Promise.all([listMenu(merchant.id), listBranches(merchant.id)]);
   const urls = new Map<string, string>();

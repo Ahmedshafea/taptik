@@ -2,7 +2,7 @@
 
 import { isMenuIcon, menuIcon } from '@/lib/menu-icons';
 import { formatMoney } from '@/lib/format';
-import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useActionState, useEffect, useMemo, useState } from 'react';
 import { isValidPhone, phonePlaceholder } from '@/lib/phone';
 import { DEFAULT_MENU_TEMPLATE, menuTemplateById, ordinalAr, type MenuTemplate } from '@/lib/menu-templates';
 import { useTranslations } from 'next-intl';
@@ -104,7 +104,6 @@ export function MenuOrder({
   const [wantsCard, setWantsCard] = useState(false);
   const [table, setTable] = useState(initialTable);
   const [query, setQuery] = useState('');
-  const [searching, setSearching] = useState(false);
   // 'all' lists every item; a category pill shows only that category
   const [category, setCategory] = useState<string>('all');
   const [branchesOpen, setBranchesOpen] = useState(false);

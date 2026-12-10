@@ -44,6 +44,11 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Lint and types
+        run: |
+          npm run lint
+          npx tsc --noEmit
+
       - name: Database
         run: |
           # the roles a Supabase database has, which the migrations grant to and revoke from

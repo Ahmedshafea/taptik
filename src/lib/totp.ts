@@ -80,7 +80,7 @@ export function newRecoveryCodes(): { plain: string[]; stored: string } {
 }
 
 /** Returns the stored list without the used code, or null when the code matches none. */
-export function useRecoveryCode(stored: string | null, code: string): string | null {
+export function consumeRecoveryCode(stored: string | null, code: string): string | null {
   let list: string[] = [];
   try {
     list = JSON.parse(stored || '[]');

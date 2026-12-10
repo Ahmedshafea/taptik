@@ -1,10 +1,9 @@
 'use client';
 
-import { useActionState, useEffect } from 'react';
+import { useActionState } from 'react';
 import { useTranslations } from 'next-intl';
 import { saveLink, type AdminState } from '../actions';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { SubmitButton } from '@/components/submit-button';
 
 const selectClass =

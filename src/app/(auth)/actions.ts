@@ -14,7 +14,6 @@ import {
   deleteSession,
   deleteSessionsForUser,
   findUserByEmail,
-  findUserById,
   getAppBaseUrl,
   getInviteByToken,
   getStaffByUserId,

@@ -8,6 +8,7 @@
     "build": "node scripts/check-migrations.mjs && next build",
     "start": "next start",
     "test:e2e": "playwright test",
+    "lint": "eslint src tests",
     "db:migrate": "node scripts/migrate.mjs",
     "db:seed": "node scripts/seed-demo.mjs",
     "typecheck": "tsc --noEmit",
@@ -53,6 +54,7 @@
     "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@opennextjs/cloudflare": "^1.20.20",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.10.0",
@@ -61,6 +63,8 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "postcss": "8.5.34",
     "tailwindcss": "^3.4.17",
     "tailwindcss-animate": "^1.0.7",

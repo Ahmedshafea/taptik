@@ -9,7 +9,6 @@ export const dynamic = 'force-dynamic';
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string; reset?: string; wait?: string }> }) {
   const t = await getTranslations('auth');
-  const tErrors = await getTranslations('errors');
   const { error, next, reset, wait } = await searchParams;
 
   const user = await currentUser();

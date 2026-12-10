@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { CalendarCheck, CheckCircle2, Clock, MapPin, Phone, Users } from 'lucide-react';
 import { getMerchantTheme, getPublicBooking, getPublicMenu } from '@/lib/repo';
-import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
+import { brandColorFor, isBrandColor } from '@/lib/brand';
 import { menuThemeCss, themeById } from '@/lib/themes';
 import { clock12 } from '@/lib/hours';
 import { maskPhone } from '@/lib/security';

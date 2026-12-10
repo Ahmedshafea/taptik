@@ -857,17 +857,6 @@ export async function createCard(merchantId: string, customerId: string, program
   return mapCard(created as Record<string, unknown>);
 }
 
-async function loadCard(merchantId: string, cardId: string): Promise<Card> {
-  const row = await one<Record<string, unknown>>('select * from cards where id = ? and merchant_id = ?', [
-    cardId,
-    merchantId,
-  ]);
-  if (!row) throw new RepoError('card_not_found');
-  const card = mapCard(row);
-  if (card.status !== 'active') throw new RepoError('card_not_active');
-  return card;
-}
-
 export interface EarnResult {
   points: number;
   stamps: number;

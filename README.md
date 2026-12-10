@@ -301,6 +301,7 @@ Node.js 20 or newer (built and tested on Node 22). Windows, macOS or Linux. No b
 | `npm run db:migrate` | applies `db/migrations/*.sql` to `data/app.db` (idempotent) |
 | `npm run db:seed` | optional demo merchant, branches, customers, cards, logins |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | ESLint with Next's rules on `src` and `tests` (also run on GitHub before the E2E tests) |
 | `npm run test:e2e` | end-to-end checks in `tests/e2e` against a running build; needs `DATABASE_URL` (the app's database, migrated and seeded) and `E2E_BASE_URL` (default <http://localhost:3000>). GitHub runs them on every push to main (`.github/workflows/e2e.yml`); set `APP_DATABASE_URL` (the restricted `menuos_app` role) to also run the row level security check |
 | `npm run digest` | writes yesterday's digest for every shop (and emails it when a Resend key is set); the app must be running |
 | `npm run digest -- 2026-12-05` | the same for one day, forcing a re-run |

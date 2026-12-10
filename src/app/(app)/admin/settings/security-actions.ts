@@ -18,7 +18,7 @@ import {
   setTotpPending,
   updatePlatformAdmin,
 } from '@/lib/repo';
-import { newRecoveryCodes, newTotpSecret, useRecoveryCode, verifyTotp } from '@/lib/totp';
+import { newRecoveryCodes, newTotpSecret, consumeRecoveryCode, verifyTotp } from '@/lib/totp';
 
 function back(msg: string): never {
   revalidatePath('/admin/settings');
@@ -55,7 +55,7 @@ export async function disableTotpAction(formData: FormData): Promise<void> {
   const { user } = await requirePlatformAdmin();
   const current = await getUserTotp(user.id);
   const code = String(formData.get('code') ?? '');
-  const ok = current?.secret && (verifyTotp(current.secret, code) || useRecoveryCode(current.recovery, code) !== null);
+  const ok = current?.secret && (verifyTotp(current.secret, code) || consumeRecoveryCode(current.recovery, code) !== null);
   if (!ok) back('totp_wrong');
   await disableTotp(user.id);
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'totp_off' });

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { CalendarCheck, MapPin } from 'lucide-react';
 import { bookingLoad, getAppSettings, getMerchantTheme, getPublicMenu } from '@/lib/repo';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
@@ -30,7 +30,6 @@ export default async function BookTablePage({ params }: { params: Promise<{ slug
   if (!menu) notFound();
 
   const t = await getTranslations('publicBooking');
-  const locale = (await getLocale()) === 'en' ? 'en' : 'ar';
   const theme = themeById(await getMerchantTheme(menu.merchant.id));
   const settings = await getAppSettings(menu.merchant.id);
   const plan = await getEntitlement(menu.merchant.id);

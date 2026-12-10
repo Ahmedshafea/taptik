@@ -10,7 +10,7 @@ import {
 } from '@/lib/repo';
 import { cookieSecure, homeForStaff, SESSION_COOKIE } from '@/lib/auth';
 import { clientIp, safeNextPath } from '@/lib/security';
-import { useRecoveryCode, verifyTotp } from '@/lib/totp';
+import { consumeRecoveryCode, verifyTotp } from '@/lib/totp';
 import { hit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
   let ok = verifyTotp(totp.secret, code);
   if (!ok && code.replace(/\s/g, '').length > 6) {
-    const left = useRecoveryCode(totp.recovery, code);
+    const left = consumeRecoveryCode(totp.recovery, code);
     if (left !== null) {
       await setTotpRecovery(challenge.user_id, left);
       ok = true;

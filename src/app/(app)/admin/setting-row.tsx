@@ -80,7 +80,6 @@ export function SettingRow({
 
 export function AddSettingForm() {
   const t = useTranslations('admin');
-  const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
   const [state, formAction] = useActionState<AdminState, FormData>(saveSetting, {});
 
