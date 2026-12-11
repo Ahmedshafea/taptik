@@ -83,7 +83,13 @@ export function MobileNav({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-2 py-3" onClick={() => setOpen(false)}>
+            <div
+              className="flex-1 overflow-y-auto px-2 py-3"
+              // close on a link only: a tap on a section's arrow opens its list and keeps the drawer
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest('a')) setOpen(false);
+              }}
+            >
               <NavLinks sections={sections} />
               {adminSections.length > 0 ? (
                 <div className="mt-3 border-t border-border/60 pt-2">

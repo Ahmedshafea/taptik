@@ -1285,3 +1285,25 @@ test.describe('offers on the table bill', () => {
     }
   });
 });
+
+test.describe('phone navigation', () => {
+  test('the More drawer opens a section with an arrow, then goes to a page in it', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    await signIn(page, DEMO.owner, DEMO.password);
+    await page.goto('/orders');
+    await page.getByRole('button', { name: 'المزيد' }).last().tap();
+    const drawer = page.getByRole('dialog');
+    // the arrow opens the section's list and the drawer stays
+    await drawer.getByRole('button', { name: 'المنيو' }).tap();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'المنيو' })).toHaveAttribute('aria-expanded', 'true');
+    // a link inside it goes there and closes the drawer
+    const link = drawer.locator('a[href^="/menu"]').first();
+    const href = (await link.getAttribute('href'))!;
+    await link.tap();
+    await page.waitForURL((url) => url.pathname === href);
+    await expect(drawer).toHaveCount(0);
+    await context.close();
+  });
+});
