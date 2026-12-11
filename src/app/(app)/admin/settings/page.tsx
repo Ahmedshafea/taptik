@@ -12,6 +12,7 @@ import { getPaymobConfig } from '@/lib/billing/paymob';
 import { publicBase } from '@/lib/billing/service';
 import { CopyButton } from '@/components/copy-button';
 import { ReadySubmit } from '@/components/ready-submit';
+import { canEncryptSettings, settingsEncryptionRequired } from '@/lib/secret-box';
 import { BILLING_KEYS, getBillingConfig } from '@/lib/platform-config';
 import { DEFAULT_PRODUCT, getProduct } from '@/lib/product';
 import { getContact } from '@/lib/contact';
@@ -75,6 +76,11 @@ export default async function AdminSettingsPage({
         <h1 className="page-title">{t('settingsTitle')}</h1>
         <p className="page-subtitle">{t('settingsSubtitle')}</p>
       </div>
+      {settingsEncryptionRequired() && !canEncryptSettings() ? (
+        <p role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive" data-testid="no-encryption-key">
+          {t('noEncryptionKey')}
+        </p>
+      ) : null}
 
       <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" data-testid="settings-tabs">
         {(full ? TABS : (['security'] as const)).map((key) => (

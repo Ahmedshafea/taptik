@@ -1040,7 +1040,8 @@
     "paymobResponse": "استجابة المعاملة (Transaction response callback)",
     "paymob_bad_secret": "ده مش شكل المفتاح السري. المفتاح السري بيبدأ بـ egy_sk_. اتأكد إنك ما بدلتش بينه وبين العام.",
     "paymob_bad_public": "ده مش شكل المفتاح العام. المفتاح العام بيبدأ بـ egy_pk_.",
-    "paymob_bad_integration": "رقم التكامل لازم يبقى أرقام بس، زي 6100106."
+    "paymob_bad_integration": "رقم التكامل لازم يبقى أرقام بس، زي 6100106.",
+    "noEncryptionKey": "مفتاح التشفير SETTINGS_ENCRYPTION_KEY مش متضاف على Vercel، فحفظ كلمات السر والمفاتيح متوقف لحد ما يتضاف. ضيفه من إعدادات المشروع على Vercel (32 حرف أو أكتر) واعمل Redeploy."
   },
   "programs": {
     "title": "برامج الولاء",

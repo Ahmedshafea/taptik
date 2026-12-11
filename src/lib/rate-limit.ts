@@ -5,9 +5,51 @@ import { one, run } from './db';
  * instance (and every cold start on Vercel) sees the same counts. Each check is
  * one atomic upsert. Counts are per key (IP, IP+email, IP+shop...).
  *
- * If the database can't be reached the request is let through: the action
- * behind it needs the database too, so it fails on its own.
+ * If the database can't be reached:
+ * - sign-in, password reset, sign-up and anything that sends email are refused
+ *   for a minute (fail closed), so an outage is never a window for guessing
+ *   passwords or flooding mail;
+ * - everything else (orders, waiter calls, QR, icons...) is counted in this
+ *   server's memory with the same limits, instead of being let through.
  */
+
+/** Buckets that refuse when the counts can't be read. */
+const FAIL_CLOSED = new Set(['login-account', 'login-ip', 'login-2fa', 'reset', 'signup', 'invite', 'booking-email', 'booking-email-shop', 'booking-email-all']);
+const OUTAGE_RETRY_S = 60;
+
+type MemoryRow = { windowStart: number; windowCount: number; dayStart: number; dayCount: number; failures: number; failureStart: number; blockedUntil: number };
+const MEMORY_MAX_KEYS = 5000;
+const memoryStore = globalThis as typeof globalThis & { __rateLimitMemory?: Map<string, MemoryRow> };
+
+function memoryRow(id: string, now: number): MemoryRow {
+  const map = (memoryStore.__rateLimitMemory ??= new Map());
+  let row = map.get(id);
+  if (!row) {
+    if (map.size >= MEMORY_MAX_KEYS) map.delete(map.keys().next().value as string); // oldest first
+    row = { windowStart: now, windowCount: 0, dayStart: now, dayCount: 0, failures: 0, failureStart: now, blockedUntil: 0 };
+    map.set(id, row);
+  }
+  return row;
+}
+
+/** The same counting as the database, in this server's memory, while the database is down. */
+function memoryHit(id: string, options: LimitOptions, now: number): LimitResult {
+  const row = memoryRow(id, now);
+  if (now - row.windowStart >= options.windowMs) {
+    row.windowStart = now;
+    row.windowCount = 0;
+  }
+  if (now - row.dayStart >= DAY_MS) {
+    row.dayStart = now;
+    row.dayCount = 0;
+  }
+  row.windowCount += 1;
+  row.dayCount += 1;
+  if (row.blockedUntil > now) return { ok: false, retryAfter: seconds(row.blockedUntil - now) };
+  if (row.windowCount > options.max) return { ok: false, retryAfter: seconds(row.windowStart + options.windowMs - now) };
+  if (options.dayMax && row.dayCount > options.dayMax) return { ok: false, retryAfter: seconds(row.dayStart + DAY_MS - now) };
+  return { ok: true };
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -59,8 +101,9 @@ export async function hit(bucket: string, key: string, options: LimitOptions): P
       ]
     );
   } catch (error) {
-    console.error('rate limit unavailable', (error as Error).message);
-    return { ok: true };
+    console.error('rate limit unavailable', bucket, (error as Error).message);
+    if (FAIL_CLOSED.has(bucket)) return { ok: false, retryAfter: OUTAGE_RETRY_S };
+    return memoryHit(`${bucket}:${key}`, options, now);
   }
   sweep(now);
   if (!row) return { ok: true };
@@ -76,8 +119,12 @@ export async function blockedFor(bucket: string, key: string): Promise<number> {
     const row = await one<{ blocked_until: number }>('select blocked_until from rate_limits where key = ?', [`${bucket}:${key}`]);
     const left = (row?.blocked_until ?? 0) - Date.now();
     return left > 0 ? Math.ceil(left / 1000) : 0;
-  } catch {
-    return 0;
+  } catch (error) {
+    console.error('rate limit unavailable', bucket, (error as Error).message);
+    // a block recorded in memory during an outage still holds; a sign-in bucket refuses
+    const left = (memoryStore.__rateLimitMemory?.get(`${bucket}:${key}`)?.blockedUntil ?? 0) - Date.now();
+    if (left > 0) return Math.ceil(left / 1000);
+    return FAIL_CLOSED.has(bucket) ? OUTAGE_RETRY_S : 0;
   }
 }
 
@@ -115,8 +162,21 @@ export async function registerFailure(
     }
     return { delayMs: Math.min(1500, 150 * 2 ** (failures - 1)), blocked: false };
   } catch (error) {
-    console.error('rate limit unavailable', (error as Error).message);
-    return { delayMs: 0, blocked: false };
+    console.error('rate limit unavailable', bucket, (error as Error).message);
+    // count the failure in memory, so repeated wrong passwords still lead to a block
+    const row = memoryRow(`${bucket}:${key}`, now);
+    if (now - row.failureStart >= options.spanMs) {
+      row.failureStart = now;
+      row.failures = 0;
+    }
+    row.failures += 1;
+    if (row.failures >= options.threshold) {
+      row.blockedUntil = now + options.blockMs;
+      row.failures = 0;
+      row.failureStart = now;
+      return { delayMs: 0, blocked: true };
+    }
+    return { delayMs: Math.min(1500, 150 * 2 ** (row.failures - 1)), blocked: false };
   }
 }
 

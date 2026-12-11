@@ -8,9 +8,11 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
  * the database, so a copy of the database or a backup does not reveal them. Any
  * string of 32+ characters works; it is turned into a 256-bit key with SHA-256.
  *
- * Without the key the app behaves as before: values are stored as typed. A value
- * that is already encrypted cannot be read without the key, so keep the key: if
- * it is lost, the secrets have to be typed in again in the platform settings.
+ * On a deployed copy (any Vercel deployment, or REQUIRE_SETTINGS_ENCRYPTION=1) a
+ * secret is never stored without the key: the save fails instead. Only a local
+ * copy stores secrets as typed when no key is set. A value that is already
+ * encrypted cannot be read without the key, so keep the key: if it is lost, the
+ * secrets have to be typed in again in the platform settings.
  *
  * Stored form: enc:v1:<iv>:<tag>:<ciphertext>, each part base64url (AES-256-GCM).
  */
@@ -46,14 +48,34 @@ export function canEncryptSettings(): boolean {
   return encryptionKey() !== null;
 }
 
+/** A deployed copy must encrypt secrets; only a local copy may keep them as typed. */
+export function settingsEncryptionRequired(): boolean {
+  return Boolean(process.env.VERCEL_ENV) || process.env.REQUIRE_SETTINGS_ENCRYPTION === '1';
+}
+
+export class SettingsKeyMissingError extends Error {
+  constructor() {
+    super('SETTINGS_ENCRYPTION_KEY is not set: secrets are not stored unencrypted on a deployed copy');
+    this.name = 'SettingsKeyMissingError';
+  }
+}
+
 export function isEncrypted(value: string | null | undefined): boolean {
   return typeof value === 'string' && value.startsWith(PREFIX);
 }
 
-/** Encrypts when a key is set; otherwise returns the value unchanged. */
+/**
+ * Encrypts with the key. Without one, a local copy returns the value unchanged and
+ * a deployed copy refuses (SettingsKeyMissingError), so no secret lands in the
+ * database as typed.
+ */
 export function sealSetting(plain: string): string {
+  if (plain === '' || isEncrypted(plain)) return plain;
   const key = encryptionKey();
-  if (!key || plain === '' || isEncrypted(plain)) return plain;
+  if (!key) {
+    if (settingsEncryptionRequired()) throw new SettingsKeyMissingError();
+    return plain;
+  }
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);

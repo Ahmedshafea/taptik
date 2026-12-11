@@ -80,7 +80,14 @@ function workerClient(context: WorkerContext): Client {
   return client;
 }
 
-type RequestConnection = { client: Promise<Client>; pending: number; timer?: ReturnType<typeof setTimeout>; done: () => void };
+type RequestConnection = {
+  client: Promise<Client>;
+  pending: number;
+  timer?: ReturnType<typeof setTimeout>;
+  done: () => void;
+  /** queries of the request run one at a time, so a shop query's short transaction never takes in another query */
+  queue: Promise<unknown>;
+};
 const requestConnections = new WeakMap<object, RequestConnection>();
 const CLOSE_AFTER_IDLE_MS = 30;
 
@@ -96,6 +103,7 @@ async function onRequestConnection<T>(context: WorkerContext, fn: (client: Clien
       client: client.connect().then(() => client),
       pending: 0,
       done,
+      queue: Promise.resolve(),
     };
     created.client.catch(() => {
       requestConnections.delete(key);
@@ -107,8 +115,11 @@ async function onRequestConnection<T>(context: WorkerContext, fn: (client: Clien
   const current = entry;
   current.pending += 1;
   if (current.timer) clearTimeout(current.timer);
+  // wait for the queries before this one, whatever their outcome
+  const turn = current.queue.then(async () => fn(await current.client));
+  current.queue = turn.catch(() => undefined);
   try {
-    return await fn(await current.client);
+    return await turn;
   } finally {
     current.pending -= 1;
     if (current.pending === 0) {
@@ -140,9 +151,11 @@ async function onRequestConnection<T>(context: WorkerContext, fn: (client: Clien
  * Where the scope lives: Next keeps one store object per request (the same one
  * through a server action and the render after it, and for a layout and its page).
  * The shop id is kept against that object, so it holds for the whole request
- * whichever component set it. This store is internal to Next (checked on 15.5);
- * if it ever goes away the scope is simply not set and a warning is logged, which
- * is how the app behaved before migration 0020.
+ * whichever component set it. This store is internal to Next (checked on 15.5,
+ * and next is pinned to an exact version in package.json). If it ever goes away,
+ * every query still names its shop itself (the scope is a second wall), the
+ * error is sent to Sentry once per server, and the CI test "the shop scope is
+ * applied" (/api/health/scope) fails before such an update is merged.
  */
 const ADMIN = Symbol('platform console: never scoped');
 const requestScopes = new WeakMap<object, string | typeof ADMIN>();
@@ -169,7 +182,10 @@ export function enterShopScope(merchantId: string | null): void {
   if (!store) {
     if (merchantId && !warnedNoStore && process.env.NODE_ENV === 'production') {
       warnedNoStore = true;
-      console.warn('[db] no request store: shop scope not applied');
+      const message = '[db] no request store: shop scope not applied (Next internal changed?)';
+      console.error(message);
+      // to Sentry as an error, not just a log line, so it is seen at once
+      void import('@sentry/nextjs').then((Sentry) => Sentry.captureMessage(message, 'error')).catch(() => undefined);
     }
     return;
   }
@@ -260,21 +276,36 @@ async function query<T>(runner: Runner, sql: string, params: SqlValue[]): Promis
   return result.rows as T[];
 }
 
-export async function all<T = Record<string, unknown>>(sql: string, params: SqlValue[] = []): Promise<T[]> {
-  const context = workerContext();
-  if (context) return onRequestConnection(context, (client) => query<T>(client, sql, params));
-  const merchantId = scopedMerchant();
-  if (!merchantId) return query<T>(pool(), sql, params);
-  // a shop's query: its own short transaction, so the setting never outlives it
-  const client = await pool().connect();
+/** A shop's query in its own short transaction on the given connection, so the setting never outlives it. */
+async function scopedQuery<T>(client: PoolClient | Client, merchantId: string, sql: string, params: SqlValue[]): Promise<T[]> {
   try {
     await client.query(beginFor(merchantId));
     const rows = await query<T>(client, sql, params);
     await client.query('COMMIT');
+    if (menuWritesInTx.has(client)) {
+      menuWritesInTx.delete(client);
+      clearMenuCache();
+    }
     return rows;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;
+  }
+}
+
+export async function all<T = Record<string, unknown>>(sql: string, params: SqlValue[] = []): Promise<T[]> {
+  const merchantId = scopedMerchant();
+  const context = workerContext();
+  if (context) {
+    // Workers: the request's own connection; a shop's query gets the same short transaction as on Vercel
+    return onRequestConnection(context, (client) =>
+      merchantId ? scopedQuery<T>(client, merchantId, sql, params) : query<T>(client, sql, params)
+    );
+  }
+  if (!merchantId) return query<T>(pool(), sql, params);
+  const client = await pool().connect();
+  try {
+    return await scopedQuery<T>(client, merchantId, sql, params);
   } finally {
     client.release();
   }
@@ -305,9 +336,13 @@ export async function withTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>
     const client = workerClient(context);
     await client.connect();
     try {
-      await client.query('BEGIN');
+      await client.query(beginFor(scopedMerchant()));
       const result = await fn(client);
       await client.query('COMMIT');
+      if (menuWritesInTx.has(client)) {
+        menuWritesInTx.delete(client);
+        clearMenuCache();
+      }
       return result;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);

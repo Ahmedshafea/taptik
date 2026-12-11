@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { productName, productTagline } from '@/lib/product';
@@ -30,6 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Reading the request headers renders every page per request. The CSP nonce
+  // (src/middleware.ts) is new on every request, and a page built ahead of time
+  // would carry scripts without it, which the browser would refuse to run.
+  await headers();
   const locale = await getLocale();
   const messages = await getMessages();
   const tCommon = await getTranslations('common');

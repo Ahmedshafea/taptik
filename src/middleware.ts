@@ -28,6 +28,48 @@ const PROTECTED_PREFIXES = [
 const SESSION_COOKIE = 'loyalty_session';
 
 /**
+ * Content-Security-Policy with a nonce made for this request. Next.js puts the
+ * nonce on every script it writes into the page, so 'unsafe-inline' is no longer
+ * needed for scripts: an injected <script> without the nonce does not run.
+ * 'strict-dynamic' lets those scripts load the app's chunks; 'self' and
+ * 'unsafe-inline' after it are only for old browsers that ignore nonces (modern
+ * ones drop them once a nonce is present). Styles keep 'unsafe-inline' for style
+ * attributes. Only the production build sends it: the dev server needs eval.
+ * Every page must be rendered per request for this (see the root layout).
+ */
+function contentSecurityPolicy(nonce: string): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline'`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "media-src 'self' data:",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    // the subscription payment redirect posts to Paymob
+    "form-action 'self' https://*.paymob.com",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+function withPolicy(request: NextRequest): NextResponse {
+  if (process.env.NODE_ENV !== 'production') return NextResponse.next();
+  const nonce = btoa(crypto.randomUUID());
+  const policy = contentSecurityPolicy(nonce);
+  // Next reads the nonce from the request's policy header while rendering
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('content-security-policy', policy);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set('Content-Security-Policy', policy);
+  return response;
+}
+
+/**
  * Cheap gate: no session cookie means no dashboard. The real checks (session
  * validity, role, tenant) happen on the server in src/lib/auth.ts.
  */
@@ -43,7 +85,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return NextResponse.next();
+  return withPolicy(request);
 }
 
 export const config = {

@@ -1040,7 +1040,8 @@
     "paymobResponse": "Transaction response callback",
     "paymob_bad_secret": "That does not look like the secret key, which starts with egy_sk_. Check it was not swapped with the public key.",
     "paymob_bad_public": "That does not look like the public key, which starts with egy_pk_.",
-    "paymob_bad_integration": "The integration ID must be digits only, like 6100106."
+    "paymob_bad_integration": "The integration ID must be digits only, like 6100106.",
+    "noEncryptionKey": "SETTINGS_ENCRYPTION_KEY is not set on Vercel, so saving passwords and keys is stopped until it is. Add it in the Vercel project settings (32+ characters) and redeploy."
   },
   "programs": {
     "title": "Loyalty programs",

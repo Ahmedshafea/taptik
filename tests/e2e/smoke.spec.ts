@@ -546,3 +546,13 @@ test.describe('online payment at signup', () => {
     }
   });
 });
+
+test.describe('shop scope', () => {
+  test('the shop scope is applied to a signed-in request', async ({ page }) => {
+    await signIn(page, DEMO.manager, DEMO.password);
+    const response = await page.request.get('/api/health/scope');
+    test.skip(response.status() === 404, 'E2E_SCOPE_PROBE is not set for this server');
+    const body = await response.json();
+    expect(body.scoped, JSON.stringify(body)).toBe(true);
+  });
+});
