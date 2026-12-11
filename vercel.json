@@ -11,5 +11,10 @@
   ],
   "regions": [
     "fra1"
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "cloudflare": false
+    }
+  }
 }
