@@ -244,6 +244,11 @@ export default async function OrdersPage() {
                             {item.options.map((option) => option.option_name).join(' · ')}
                           </span>
                         ) : null}
+                        {item.discount ? (
+                          <span className="block text-[11px] font-semibold text-red-600" data-testid="order-discount">
+                            {t('lineDiscount', { offer: item.offer_name ?? '', amount: formatMoney(item.discount * item.qty, order.currency ?? merchant.currency, locale) })}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {formatMoney(item.unit_price * item.qty, order.currency ?? merchant.currency, locale)}

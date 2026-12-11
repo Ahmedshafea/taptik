@@ -78,6 +78,11 @@ export async function OrderReceipt({
                 {item.options && item.options.length > 0 ? (
                   <span className="block text-[10px]">{item.options.map((option) => option.option_name).join(' · ')}</span>
                 ) : null}
+                {item.discount ? (
+                  <span className="block text-[10px]" data-testid="receipt-discount">
+                    {t('lineDiscount', { offer: item.offer_name ?? '', amount: money(item.discount * item.qty) })}
+                  </span>
+                ) : null}
               </td>
               <td className="whitespace-nowrap px-1 py-0.5 text-center align-top">×{item.qty}</td>
               <td className="whitespace-nowrap py-0.5 text-end align-top">{money(item.unit_price * item.qty)}</td>

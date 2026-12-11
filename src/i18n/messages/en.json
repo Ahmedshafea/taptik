@@ -96,7 +96,8 @@
     "orderSettings": "Order settings",
     "dashboardTheme": "Dashboard colours",
     "shopDetails": "Shop details",
-    "addons": "Add-ons"
+    "addons": "Add-ons",
+    "offers": "Offers"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -1747,7 +1748,8 @@
     "detailsTab": "Details",
     "linksTab": "Links & QR",
     "linksTitle": "Links and QR codes",
-    "addonsTab": "Add-ons"
+    "addonsTab": "Add-ons",
+    "offersTab": "Offers"
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -1870,7 +1872,9 @@
     "billPaid": "The bill is paid. Thanks for visiting",
     "pickUpTo": "Up to {n}",
     "pickExactly": "Pick {n}",
-    "pickBetween": "Pick {min} to {max}"
+    "pickBetween": "Pick {min} to {max}",
+    "offersTitle": "Offers",
+    "lineDiscount": "{offer} discount: -{amount}"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -1940,7 +1944,8 @@
     "paidCash": "Paid cash",
     "paidCard": "Paid by card",
     "floorLink": "Floor",
-    "optionsInvalid": "An add-on in your order changed or ran out. Open the item on the menu and choose again."
+    "optionsInvalid": "An add-on in your order changed or ran out. Open the item on the menu and choose again.",
+    "lineDiscount": "{offer} discount: -{amount}"
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -2083,7 +2088,8 @@
     "billTitle": "Table {label} bill",
     "billOrders": "Orders {list}",
     "paidCash": "Paid cash",
-    "paidCard": "Paid by card"
+    "paidCard": "Paid by card",
+    "lineDiscount": "{offer} discount: -{amount}"
   },
   "itemOptions": {
     "title": "Options for {name}",
@@ -2429,5 +2435,58 @@
     "whereHint": "Tick a whole section to show it on all its items (including ones added later), or tick single items.",
     "saveWhere": "Save",
     "editGroup": "Edit group"
+  },
+  "offers": {
+    "title": "Offers and discounts",
+    "subtitle": "A percentage or amount off the whole menu, sections or items, on the days and hours you choose. Guests see it in the offers strip with the old price struck through.",
+    "saved": "Saved",
+    "newOffer": "New offer",
+    "create": "Create offer",
+    "save": "Save",
+    "edit": "Edit offer",
+    "empty": "No offers yet.",
+    "name": "Offer name",
+    "namePlaceholder": "e.g. Weekend deal",
+    "kind": "Discount type",
+    "kindPercent": "Percentage %",
+    "kindAmount": "Amount ({currency})",
+    "value": "Value",
+    "startsOn": "From",
+    "endsOn": "Until",
+    "dailyFrom": "Daily from",
+    "dailyTo": "Until",
+    "whenHint": "Leave the dates empty for an open offer and the hours empty for all day. \"22:00 to 02:00\" runs past midnight.",
+    "isActive": "Offer is on",
+    "appliesTo": "Applies to",
+    "scope": {
+      "all": "The whole menu",
+      "sections": "Chosen sections (tick the section)",
+      "items": "Chosen items (tick the item)"
+    },
+    "targetsHint": "For \"sections\" tick the section names; for \"items\" tick the items.",
+    "covers": "On",
+    "coverAll": "The whole menu",
+    "fromTo": "{from} to {to}",
+    "fromDay": "From {day}",
+    "untilDay": "Until {day}",
+    "noEnd": "No end date",
+    "hours": "{from} to {to} daily",
+    "example": "Example: {item} from {before} to {after}",
+    "stop": "Stop",
+    "start": "Start",
+    "delete": "Delete offer",
+    "state": {
+      "live": "Live now",
+      "later_today": "On during its hours",
+      "scheduled": "Not started",
+      "ended": "Ended",
+      "off": "Stopped"
+    },
+    "errors": {
+      "name": "Write the offer name.",
+      "value": "The value must be above zero, and a percentage at most 100%.",
+      "targets": "Tick the sections or items the offer is on.",
+      "dates": "The end date is before the start date."
+    }
   }
 }

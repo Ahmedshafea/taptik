@@ -188,6 +188,11 @@ export default async function OrderStatusPage({
                     {item.options.map((option) => option.option_name).join(' · ')}
                   </span>
                 ) : null}
+                {item.discount ? (
+                  <span className="mt-0.5 block text-[11px] font-semibold text-red-600" data-testid="track-discount">
+                    {t('lineDiscount', { offer: item.offer_name ?? '', amount: formatMoney(item.discount * item.qty, order.currency ?? 'EGP', locale) })}
+                  </span>
+                ) : null}
               </span>
               <span dir="ltr" className="font-semibold">{formatMoney(item.unit_price * item.qty, order.currency ?? 'EGP', locale)}</span>
             </li>

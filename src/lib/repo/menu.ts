@@ -1,6 +1,8 @@
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { libraryGroupsForItems } from './addons';
+import { activeOffers } from './offers';
+import { merchantTimeZone } from '../timezone';
 import { all, newId, one, PUBLIC_MENU_TAG, run } from '../db';
 import type { MenuItem, MenuOptionGroup, MenuSection, MenuSectionWithItems, PublicMenu } from '../types';
 import { overLimit } from '../billing/entitlements';
@@ -421,7 +423,7 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
       logo_url: (branch.logo_url as string) ?? null,
       currency: String(branch.currency),
       country: String(branch.country ?? ''),
-      timezone: String(branch.timezone ?? 'UTC'),
+      timezone: merchantTimeZone({ timezone: (branch.timezone as string) ?? null, country: (branch.country as string) ?? null }),
       phone: (branch.merchant_phone as string) ?? null,
       menu_theme: branch.menu_theme === 'light' ? 'light' : 'dark',
       brand_color: (branch.brand_color as string) ?? null,
@@ -456,6 +458,7 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
     // shown once a few guests have rated, so one early rating does not stand for the shop
     rating: ratingRow && Number(ratingRow.n) >= 3 ? { average: Number(ratingRow.avg ?? 0), count: Number(ratingRow.n) } : null,
     other_branches: siblings,
+    offers: await activeOffers(merchantId),
   };
 }
 

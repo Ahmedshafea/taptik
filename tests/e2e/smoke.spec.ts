@@ -812,3 +812,94 @@ test.describe('add-ons library', () => {
     }
   });
 });
+
+test.describe('offers and discounts', () => {
+  test('a percentage off a section shows on the menu, is charged on the order and shows on the receipt', async ({ page, browser }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id);
+    const item = await withDb(async (db) =>
+      (await db.query<{ id: string; price: number; section_id: string; section: string }>(
+        `select i.id, i.price::float as price, i.section_id, s.name_ar as section
+           from menu_items i join menu_sections s on s.id = i.section_id where i.merchant_id = $1 and i.name_ar = $2 limit 1`,
+        [merchantId, DEMO.item]
+      )).rows[0]!
+    );
+    const saved = await withDb(async (db) => (await db.query<{ app_settings: string }>('select app_settings from merchants where id = $1', [merchantId])).rows[0]!.app_settings);
+    const settings = JSON.parse(saved || '{}');
+    settings.menu = { ...(settings.menu ?? {}), ordersEnabled: true, taxRate: 0, serviceRate: 0 };
+    await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+    const offerName = `خصم اختبار ${Date.now().toString(36)}`;
+
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/offers');
+      const form = page.getByTestId('offer-new');
+      if ((await form.getAttribute('open')) === null) await form.locator('summary').click();
+      await form.locator('input[name=name]').fill(offerName);
+      await form.locator('select[name=kind]').selectOption('percent');
+      await form.locator('input[name=value]').fill('20');
+      await form.locator('input[name=scope][value=sections]').check();
+      // "sections" with nothing ticked is refused
+      await Promise.all([page.waitForURL(/error=targets/), form.getByRole('button', { name: 'اعمل العرض' }).click()]);
+      await expect(page.getByTestId('offer-error')).toBeVisible();
+      const again = page.getByTestId('offer-new');
+      await again.locator('input[name=name]').fill(offerName);
+      await again.locator('input[name=value]').fill('20');
+      await again.locator('input[name=scope][value=sections]').check();
+      await again.locator(`input[name=section_ids][value="${item.section_id}"]`).check();
+      await Promise.all([page.waitForURL(/saved=1/), again.getByRole('button', { name: 'اعمل العرض' }).click()]);
+      const card = page.getByTestId('offer-card').filter({ hasText: offerName });
+      await expect(card).toHaveAttribute('data-state', 'live');
+      await expect(card).toContainText('-20%');
+
+      // the guest sees the offers strip and the struck price
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      const strip = guest.getByTestId('offers-strip');
+      await expect(strip).toContainText(offerName);
+      await expect(strip).toContainText(DEMO.item);
+      const expected = Math.round(item.price * 0.8 * 100) / 100;
+      await guest.getByText(DEMO.item).first().click();
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      const name = guest.locator('input[name=customer_name]');
+      if (await name.isVisible().catch(() => false)) await name.fill('ضيف العرض');
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      await expect(guest.getByTestId('track-discount').first()).toContainText(offerName);
+
+      const line = await withDb(async (db) =>
+        (await db.query<{ id: string; order_id: string; unit_price: number; original_price: number; discount: number; offer_name: string; extras: number }>(
+          `select i.id, i.order_id, i.unit_price::float as unit_price, i.original_price::float as original_price, i.discount::float as discount, i.offer_name,
+                  coalesce((select sum(price_delta) from order_item_options where order_item_id = i.id), 0)::float as extras
+             from order_items i join orders o on o.id = i.order_id
+            where o.merchant_id = $1 and i.item_id = $2 order by o.created_at desc, i.seq desc limit 1`,
+          [merchantId, item.id]
+        )).rows[0]!
+      );
+      expect(line.offer_name).toBe(offerName);
+      expect(line.discount).toBeCloseTo(Math.round(item.price * 0.2 * 100) / 100, 2);
+      // the offer takes off the item's price only; add-ons keep their price
+      expect(line.unit_price).toBeCloseTo(expected + line.extras, 2);
+      expect(line.original_price).toBeCloseTo(item.price + line.extras, 2);
+
+      // the cashier and the receipt show it
+      await page.goto('/orders');
+      await expect(page.getByTestId('order-discount').first()).toContainText(offerName);
+      await page.goto(`/receipt/${line.order_id}`);
+      await expect(page.getByTestId('receipt-discount')).toContainText(offerName);
+
+      // stopped: the menu goes back to the normal price
+      await page.goto('/menu/offers');
+      await Promise.all([page.waitForURL(/saved=1/), page.getByTestId('offer-card').filter({ hasText: offerName }).getByTestId('offer-toggle').click()]);
+      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await expect(guest.getByTestId('offers-strip')).toHaveCount(0);
+      await guest.close();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from offers where merchant_id = $1 and name_ar = $2', [merchantId, offerName]);
+        await db.query(`update orders set status = 'served' where merchant_id = $1 and table_label = '7' and status not in ('served', 'cancelled')`, [merchantId]);
+        await db.query('update merchants set app_settings = $1 where id = $2', [saved, merchantId]);
+      });
+    }
+  });
+});

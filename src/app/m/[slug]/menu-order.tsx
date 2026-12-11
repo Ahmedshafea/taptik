@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import type { MenuItem, MenuOptionGroup, PublicMenu } from '@/lib/types';
 import { pickRange } from '@/lib/addon-picks';
+import { bestOffer, offerBadge, shopClock, type AppliedOffer } from '@/lib/offers';
 import { placeOrderAction, type OrderState } from './order-actions';
 
 
@@ -169,6 +170,22 @@ export function MenuOrder({
     return map;
   }, [items]);
 
+  // offers: checked against the shop's own clock, every minute, with the same rule the order is priced by
+  const [clock, setClock] = useState(() => shopClock(menu.merchant.timezone));
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(shopClock(menu.merchant.timezone)), 60_000);
+    return () => window.clearInterval(timer);
+  }, [menu.merchant.timezone]);
+  const deals = useMemo(() => {
+    const map = new Map<string, AppliedOffer>();
+    for (const item of items) {
+      const applied = bestOffer(item, menu.offers ?? [], clock);
+      if (applied) map.set(item.id, applied);
+    }
+    return map;
+  }, [items, menu.offers, clock]);
+  const priceOf = (item: MenuItem) => deals.get(item.id)?.price ?? item.price;
+
   // A saved cart can hold an item the shop has since marked sold out (it is no
   // longer on the menu) or an option it removed: take those out and say so.
   const [cartTrimmed, setCartTrimmed] = useState(false);
@@ -192,7 +209,7 @@ export function MenuOrder({
     const item = byId.get(itemId);
     if (!item) return 0;
     const extras = line.optionIds.reduce((sum, id) => sum + (optionById.get(id)?.option.price_delta ?? 0), 0);
-    return (item.price + extras) * line.qty;
+    return (priceOf(item) + extras) * line.qty;
   };
   const subtotal = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
   const fee = mode === 'delivery' ? deliveryFee : 0;
@@ -285,7 +302,7 @@ export function MenuOrder({
   };
 
   const sheetExtras = sheetOptions.reduce((sum, id) => sum + (optionById.get(id)?.option.price_delta ?? 0), 0);
-  const sheetTotal = ((sheet?.price ?? 0) + sheetExtras) * sheetQty;
+  const sheetTotal = ((sheet ? priceOf(sheet) : 0) + sheetExtras) * sheetQty;
 
   const confirmSheet = () => {
     if (!sheet) return;
@@ -1060,6 +1077,25 @@ export function MenuOrder({
     </div>
   );
 
+  // the price, and when an offer is on: the old price struck through and the offer's badge
+  const priceTag = (item: MenuItem, className: string, color: string = brand) => {
+    const deal = deals.get(item.id);
+    if (!deal) {
+      return (
+        <span dir="ltr" className={className} style={{ color }}>
+          {money(item.price)}
+        </span>
+      );
+    }
+    return (
+      <span dir="ltr" className="inline-flex shrink-0 flex-wrap items-baseline justify-end gap-x-1.5" data-testid="deal-price">
+        <span className={className} style={{ color }}>{money(deal.price)}</span>
+        <span className={`text-[11px] line-through ${skin.muted}`}>{money(item.price)}</span>
+        <span className="rounded bg-red-600 px-1 py-px text-[10px] font-black text-white">{offerBadge(deal.offer, money)}</span>
+      </span>
+    );
+  };
+
   const cardRow = (item: MenuItem) => (
     <article
       key={item.id}
@@ -1073,7 +1109,7 @@ export function MenuOrder({
           {description(item) ? <p className={`mt-1 line-clamp-2 text-xs leading-relaxed ${skin.muted}`}>{description(item)}</p> : null}
         </div>
         <div className="mt-3 flex items-center justify-between border-t border-[var(--menu-border)] pt-2.5">
-          <span dir="ltr" className="num text-sm font-black" style={{ color: brand }}>{money(item.price)}</span>
+          {priceTag(item, 'num text-sm font-black')}
           {addControl(item)}
         </div>
       </div>
@@ -1092,7 +1128,7 @@ export function MenuOrder({
         {itemExtras(item)}
         <div className="flex items-start justify-between gap-3">
           <h3 className={`${display} text-base font-extrabold leading-snug`}>{name(item)}</h3>
-          <span dir="ltr" className="num shrink-0 text-base font-black" style={{ color: brand }}>{money(item.price)}</span>
+          {priceTag(item, 'num shrink-0 text-base font-black')}
         </div>
         {description(item) ? <p className={`mt-1.5 line-clamp-2 text-xs leading-relaxed ${skin.muted}`}>{description(item)}</p> : null}
         <div className="mt-auto flex justify-end pt-3">{addControl(item, template.id === 'fastfood')}</div>
@@ -1105,7 +1141,7 @@ export function MenuOrder({
       <div className="flex items-baseline gap-3">
         <h3 className={`${display} text-lg font-bold leading-snug`}>{name(item)}</h3>
         <span aria-hidden className="mb-1 flex-1 border-b border-dotted border-[var(--menu-muted)] opacity-50" />
-        <span dir="ltr" className="num shrink-0 text-base font-bold" style={{ color: 'var(--menu-accent)' }}>{money(item.price)}</span>
+        {priceTag(item, 'num shrink-0 text-base font-bold', 'var(--menu-accent)')}
       </div>
       <div className="mt-1 flex items-start justify-between gap-4">
         <div className="min-w-0">
@@ -1157,8 +1193,53 @@ export function MenuOrder({
       </div>
     ) : null;
 
+  // live offers on top: each offer with the items it covers, a tap opens the item
+  const liveOffers = (menu.offers ?? []).filter((offer) => [...deals.values()].some((deal) => deal.offer.id === offer.id));
+  const offersStrip =
+    liveOffers.length && !search ? (
+      <section className={`border border-[var(--menu-border)] bg-[var(--menu-card)] p-4 shadow-sm ${radius}`} data-testid="offers-strip">
+        <h2 className={`${display} flex items-center gap-2 text-lg font-black`}>
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-red-600 text-sm text-white">%</span>
+          {t('offersTitle')}
+        </h2>
+        <div className="mt-3 space-y-3">
+          {liveOffers.map((offer) => {
+            const covered = items.filter((item) => deals.get(item.id)?.offer.id === offer.id);
+            return (
+              <div key={offer.id} data-testid="offer-row">
+                <p className="text-sm font-extrabold">
+                  {locale === 'en' && offer.name_en ? offer.name_en : offer.name_ar}{' '}
+                  <span dir="ltr" className="rounded bg-red-600 px-1.5 py-px text-[11px] font-black text-white">{offerBadge(offer, money)}</span>
+                </p>
+                <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+                  {covered.slice(0, 20).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => openSheet(item)}
+                      className={`flex w-36 shrink-0 flex-col overflow-hidden border border-[var(--menu-border)] bg-[var(--menu-soft)] text-start ${radius}`}
+                    >
+                      {item.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={item.image_url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                      ) : null}
+                      <span className="block p-2">
+                        <span className="line-clamp-1 block text-xs font-extrabold">{name(item)}</span>
+                        <span className="mt-1 block">{priceTag(item, 'num text-sm font-black')}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    ) : null;
+
   const itemsBlock = (
     <div className="space-y-6">
+      {offersStrip}
       {promoBox}
       {groups ? (
         groups.map(({ section, list }, index) => (
@@ -1342,7 +1423,7 @@ export function MenuOrder({
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="text-lg font-black leading-snug">{name(sheet)}</h3>
-                  <span dir="ltr" className="shrink-0 text-base font-black" style={{ color: brand }}>{money(sheet.price)}</span>
+                  {priceTag(sheet, 'shrink-0 text-base font-black')}
                 </div>
                 {description(sheet) ? <p className={`mt-1 text-sm leading-7 ${skin.muted}`}>{description(sheet)}</p> : null}
                 {showPrepTime && sheet.prep_minutes ? (

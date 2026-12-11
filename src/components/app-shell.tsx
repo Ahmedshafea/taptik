@@ -42,6 +42,7 @@ export default async function AppShell({
     { href: '/menu', label: t('menuFull'), icon: 'menu', roles: ['owner', 'manager'] },
     { href: '/menu/items', label: t('items'), icon: 'items', roles: ['owner', 'manager'] },
     { href: '/menu/addons', label: t('addons'), icon: 'items', roles: ['owner', 'manager'] },
+    { href: '/menu/offers', label: t('offers'), icon: 'programs', roles: ['owner', 'manager'] },
     { href: '/menu/design', label: t('menuDesign'), icon: 'menu', roles: ['owner'] },
     { href: '/menu/details', label: t('menuDetails'), icon: 'menu', roles: ['owner'] },
     { href: '/menu/qr', label: t('menuLinks'), icon: 'links', roles: ['owner', 'manager'] },
@@ -72,7 +73,7 @@ export default async function AppShell({
     [
       { key: 'home', label: t('dashboard'), icon: 'dashboard', href: '/dashboard', hrefs: ['/dashboard'] },
       { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/orders/floor', '/orders/tables', '/bookings', '/orders/settings'] },
-      { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/addons', '/menu/design', '/menu/details', '/menu/qr'] },
+      { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/addons', '/menu/offers', '/menu/design', '/menu/details', '/menu/qr'] },
       { key: 'branches', label: t('branches'), icon: 'branches', href: '/branches', hrefs: ['/branches'] },
       { key: 'team', label: t('staff'), icon: 'staff', href: '/staff', hrefs: ['/staff'] },
       {

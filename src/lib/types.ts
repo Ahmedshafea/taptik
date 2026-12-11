@@ -255,6 +255,8 @@ export interface PublicMenu {
   branch: { id: string; name: string; city: string | null; phone: string | null; menu_slug: string; address: string | null };
   rating: { average: number; count: number } | null;
   other_branches: { name: string; city: string | null; menu_slug: string }[];
+  /** switched-on offers; the menu checks their dates and hours with the shop's clock */
+  offers?: import('./offers').MenuOffer[];
   sections: { id: string; name_ar: string; name_en: string | null; icon: string | null; items: MenuItem[] }[];
   loyalty_slug: string | null;
 }
@@ -273,6 +275,10 @@ export interface OrderItem {
   /** true when this line was added to an order that already existed */
   added_later?: boolean;
   options?: { group_name: string; option_name: string; price_delta: number }[];
+  /** per unit before the offer, the discount per unit, and the offer's name (lines with no offer: null, 0, null) */
+  original_price?: number | null;
+  discount?: number;
+  offer_name?: string | null;
 }
 
 export interface Order {

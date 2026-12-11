@@ -3,6 +3,9 @@ import { all, mutate, newId, one, run, selectOne, withTransaction } from '../db'
 import type { MenuOptionGroup, Order, OrderItem, OrderMode, OrderStatus } from '../types';
 import { libraryGroupsForItems } from './addons';
 import { pickRange } from '../addon-picks';
+import { bestOffer, shopClock } from '../offers';
+import { merchantTimeZone } from '../timezone';
+import { activeOffers } from './offers';
 import { decodeSlug } from '../slug';
 import { zonedDayStart } from '../day';
 import { maskPhone } from '../security';
@@ -25,6 +28,9 @@ export function mapOrderItem(row: Record<string, unknown>): OrderItem {
     unit_price: Number(row.unit_price ?? 0),
     qty: Number(row.qty ?? 1),
     added_later: Number(row.added_later ?? 0) === 1,
+    original_price: row.original_price === null || row.original_price === undefined ? null : Number(row.original_price),
+    discount: Number(row.discount ?? 0),
+    offer_name: (row.offer_name as string) ?? null,
   };
 }
 
@@ -198,6 +204,10 @@ export async function priceOrderLines(
     unit_price: number;
     qty: number;
     options: { group_name: string; option_name: string; price_delta: number }[];
+    /** per unit, before the offer (item and add-ons); null when no offer applied */
+    original_price: number | null;
+    discount: number;
+    offer_name: string | null;
   }[]
 > {
   const wanted = items.filter((line) => line.qty > 0 && line.qty <= 50);
@@ -221,6 +231,9 @@ export async function priceOrderLines(
         qty: line.qty,
         option_ids: line.option_ids ?? [],
         options: [] as { group_name: string; option_name: string; price_delta: number }[],
+        original_price: null as number | null,
+        discount: 0,
+        offer_name: null as string | null,
       };
     })
     .filter((line): line is NonNullable<typeof line> => line !== null);
@@ -243,6 +256,13 @@ export async function priceOrderLines(
       where g.merchant_id = ? and g.item_id in (${lines.map(() => '?').join(',')})`,
     [merchantId, ...lines.map((line) => line.item_id)]
   );
+  // the offers live now, by the shop's own clock: the same rule the menu shows
+  const [offers, zone] = await Promise.all([
+    activeOffers(merchantId),
+    one<{ timezone: string | null; country: string | null }>('select timezone, country from merchants where id = ?', [merchantId]),
+  ]);
+  const clock = shopClock(merchantTimeZone(zone));
+  const sectionOf = new Map(itemSections.map((row) => [String(row.id), String(row.section_id)]));
   const library = await libraryGroupsForItems(merchantId, itemSections.map((row) => ({ id: String(row.id), section_id: String(row.section_id) })));
   const groupsFor = (itemId: string): MenuOptionGroup[] => {
     const own = new Map<string, MenuOptionGroup>();
@@ -278,7 +298,16 @@ export async function priceOrderLines(
     // an id that is not an option of this item: an add-on that ran out or was removed after the cart was filled
     if (chosenIds.size > 0) throw new RepoError('orders.optionsInvalid');
     line.options = options;
-    line.unit_price = line.unit_price + options.reduce((sum, option) => sum + option.price_delta, 0);
+    const extras = options.reduce((sum, option) => sum + option.price_delta, 0);
+    // the offer takes off the item's own price, never its add-ons
+    const applied = bestOffer({ id: line.item_id, section_id: sectionOf.get(line.item_id) ?? '', price: line.unit_price }, offers, clock);
+    if (applied) {
+      line.original_price = Math.round((line.unit_price + extras) * 100) / 100;
+      line.discount = applied.discount;
+      line.offer_name = applied.offer.name_ar;
+      line.unit_price = applied.price;
+    }
+    line.unit_price = Math.round((line.unit_price + extras) * 100) / 100;
   }
 
   return lines.map((line) => ({
@@ -288,6 +317,9 @@ export async function priceOrderLines(
     unit_price: line.unit_price,
     qty: line.qty,
     options: line.options,
+    original_price: line.original_price,
+    discount: line.discount,
+    offer_name: line.offer_name,
   }));
 }
 
@@ -353,8 +385,8 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         const orderItemId = newId();
         await mutate(
           tx,
-          `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty, added_later)
-           values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty, added_later, original_price, discount, offer_name)
+           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             orderItemId,
             merchantId,
@@ -365,6 +397,9 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
             line.unit_price,
             line.qty,
             addedLater ? 1 : 0,
+            line.original_price,
+            line.discount,
+            line.offer_name,
           ]
         );
         for (const option of line.options) {

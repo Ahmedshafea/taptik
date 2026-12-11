@@ -1,0 +1,84 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { requireRole } from '@/lib/auth';
+import { createOffer, deleteOffer, setOfferActive, updateOffer, type OfferInput } from '@/lib/repo';
+
+const digits = (value: string) => value.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(',', '.');
+const day = (value: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) ? String(value) : null);
+const clock = (value: FormDataEntryValue | null) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value ?? '')) ? String(value) : null);
+const ids = (formData: FormData, name: string) =>
+  [...new Set(formData.getAll(name).map(String).filter((value) => /^[A-Za-z0-9-]{1,64}$/.test(value)))].slice(0, 500);
+
+function back(code: string, anchor = ''): never {
+  revalidatePath('/menu/offers');
+  revalidatePath('/menu');
+  redirect(`/menu/offers?${code}&at=${Date.now()}${anchor ? `#${anchor}` : ''}`);
+}
+
+/** The form's fields checked: a name, a value above zero (a percentage up to 100), and something to cover. */
+function readOffer(formData: FormData): OfferInput | string {
+  const name = String(formData.get('name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!name) return 'name';
+  const kind = String(formData.get('kind') ?? 'percent') === 'amount' ? 'amount' : 'percent';
+  const value = Math.round(Number(digits(String(formData.get('value') ?? ''))) * 100) / 100;
+  if (!(value > 0) || (kind === 'percent' && value > 100) || value > 100000) return 'value';
+  const scopeRaw = String(formData.get('scope') ?? 'all');
+  const scope = scopeRaw === 'sections' ? 'sections' : scopeRaw === 'items' ? 'items' : 'all';
+  const sectionIds = ids(formData, 'section_ids');
+  const itemIds = ids(formData, 'item_ids');
+  if (scope === 'sections' && sectionIds.length === 0) return 'targets';
+  if (scope === 'items' && itemIds.length === 0) return 'targets';
+  const startsOn = day(formData.get('starts_on'));
+  const endsOn = day(formData.get('ends_on'));
+  if (startsOn && endsOn && endsOn < startsOn) return 'dates';
+  const from = clock(formData.get('daily_from'));
+  const to = clock(formData.get('daily_to'));
+  return {
+    name_ar: name,
+    name_en: String(formData.get('name_en') ?? '').trim().slice(0, 60) || null,
+    kind,
+    value,
+    scope,
+    section_ids: sectionIds,
+    item_ids: itemIds,
+    starts_on: startsOn,
+    ends_on: endsOn,
+    // both or neither: one time alone means nothing
+    daily_from: from && to ? from : null,
+    daily_to: from && to ? to : null,
+    is_active: String(formData.get('is_active') ?? '') !== '',
+  };
+}
+
+export async function createOfferAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const input = readOffer(formData);
+  if (typeof input === 'string') back(`error=${input}`, 'new-offer');
+  const id = await createOffer(merchant.id, input);
+  back('saved=1', `offer-${id}`);
+}
+
+export async function updateOfferAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const offerId = String(formData.get('offerId') ?? '');
+  const input = readOffer(formData);
+  if (typeof input === 'string') back(`error=${input}`, `offer-${offerId}`);
+  if (offerId) await updateOffer(merchant.id, offerId, input);
+  back('saved=1', `offer-${offerId}`);
+}
+
+export async function toggleOfferAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const offerId = String(formData.get('offerId') ?? '');
+  if (offerId) await setOfferActive(merchant.id, offerId, String(formData.get('active') ?? '') === '1');
+  back('saved=1', `offer-${offerId}`);
+}
+
+export async function deleteOfferAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const offerId = String(formData.get('offerId') ?? '');
+  if (offerId) await deleteOffer(merchant.id, offerId);
+  back('saved=1');
+}
