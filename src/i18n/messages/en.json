@@ -765,7 +765,7 @@
     "unarchiveHelp": "This shop is archived. Bring it back to show it in the list, then activate its plan.",
     "archive": "Archive",
     "unarchive": "Bring back",
-    "deleteHelp": "Deleting is final: the shop and all its data (menu, orders, customers, payments) and its team accounts are removed. Type the shop name exactly ({name}) to confirm.",
+    "deleteHelp": "Deleting is final: the shop and all its data (menu, orders, customers, pictures) and its team accounts are removed. Money already collected stays in the payments statement under the shop's name. Type the shop name exactly ({name}) to confirm.",
     "deleteConfirm": "Last check: delete {name} and all its data for good.",
     "deleteForever": "Delete for good",
     "merchantsSubtitle": "Search or filter by state, then open a shop to manage its plan and details.",
@@ -1061,7 +1061,7 @@
       "how": "Method",
       "ref": "Reference",
       "empty": "No payments match these filters.",
-      "deletedShop": "Deleted shop",
+      "deletedShop": "Shop deleted",
       "capped": "Showing the latest 1000; narrow the filters or download the file.",
       "daysLeft": "{days} days difference",
       "all": {
@@ -1086,13 +1086,13 @@
         "renewal_card": "Renewal (saved card)"
       }
     },
-    "shopsDeleted": "{n} shops deleted with all their data, pictures and owner accounts.",
+    "shopsDeleted": "{n} shops deleted with their data, pictures and owner accounts; collected payments stay in the payments statement.",
     "bulkDelete": {
       "selectAll": "Select all",
       "selected": "{n} selected",
       "open": "Delete selected",
       "title": "Delete {n} shops for good",
-      "warning": "Everything in these shops goes: menu, orders, customers, cards, pictures and payments, and the owners' accounts if they have no other shop. This cannot be undone.",
+      "warning": "Everything in these shops goes: menu, orders, customers, cards and pictures, and the owners' accounts if they have no other shop. Money already collected stays in the payments statement under the shop's name. This cannot be undone.",
       "reason": "Reason (kept in the change log)",
       "confirm": "Type the number of shops selected ({n}) to confirm",
       "submit": "Delete {n} shops for good",

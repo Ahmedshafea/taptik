@@ -7,8 +7,10 @@ import { all, type SqlValue } from '../db';
  */
 export interface LedgerRow {
   id: string;
-  merchant_id: string;
+  merchant_id: string | null;
   merchant_name: string | null;
+  /** the shop was deleted; the paid payment is kept with its name */
+  shop_deleted: boolean;
   plan_id: string;
   amount_cents: number;
   currency: string;
@@ -80,12 +82,12 @@ export async function listLedger(filter: LedgerFilter, limit = 1000): Promise<Le
     params.push(`${filter.to}T23:59:59.999Z`);
   }
   if (filter.q) {
-    where.push('(m.name ilike ? or p.special_reference ilike ? or coalesce(p.provider_txn_id, \'\') ilike ?)');
+    where.push('(coalesce(m.name, p.merchant_name) ilike ? or p.special_reference ilike ? or coalesce(p.provider_txn_id, \'\') ilike ?)');
     const like = `%${filter.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     params.push(like, like, like);
   }
   return all<LedgerRow>(
-    `select p.id, p.merchant_id, m.name as merchant_name, p.plan_id, p.amount_cents, p.currency, p.kind, p.provider,
+    `select p.id, p.merchant_id, coalesce(m.name, p.merchant_name) as merchant_name, (m.id is null) as shop_deleted, p.plan_id, p.amount_cents, p.currency, p.kind, p.provider,
             p.status, p.method, p.months, p.note, p.error, p.invoice_no, p.provider_txn_id, p.special_reference,
             u.email as recorded_by_email, p.paid_at, p.created_at
        from payments p

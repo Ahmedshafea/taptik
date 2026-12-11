@@ -650,5 +650,12 @@ test.describe('platform payments and shop clean-up', () => {
     expect(await withDb(async (db) => (await db.query('select id from merchants where id = any($1)', [shops])).rowCount)).toBe(0);
     const logged = await withDb(async (db) => (await db.query(`select id from admin_audit where action = 'delete' and merchant_id = any($1)`, [shops])).rowCount);
     expect(logged).toBe(2);
+
+    // the paid upgrade stays in the statement under the shop's name; the failed one went with the shop
+    await page.goto(`/admin/payments?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await expect(page.locator('[data-ledger]')).toHaveCount(1);
+    await expect(page.locator('[data-ledger=paid]')).toContainText(`محل مسح ${tag} 1`);
+    await expect(page.getByTestId('ledger-deleted-shop')).toBeVisible();
+    await withDb((db) => db.query('delete from payments where special_reference = $1', [`e2e-paid-${tag}`]));
   });
 });

@@ -138,6 +138,13 @@ export async function deleteMerchantFully(merchantId: string): Promise<void> {
   const urls = new Set<string>();
   for (const { url } of pictures) for (const match of String(url ?? '').matchAll(/\/api\/media\/[A-Za-z0-9._-]+/g)) urls.add(match[0]);
 
+  // money really collected stays in the platform's payments statement, under the shop's name;
+  // waiting, failed and test payments go with the shop
+  await run(
+    `delete from payments where merchant_id = ? and not (status = 'paid' and provider in ('paymob', 'manual'))`,
+    [merchantId]
+  );
+  await run('update payments set merchant_name = (select name from merchants where id = ?) where merchant_id = ?', [merchantId, merchantId]);
   await run('delete from merchants where id = ?', [merchantId]);
   for (const { user_id } of users) {
     await run('delete from users where id = ? and not exists (select 1 from staff where user_id = ?)', [user_id, user_id]);

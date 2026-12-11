@@ -125,10 +125,13 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
                     {formatDateTime(row.paid_at ?? row.created_at, locale)}
                   </TableCell>
                   <TableCell className="text-sm">
-                    {row.merchant_name ? (
-                      <Link href={`/admin/merchants/${row.merchant_id}`} className="hover:underline">{row.merchant_name}</Link>
+                    {row.shop_deleted ? (
+                      <span data-testid="ledger-deleted-shop">
+                        {row.merchant_name ?? '—'}
+                        <span className="block text-[11px] text-muted-foreground">{t('ledger.deletedShop')}</span>
+                      </span>
                     ) : (
-                      <span className="text-muted-foreground">{t('ledger.deletedShop')}</span>
+                      <Link href={`/admin/merchants/${row.merchant_id}`} className="hover:underline">{row.merchant_name}</Link>
                     )}
                   </TableCell>
                   <TableCell className="text-xs">

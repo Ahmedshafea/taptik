@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   const lines = rows.map((row) =>
     [
       row.paid_at ?? row.created_at,
-      row.merchant_name ?? '',
+      row.shop_deleted ? `${row.merchant_name ?? ''} (deleted)` : row.merchant_name ?? '',
       row.plan_id,
       row.kind,
       (Number(row.amount_cents) / 100).toFixed(2),
