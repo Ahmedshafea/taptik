@@ -25,17 +25,27 @@ const fieldClass =
  * essentials up front (name, price, section, photo with a live preview) and
  * the optional details folded underneath.
  */
+export interface AddonGroupChoice {
+  id: string;
+  name_ar: string;
+  options: string[];
+  item_ids: string[];
+  section_ids: string[];
+}
+
 export function ItemModal({
   sections,
   currency,
   item,
   defaultSectionId,
+  addonGroups = [],
   onClose,
 }: {
   sections: { id: string; name_ar: string }[];
   currency: string;
   item?: MenuItem | null;
   defaultSectionId?: string;
+  addonGroups?: AddonGroupChoice[];
   onClose: () => void;
 }) {
   const t = useTranslations('menu');
@@ -46,6 +56,9 @@ export function ItemModal({
   const [nameValue, setNameValue] = useState(item?.name_ar ?? '');
   const [priceValue, setPriceValue] = useState(item ? String(item.price) : '');
   const [removePhoto, setRemovePhoto] = useState(false);
+  const [sectionValue, setSectionValue] = useState(item?.section_id ?? defaultSectionId ?? sections[0]?.id ?? '');
+  // the add-on groups this item has on its own; groups of its section show ticked and fixed
+  const [addonIds, setAddonIds] = useState<string[]>(() => (item ? addonGroups.filter((group) => group.item_ids.includes(item.id)).map((group) => group.id) : []));
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -89,7 +102,7 @@ export function ItemModal({
                 href={`/menu/items/${item.id}/options`}
                 className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium"
               >
-                {t('optionsLink')}
+                {t('optionsLinkOwn')}
               </Link>
             </div>
           ) : null}
@@ -187,7 +200,8 @@ export function ItemModal({
             <select
               id="section_id"
               name="section_id"
-              defaultValue={item?.section_id ?? defaultSectionId ?? sections[0]?.id ?? ''}
+              value={sectionValue}
+              onChange={(event) => setSectionValue(event.target.value)}
               required
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
             >
@@ -197,6 +211,56 @@ export function ItemModal({
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="rounded-xl border border-border/70 p-3" data-testid="item-addons">
+            <input type="hidden" name="addons_shown" value="1" />
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-xs font-semibold">{t('addonsTitle')}</p>
+              <Link href="/menu/addons" className="text-[11px] text-primary hover:underline">
+                {addonGroups.length ? t('addonsManage') : t('addonsCreate')}
+              </Link>
+            </div>
+            {addonGroups.length === 0 ? (
+              <p className="mt-1 text-[11px] text-muted-foreground">{t('addonsNone')}</p>
+            ) : (
+              <>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">{t('addonsHint')}</p>
+                <div className="mt-2 space-y-1.5">
+                  {addonGroups.map((group) => {
+                    const fromSection = group.section_ids.includes(sectionValue);
+                    const checked = fromSection || addonIds.includes(group.id);
+                    return (
+                      <label
+                        key={group.id}
+                        className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${checked ? 'border-primary bg-primary/5' : 'border-border'} ${fromSection ? 'opacity-80' : 'cursor-pointer'}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
+                          checked={checked}
+                          disabled={fromSection}
+                          onChange={(event) =>
+                            setAddonIds((current) => (event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id)))
+                          }
+                          data-testid="item-addon"
+                        />
+                        <span className="min-w-0">
+                          <span className="block font-semibold">
+                            {group.name_ar}
+                            {fromSection ? <span className="ms-1 font-normal text-muted-foreground">({t('addonsFromSection')})</span> : null}
+                          </span>
+                          <span className="line-clamp-1 block text-muted-foreground">{group.options.join('، ') || t('addonsEmptyGroup')}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {addonIds.filter((id) => !addonGroups.find((group) => group.id === id)?.section_ids.includes(sectionValue)).map((id) => (
+                  <input key={id} type="hidden" name="addon_ids" value={id} />
+                ))}
+              </>
+            )}
           </div>
 
           <details className="rounded-xl border border-border/70 p-3" open={Boolean(item)}>

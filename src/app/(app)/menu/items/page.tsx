@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
-import { listMenu } from '@/lib/repo';
+import { listAddonGroups, listMenu } from '@/lib/repo';
 import { MenuTabs } from '../tabs';
 import { ItemsGrid } from './items-grid';
 
@@ -15,7 +15,14 @@ export default async function MenuItemsPage({
   const sp = await searchParams;
   const t = await getTranslations('menu');
 
-  const sections = await listMenu(merchant.id);
+  const [sections, groups] = await Promise.all([listMenu(merchant.id), listAddonGroups(merchant.id)]);
+  const addonGroups = groups.map((group) => ({
+    id: group.id,
+    name_ar: group.name_ar,
+    options: group.options.map((option) => option.name_ar),
+    item_ids: group.item_ids,
+    section_ids: group.section_ids,
+  }));
   const total = sections.reduce((count, section) => count + section.items.length, 0);
 
   return (
@@ -35,7 +42,7 @@ export default async function MenuItemsPage({
           {t('noSections')}
         </div>
       ) : (
-        <ItemsGrid sections={sections} currency={merchant.currency} initialSection={sp.section} locale={await getLocale()} />
+        <ItemsGrid sections={sections} currency={merchant.currency} initialSection={sp.section} locale={await getLocale()} addonGroups={addonGroups} />
       )}
     </div>
   );

@@ -1751,7 +1751,15 @@
     "linksTitle": "Links and QR codes",
     "addonsTab": "Add-ons",
     "offersTab": "Offers",
-    "mealsTab": "Meals"
+    "mealsTab": "Meals",
+    "addonsTitle": "Add-ons",
+    "addonsManage": "Manage add-ons",
+    "addonsCreate": "Create an add-on group",
+    "addonsNone": "No add-on groups yet. Make one (like \"sandwich extras\") and tick it here.",
+    "addonsHint": "Tick the add-ons guests can choose with this item.",
+    "addonsFromSection": "from the section",
+    "addonsEmptyGroup": "No add-ons in it yet",
+    "optionsLinkOwn": "Options for this item only (like size)"
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -2423,7 +2431,7 @@
     "ruleBetween": "{min} to {max}",
     "ruleAtLeast": "At least {n}",
     "showsOn": "Shows on",
-    "notLinked": "Not linked yet, open \"Where it shows\"",
+    "notLinked": "Not on any item yet: tick a section or items below, or from the item's own screen.",
     "wholeSection": "All of {name}",
     "deleteGroup": "Delete group",
     "noOptions": "No add-ons in this group.",
@@ -2438,7 +2446,7 @@
     "pricePlaceholder": "Price, e.g. {example}",
     "addOption": "Add",
     "whereTitle": "Where it shows",
-    "whereHint": "Tick a whole section to show it on all its items (including ones added later), or tick single items.",
+    "whereHint": "Tick a whole section to show it on all its items (including ones added later), or single items. You can also tick it on any item's screen under Items.",
     "saveWhere": "Save",
     "editGroup": "Edit group"
   },
@@ -2541,6 +2549,17 @@
         "itemMissing": "That item does not exist.",
         "missing": "That meal does not exist."
       }
-    }
+    },
+    "sectionHint": "The meal shows in this section and in the \"Meals\" row at the top of the menu.",
+    "mathNone": "Tick the meal's items to see their price separately and the saving.",
+    "mathSeparate": "Ordered separately:",
+    "mathSaves": "The guest saves {amount} ({percent}%)",
+    "mathSame": "Same as separately: no saving for the guest.",
+    "mathDearer": "The meal costs {amount} more than its items separately.",
+    "suggest": "Suggested:",
+    "mathChoicesLater": "Choices (like the drink) are added after creating the meal; their cheapest pick counts.",
+    "mathChoicesCheapest": "Includes the cheapest pick of each required choice.",
+    "savePrice": "Save price",
+    "aloneCosts": "{price} alone"
   }
 }

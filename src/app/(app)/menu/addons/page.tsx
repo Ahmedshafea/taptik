@@ -169,7 +169,10 @@ export default async function AddonsPage({ searchParams }: { searchParams: Promi
           </form>
 
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
-            <details className="rounded-lg border p-3">
+            <details
+              className={`rounded-lg border p-3 ${group.item_ids.length + group.section_ids.length === 0 ? 'border-amber-300 bg-amber-50/60' : ''}`}
+              open={group.item_ids.length + group.section_ids.length === 0}
+            >
               <summary className="cursor-pointer text-sm font-semibold">{t('whereTitle')}</summary>
               <form action={saveAddonLinksAction} className="mt-2 space-y-2" data-testid="addon-links">
                 <input type="hidden" name="groupId" value={group.id} />

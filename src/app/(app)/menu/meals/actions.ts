@@ -12,6 +12,7 @@ import {
   deleteOption,
   deleteOptionGroup,
   removeMealComponent,
+  setMealPrice,
 } from '@/lib/repo';
 
 const digits = (value: string) => value.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(',', '.');
@@ -51,6 +52,15 @@ export async function createMealAction(formData: FormData): Promise<void> {
   const picked = [...new Set(formData.getAll('item_ids').map(String))].slice(0, 20);
   for (const itemId of picked) await guard(() => addMealComponent(merchant.id, id, itemId, 1), `meal-${id}`);
   back('saved=1', `meal-${id}`);
+}
+
+export async function setMealPriceAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const mealId = String(formData.get('mealId') ?? '');
+  const price = money(formData, 'price');
+  if (!(price > 0)) back('error=price', `meal-${mealId}`);
+  await guard(() => setMealPrice(merchant.id, mealId, price), `meal-${mealId}`);
+  back('saved=1', `meal-${mealId}`);
 }
 
 export async function addComponentAction(formData: FormData): Promise<void> {

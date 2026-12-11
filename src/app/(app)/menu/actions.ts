@@ -16,8 +16,7 @@ import {
   setMenuItemAvailability,
   setMenuItemImage,
   updateMenuItem,
-  updateMenuSection,
-} from '@/lib/repo';
+  updateMenuSection, setItemAddonGroups } from '@/lib/repo';
 
 export type MenuState = { ok?: boolean; error?: string | null; id?: string };
 
@@ -132,6 +131,12 @@ export async function saveItemAction(_prev: MenuState, formData: FormData): Prom
   }
 
   if (id && !itemId) itemId = id;
+
+  // the add-on groups ticked on the item's screen (only when the screen showed them)
+  if (itemId && formData.has('addons_shown')) {
+    const groupIds = [...new Set(formData.getAll('addon_ids').map(String).filter((value) => /^[A-Za-z0-9-]{1,64}$/.test(value)))].slice(0, 50);
+    await setItemAddonGroups(staff.merchant_id, itemId, groupIds);
+  }
 
   // The image is optional on every save: a new upload replaces it, no upload
   // keeps the old one, and "remove photo" clears it.

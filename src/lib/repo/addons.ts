@@ -163,6 +163,21 @@ export async function setAddonLinks(merchantId: string, groupId: string, itemIds
 }
 
 /**
+ * Which library groups an item has on its own (not through its section),
+ * replaced from the item's screen. Groups linked to the item's section are
+ * left as they are.
+ */
+export async function setItemAddonGroups(merchantId: string, itemId: string, groupIds: string[]): Promise<void> {
+  const owned = groupIds.length
+    ? (await all<{ id: string }>(`select id from addon_groups where merchant_id = ? and id in (${groupIds.map(() => '?').join(',')})`, [merchantId, ...groupIds])).map((row) => row.id)
+    : [];
+  await run('delete from addon_links where merchant_id = ? and item_id = ?', [merchantId, itemId]);
+  for (const groupId of owned) {
+    await run('insert into addon_links (id, merchant_id, group_id, item_id, section_id) values (?, ?, ?, ?, null)', [newId(), merchantId, groupId, itemId]);
+  }
+}
+
+/**
  * The library groups each item gets, linked to the item itself or to its
  * section, with only the add-ons that are available. A group with nothing left
  * to pick is dropped, so a required group never makes an item impossible to order.

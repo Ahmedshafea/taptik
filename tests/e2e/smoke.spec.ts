@@ -759,7 +759,8 @@ test.describe('add-ons library', () => {
       await expect(group).toContainText('لحد 2');
 
       // link it to the whole section
-      await group.locator('summary', { hasText: 'تظهر على إيه' }).click();
+      // a group linked to nothing opens its "where it shows" panel by itself
+      await expect(group.getByTestId('addon-links')).toBeVisible();
       await group.getByTestId('addon-links').locator(`input[name=section_ids][value="${section.id}"]`).check();
       await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), group.getByTestId('addon-links').getByRole('button', { name: 'احفظ' }).click()]);
       await expect(page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-where')).toContainText(section.name_ar);
@@ -989,6 +990,60 @@ test.describe('meals', () => {
         await db.query(`update orders set status = 'served' where merchant_id = $1 and table_label = '7' and status not in ('served', 'cancelled')`, [merchantId]);
         await db.query('update merchants set app_settings = $1 where id = $2', [savedSettings, merchantId]);
       });
+    }
+  });
+});
+
+test.describe('easier menu building', () => {
+  test('add-ons are ticked on the item itself, and a new meal shows its price separately and the saving', async ({ page }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id);
+    const groupName = `صوصات ${Date.now().toString(36)}`;
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/addons');
+      const fresh = page.getByTestId('addon-new');
+      if ((await fresh.getAttribute('open')) === null) await fresh.locator('summary').click();
+      await fresh.locator('input[name=name]').fill(groupName);
+      await fresh.locator('textarea[name=options]').fill('كاتشب\nمايونيز 3');
+      const before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'اعمل المجموعة' }).click()]);
+      // a group that shows nowhere yet says so, with its link panel open
+      await expect(page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-links')).toBeVisible();
+
+      // tick it on the item's own screen
+      await page.goto('/menu/items');
+      await page.getByText('كلوب ساندوتش').first().click();
+      const addons = page.getByTestId('item-addons');
+      await expect(addons).toContainText(groupName);
+      await expect(addons).toContainText('كاتشب، مايونيز');
+      await addons.locator('label', { hasText: groupName }).getByTestId('item-addon').check();
+      await page.getByRole('dialog').getByRole('button', { name: 'حفظ' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      const linked = await withDb(async (db) =>
+        (await db.query(
+          `select 1 from addon_links l join addon_groups g on g.id = l.group_id join menu_items i on i.id = l.item_id
+            where g.merchant_id = $1 and g.name_ar = $2 and i.name_ar = 'كلوب ساندوتش'`,
+          [merchantId, groupName]
+        )).rowCount
+      );
+      expect(linked).toBe(1);
+      await page.goto('/menu/addons');
+      await expect(page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-where')).toContainText('كلوب ساندوتش');
+
+      // the meal calculator: 32 + 22 = 54, a price of 45 saves 9 (17%)
+      await page.goto('/menu/meals');
+      const form = page.getByTestId('meal-new');
+      if ((await form.getAttribute('open')) === null) await form.locator('summary').click();
+      await form.getByLabel('كلوب ساندوتش').check();
+      await form.getByLabel('بطاطس بالجبنة').check();
+      await expect(form.getByTestId('meal-math')).toContainText('54');
+      await form.locator('input[name=price]').fill('45');
+      await expect(form.getByTestId('meal-saving')).toContainText('9');
+      await expect(form.getByTestId('meal-saving')).toContainText('17%');
+      await form.locator('input[name=price]').fill('60');
+      await expect(form.getByTestId('meal-saving')).toContainText('أغلى');
+    } finally {
+      await withDb((db) => db.query('delete from addon_groups where merchant_id = $1 and name_ar = $2', [merchantId, groupName]));
     }
   });
 });

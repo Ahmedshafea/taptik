@@ -1,6 +1,6 @@
 import { all, newId, one, run } from '../db';
 import type { MenuItem } from '../types';
-import { RepoError } from './core';
+import { RepoError, ts } from './core';
 import { createMenuItem, createOption, createOptionGroup, mapMenuItem } from './menu';
 
 /**
@@ -98,6 +98,11 @@ export async function createMeal(
   return id;
 }
 
+export async function setMealPrice(merchantId: string, mealId: string, price: number): Promise<void> {
+  await ownMeal(merchantId, mealId);
+  await run('update menu_items set price = ?, updated_at = ? where id = ? and merchant_id = ?', [price, ts(), mealId, merchantId]);
+}
+
 export async function addMealComponent(merchantId: string, mealId: string, itemId: string, qty: number): Promise<void> {
   await ownMeal(merchantId, mealId);
   const item = await one<{ id: string; name_ar: string; name_en: string | null }>(
@@ -149,6 +154,13 @@ export async function addMealChoiceOption(
   }
 }
 
+export interface MealExtra {
+  components: { name_ar: string; name_en: string | null; qty: number }[];
+  save_amount: number | null;
+  /** the items ordered one by one (fixed items plus the cheapest pick of each required choice), when known */
+  separate: number | null;
+}
+
 /**
  * What the guest menu shows for meals: the fixed items, and what the meal saves
  * against its items ordered one by one (fixed items, plus the cheapest pick of
@@ -157,8 +169,8 @@ export async function addMealChoiceOption(
 export async function mealExtras(
   merchantId: string,
   items: MenuItem[]
-): Promise<Map<string, { components: { name_ar: string; name_en: string | null; qty: number }[]; save_amount: number | null }>> {
-  const result = new Map<string, { components: { name_ar: string; name_en: string | null; qty: number }[]; save_amount: number | null }>();
+): Promise<Map<string, MealExtra>> {
+  const result = new Map<string, MealExtra>();
   const meals = items.filter((item) => item.kind === 'meal');
   if (meals.length === 0) return result;
   const [components, prices, choiceRows] = await Promise.all([
@@ -200,6 +212,7 @@ export async function mealExtras(
         qty: Number(component.qty ?? 1),
       })),
       save_amount: save !== null && save > 0 ? save : null,
+      separate: separate !== null && mine.length > 0 ? Math.round(separate * 100) / 100 : null,
     });
   }
   return result;

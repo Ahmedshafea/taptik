@@ -5,6 +5,7 @@ import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import { listMeals, listMenu, mealExtras } from '@/lib/repo';
 import { MenuTabs } from '../tabs';
+import { MealPriceField, NewMealPicker } from './meal-tools';
 import {
   addChoiceGroupAction,
   addChoiceOptionAction,
@@ -13,6 +14,7 @@ import {
   removeChoiceGroupAction,
   removeChoiceOptionAction,
   removeComponentAction,
+  setMealPriceAction,
 } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +28,7 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
   const [meals, sections] = await Promise.all([listMeals(merchant.id), listMenu(merchant.id)]);
   const extras = await mealExtras(merchant.id, meals);
   const money = (value: number) => formatMoney(value, merchant.currency);
+  const priceOf = new Map(sections.flatMap((section) => section.items.map((item) => [item.id, item.price] as const)));
   const plainItems = sections.map((section) => ({ ...section, items: section.items.filter((item) => item.kind !== 'meal') }));
   const errorText = (code: string) => {
     if (t.has(`errors.${code}` as never)) return t(`errors.${code}` as never);
@@ -66,56 +69,38 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
 
       <details id="new-meal" className="scroll-mt-20 rounded-xl border bg-card p-4" open={meals.length === 0 || Boolean(query.error)} data-testid="meal-new">
         <summary className="cursor-pointer text-base font-semibold">{t('newMeal')}</summary>
-        <form action={createMealAction} className="mt-3 grid gap-4 lg:grid-cols-2">
+        <form action={createMealAction} className="mt-3 grid gap-4 lg:grid-cols-3">
           <div className="space-y-3">
             <label className="field">
               <span className="text-sm font-medium">{t('name')}</span>
               <input name="name" required maxLength={60} placeholder={t('namePlaceholder')} className="input" />
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="field">
-                <span className="text-sm font-medium">{t('price')}</span>
-                <input name="price" required inputMode="decimal" dir="ltr" placeholder="85" className="input" />
-              </label>
-              <label className="field">
-                <span className="text-sm font-medium">{t('section')}</span>
-                <select name="section_id" required className="input">
-                  {sections.map((section) => (
-                    <option key={section.id} value={section.id}>
-                      {section.name_ar}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="field">
+              <span className="text-sm font-medium">{t('section')}</span>
+              <select name="section_id" required className="input">
+                {sections.map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.name_ar}
+                  </option>
+                ))}
+              </select>
+              <span className="hint-text">{t('sectionHint')}</span>
+            </label>
             <label className="field">
               <span className="text-sm font-medium">{t('description')}</span>
               <input name="description" maxLength={200} placeholder={t('descriptionPlaceholder')} className="input" />
               <span className="hint-text">{t('descriptionHint')}</span>
             </label>
           </div>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{t('fixedPick')}</legend>
-            <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border p-2">
-              {plainItems.map((section) =>
-                section.items.length ? (
-                  <div key={section.id}>
-                    <p className="text-xs font-semibold text-muted-foreground">{section.name_ar}</p>
-                    <div className="mt-1 grid gap-1 sm:grid-cols-2">
-                      {section.items.map((item) => (
-                        <label key={item.id} className="flex items-center gap-2 text-xs">
-                          <input type="checkbox" name="item_ids" value={item.id} className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" />
-                          {item.name_ar}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ) : null
-              )}
-            </div>
-            <p className="hint-text">{t('fixedPickHint')}</p>
-          </fieldset>
-          <div className="flex justify-end lg:col-span-2">
+          <NewMealPicker
+            currency={merchant.currency}
+            sections={plainItems.map((section) => ({
+              id: section.id,
+              name_ar: section.name_ar,
+              items: section.items.map((item) => ({ id: item.id, name_ar: item.name_ar, price: item.price })),
+            }))}
+          />
+          <div className="flex justify-end lg:col-span-3">
             <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{t('create')}</button>
           </div>
         </form>
@@ -142,7 +127,19 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
               </div>
             </div>
 
-            <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            <div className="mt-3 grid gap-3 lg:grid-cols-3">
+              <form action={setMealPriceAction} className="space-y-2 rounded-lg border p-3" data-testid="meal-price-form">
+                <input type="hidden" name="mealId" value={meal.id} />
+                <MealPriceField
+                  separate={extras.get(meal.id)?.separate ?? null}
+                  currency={merchant.currency}
+                  initial={meal.price}
+                  note={meal.choices.some((choice) => choice.is_required) ? t('mathChoicesCheapest') : undefined}
+                />
+                <div className="flex justify-end">
+                  <button type="submit" className="h-8 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">{t('savePrice')}</button>
+                </div>
+              </form>
               <div className="rounded-lg border p-3">
                 <p className="text-sm font-semibold">{t('fixed')}</p>
                 <ul className="mt-2 divide-y">
@@ -151,6 +148,9 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
                     <li key={component.id} className="flex items-center justify-between gap-2 py-1.5 text-sm" data-testid="meal-fixed">
                       <span>
                         {component.name_ar} <span className="text-xs text-muted-foreground">×{component.qty}</span>
+                      </span>
+                      <span className="num ms-auto text-xs text-muted-foreground">
+                        {component.item_id && priceOf.has(component.item_id) ? money(priceOf.get(component.item_id)! * component.qty) : '—'}
                       </span>
                       <form action={removeComponentAction}>
                         <input type="hidden" name="mealId" value={meal.id} />
@@ -192,6 +192,9 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
                         <li key={option.id} className="flex items-center justify-between gap-2 text-xs" data-testid="meal-choice-option">
                           <span>
                             {option.name_ar} {option.price_delta ? <span className="num text-muted-foreground">+{money(option.price_delta)}</span> : <span className="text-muted-foreground">{t('noExtra')}</span>}
+                            {option.item_id && priceOf.has(option.item_id) ? (
+                              <span className="num ms-1 text-[10px] text-muted-foreground">({t('aloneCosts', { price: money(priceOf.get(option.item_id)!) })})</span>
+                            ) : null}
                           </span>
                           <form action={removeChoiceOptionAction}>
                             <input type="hidden" name="mealId" value={meal.id} />

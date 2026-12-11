@@ -10,7 +10,7 @@ import { ConfirmSubmit } from '@/components/confirm-submit';
 import { menuIcon } from '@/lib/menu-icons';
 import type { MenuItem, MenuSectionWithItems } from '@/lib/types';
 import { deleteItemAction, reorderItemsAction, toggleItemAction } from '../actions';
-import { ItemModal } from './item-modal';
+import { ItemModal, type AddonGroupChoice } from './item-modal';
 
 type SortKey = 'menu' | 'name' | 'price';
 
@@ -24,11 +24,13 @@ export function ItemsGrid({
   currency,
   initialSection,
   locale = 'ar',
+  addonGroups = [],
 }: {
   sections: MenuSectionWithItems[];
   currency: string;
   initialSection?: string;
   locale?: string;
+  addonGroups?: AddonGroupChoice[];
 }) {
   const t = useTranslations('menu');
   const tCommon = useTranslations('common');
@@ -273,6 +275,7 @@ export function ItemsGrid({
           currency={currency}
           item={modal.item}
           defaultSectionId={modal.sectionId}
+          addonGroups={addonGroups}
           onClose={() => setModal(null)}
         />
       ) : null}
