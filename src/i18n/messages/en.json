@@ -88,7 +88,8 @@
     "adminRoleSupport": "Support",
     "bookings": "Bookings",
     "tableBills": "Table bills",
-    "floor": "Floor now"
+    "floor": "Floor now",
+    "adminPayments": "Payments"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -1042,7 +1043,66 @@
     "paymob_bad_secret": "That does not look like the secret key, which starts with egy_sk_. Check it was not swapped with the public key.",
     "paymob_bad_public": "That does not look like the public key, which starts with egy_pk_.",
     "paymob_bad_integration": "The integration ID is a short number from the Paymob dashboard (Developers → Payment Integrations), not a phone number. For the wallet too, enter the wallet integration ID, not the wallet number.",
-    "noEncryptionKey": "SETTINGS_ENCRYPTION_KEY is not set on Vercel, so saving passwords and keys is stopped until it is. Add it in the Vercel project settings (32+ characters) and redeploy."
+    "noEncryptionKey": "SETTINGS_ENCRYPTION_KEY is not set on Vercel, so saving passwords and keys is stopped until it is. Add it in the Vercel project settings (32+ characters) and redeploy.",
+    "ledger": {
+      "title": "Payments statement",
+      "subtitle": "Every payment on the platform: paid, failed and still waiting, online and manual.",
+      "search": "Shop name or payment reference",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear filters",
+      "csv": "Download Excel (CSV)",
+      "collected": "Collected",
+      "date": "Date",
+      "shop": "Shop",
+      "plan": "Plan",
+      "amount": "Amount",
+      "statusCol": "Status",
+      "how": "Method",
+      "ref": "Reference",
+      "empty": "No payments match these filters.",
+      "deletedShop": "Deleted shop",
+      "capped": "Showing the latest 1000; narrow the filters or download the file.",
+      "daysLeft": "{days} days difference",
+      "all": {
+        "status": "All statuses",
+        "provider": "All methods",
+        "kind": "All types"
+      },
+      "status": {
+        "paid": "Paid",
+        "pending": "Waiting",
+        "failed": "Failed"
+      },
+      "provider": {
+        "paymob": "Paymob online",
+        "manual": "Manual (admin)",
+        "test": "Test"
+      },
+      "kind": {
+        "checkout": "Subscription",
+        "upgrade": "Upgrade",
+        "renewal_link": "Renewal (link)",
+        "renewal_card": "Renewal (saved card)"
+      }
+    },
+    "shopsDeleted": "{n} shops deleted with all their data, pictures and owner accounts.",
+    "bulkDelete": {
+      "selectAll": "Select all",
+      "selected": "{n} selected",
+      "open": "Delete selected",
+      "title": "Delete {n} shops for good",
+      "warning": "Everything in these shops goes: menu, orders, customers, cards, pictures and payments, and the owners' accounts if they have no other shop. This cannot be undone.",
+      "reason": "Reason (kept in the change log)",
+      "confirm": "Type the number of shops selected ({n}) to confirm",
+      "submit": "Delete {n} shops for good",
+      "cancel": "Cancel",
+      "errors": {
+        "none": "No shop was selected.",
+        "reason_required": "Write the reason for deleting.",
+        "confirm_count": "That number is not how many shops are selected, so nothing was deleted."
+      }
+    }
   },
   "programs": {
     "title": "Loyalty programs",

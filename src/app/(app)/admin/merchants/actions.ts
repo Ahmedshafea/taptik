@@ -253,6 +253,34 @@ export async function adminDeleteAction(formData: FormData): Promise<void> {
   redirect('/admin/merchants?deleted=1');
 }
 
+/**
+ * Deletes several shops at once from the shops list. The admin ticks the shops,
+ * writes a reason and types the number of shops ticked to confirm; each one is
+ * logged on its own, then deleted with its accounts and pictures. The platform
+ * console is never deleted.
+ */
+export async function adminBulkDeleteAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin('full');
+  const admin = { id: user.id, email: user.email };
+  const ids = [...new Set(formData.getAll('ids').map((value) => String(value)).filter((value) => /^[A-Za-z0-9-]{1,64}$/.test(value)))].slice(0, 200);
+  const reason = str(formData, 'reason');
+  const typed = str(formData, 'confirm_count').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  const fail = (code: string): never => redirect(`/admin/merchants?bulk=${code}&at=${Date.now()}`);
+  if (ids.length === 0) fail('none');
+  if (!reason) fail('reason_required');
+  if (typed !== String(ids.length)) fail('confirm_count');
+  let deleted = 0;
+  for (const id of ids) {
+    const view = await getMerchantAdmin(id);
+    if (!view || view.merchant.slug === 'platform-console') continue;
+    await logAdmin({ admin, merchantId: id, action: 'delete', detail: `${view.merchant.name} (${view.owner?.email ?? '-'})`, reason });
+    await deleteMerchantFully(id);
+    deleted += 1;
+  }
+  revalidatePath('/admin/merchants');
+  redirect(`/admin/merchants?deleted=${deleted}`);
+}
+
 /** Opens the shop's dashboard as its owner, for up to 3 hours. The admin's own session is kept to come back to. */
 export async function adminImpersonateAction(formData: FormData): Promise<void> {
   const { admin, id, view } = await context(formData, 'any');

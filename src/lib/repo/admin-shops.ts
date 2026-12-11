@@ -3,6 +3,7 @@ import type { Merchant } from '../types';
 import { newBranchMenuSlug } from './branches';
 import { RepoError, mapMerchant, ts } from './core';
 import { sessionKey } from './users';
+import { releaseMedia } from '../uploads';
 
 /* ------------------------------------------------- platform admin: shops */
 
@@ -126,10 +127,23 @@ export async function deleteMerchantFully(merchantId: string): Promise<void> {
     'select user_id from staff where merchant_id = ? and user_id is not null and is_platform_admin = 0',
     [merchantId]
   );
+  // the shop's pictures (logo, cover, card logos, menu photos), deleted from storage once the rows are gone
+  const pictures = await all<{ url: string | null }>(
+    `select logo_url as url from merchants where id = ?
+     union all select app_settings from merchants where id = ?
+     union all select logo_url from programs where merchant_id = ?
+     union all select image_url from menu_items where merchant_id = ?`,
+    [merchantId, merchantId, merchantId, merchantId]
+  );
+  const urls = new Set<string>();
+  for (const { url } of pictures) for (const match of String(url ?? '').matchAll(/\/api\/media\/[A-Za-z0-9._-]+/g)) urls.add(match[0]);
+
   await run('delete from merchants where id = ?', [merchantId]);
   for (const { user_id } of users) {
     await run('delete from users where id = ? and not exists (select 1 from staff where user_id = ?)', [user_id, user_id]);
   }
+  // kept when another shop or a platform setting still uses the same picture
+  for (const url of urls) await releaseMedia(url);
 }
 
 /** A short session as the shop's owner, opened by a platform admin to help. */

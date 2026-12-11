@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { listPlans, planLabel } from '@/lib/billing/entitlements';
 import { getBillingConfig } from '@/lib/platform-config';
 import { shopState, SHOP_STATES, type ShopState } from '@/lib/shop-state';
+import { BulkDelete } from './bulk-delete';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export const dynamic = 'force-dynamic';
@@ -21,8 +22,9 @@ const TONE: Record<ShopState, string> = {
   archived: 'bg-muted text-muted-foreground',
 };
 
-export default async function AdminMerchantsPage({ searchParams }: { searchParams: Promise<{ q?: string; state?: string; deleted?: string }> }) {
-  await requirePlatformAdmin();
+export default async function AdminMerchantsPage({ searchParams }: { searchParams: Promise<{ q?: string; state?: string; deleted?: string; bulk?: string }> }) {
+  const { staff } = await requirePlatformAdmin();
+  const canDelete = staff.admin_role === 'full';
   const t = await getTranslations('admin');
   const locale = await getLocale();
   const sp = await searchParams;
@@ -69,7 +71,16 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
         <h1 className="page-title">{t('merchants')}</h1>
         <p className="page-subtitle">{t('merchantsSubtitle')}</p>
       </div>
-      {sp.deleted ? <p className="rounded-lg border p-3 text-sm">{t('shopDeleted')}</p> : null}
+      {sp.deleted ? (
+        <p className="rounded-lg border p-3 text-sm" data-testid="deleted-note">
+          {Number(sp.deleted) > 1 ? t('shopsDeleted', { n: Number(sp.deleted) }) : t('shopDeleted')}
+        </p>
+      ) : null}
+      {sp.bulk ? (
+        <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900" data-testid="bulk-error">
+          {t.has(`bulkDelete.errors.${sp.bulk}` as never) ? t(`bulkDelete.errors.${sp.bulk}` as never) : t('bulkDelete.errors.none')}
+        </p>
+      ) : null}
 
       <form className="flex flex-wrap items-center gap-2" action="/admin/merchants">
         {filter !== 'all' ? <input type="hidden" name="state" value={filter} /> : null}
@@ -87,11 +98,28 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
         {SHOP_STATES.map((state) => chip(state, t(`shopState.${state}`), counts.get(state) ?? 0))}
       </div>
 
+      {canDelete && shown.length > 0 ? (
+        <BulkDelete
+          text={{
+            selectAll: t('bulkDelete.selectAll'),
+            selected: t('bulkDelete.selected'),
+            open: t('bulkDelete.open'),
+            title: t('bulkDelete.title'),
+            warning: t('bulkDelete.warning'),
+            reason: t('bulkDelete.reason'),
+            confirm: t('bulkDelete.confirm'),
+            submit: t('bulkDelete.submit'),
+            cancel: t('bulkDelete.cancel'),
+          }}
+        />
+      ) : null}
+
       <Card>
         <CardContent className="px-0 pt-2">
           <Table>
             <TableHeader>
               <TableRow>
+                {canDelete ? <TableHead className="w-8" /> : null}
                 <TableHead>{t('merchantName')}</TableHead>
                 <TableHead>{t('subscription')}</TableHead>
                 <TableHead>{t('endsOn')}</TableHead>
@@ -103,13 +131,20 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
             <TableBody>
               {shown.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">{t('noShops')}</TableCell>
+                  <TableCell colSpan={canDelete ? 7 : 6} className="py-6 text-center text-sm text-muted-foreground">{t('noShops')}</TableCell>
                 </TableRow>
               ) : null}
               {shown.map(({ merchant, state }) => {
                 const end = merchant.sub_status === 'trialing' ? merchant.sub_trial_ends_at : merchant.sub_period_end;
                 return (
                   <TableRow key={merchant.id} data-shop={merchant.id}>
+                    {canDelete ? (
+                      <TableCell className="w-8">
+                        {merchant.slug === 'platform-console' ? null : (
+                          <input type="checkbox" name="ids" value={merchant.id} form="bulk-delete" aria-label={merchant.name} data-testid="bulk-pick" />
+                        )}
+                      </TableCell>
+                    ) : null}
                     <TableCell className="font-medium">
                       <Link href={`/admin/merchants/${merchant.id}`} className="hover:underline">{merchant.name}</Link>
                       <span className="block text-xs font-normal text-muted-foreground" dir="ltr">{merchant.owner_email ?? merchant.email ?? ''}</span>

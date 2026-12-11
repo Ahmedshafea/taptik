@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, OTHER, withDb } from './db';
+import { DEMO, OTHER, newId, withDb } from './db';
 
 /** Signs in through the real form; returns the page on wherever sign-in landed. */
 async function signIn(page: Page, email: string, password: string) {
@@ -586,5 +586,69 @@ test.describe('plans and payment messages', () => {
     await expect(banner).toContainText('رصيد الكارت مش كفاية');
     await page.goto('/billing?success=false&data.message=Do%20not%20honor');
     await expect(page.getByTestId('billing-banner')).toContainText('البنك رفض العملية');
+  });
+});
+
+test.describe('platform payments and shop clean-up', () => {
+  test('the payments statement lists every outcome, and ticked shops are deleted together', async ({ page }) => {
+    const tag = Date.now().toString(36);
+    const shops = [newId(), newId()];
+    const now = new Date().toISOString();
+    await withDb(async (db) => {
+      for (const [i, id] of shops.entries()) {
+        await db.query(
+          `insert into merchants (id, name, slug, country, currency, email, onboarding_completed, created_at, updated_at)
+           values ($1, $2, $3, 'EG', 'EGP', $4, 1, $5, $5)`,
+          [id, `محل مسح ${tag} ${i}`, `e2e-bulk-${tag}-${i}`, `bulk-${tag}-${i}@example.test`, now]
+        );
+      }
+      await db.query(
+        `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, error, created_at, updated_at)
+         values ($1, $2, 'orders', 24900, 'EGP', 'checkout', 'paymob', 'failed', $3, 'Insufficient funds', $4, $4)`,
+        [newId(), shops[0], `e2e-fail-${tag}`, now]
+      );
+      await db.query(
+        `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, paid_at, created_at, updated_at)
+         values ($1, $2, 'loyalty', 10000, 'EGP', 'upgrade', 'paymob', 'paid', $3, $4, $4, $4)`,
+        [newId(), shops[1], `e2e-paid-${tag}`, now]
+      );
+    });
+
+    await signIn(page, DEMO.owner, DEMO.password);
+    // the statement: the failed one with its reason, the paid upgrade, and filters
+    await page.goto(`/admin/payments?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await expect(page.locator('[data-ledger=failed]')).toContainText('Insufficient funds');
+    await expect(page.locator('[data-ledger=paid][data-kind=upgrade]')).toBeVisible();
+    await expect(page.getByTestId('ledger-totals')).toContainText('100');
+    await page.goto(`/admin/payments?status=failed&q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await expect(page.locator('[data-ledger]')).toHaveCount(1);
+    const csv = await page.request.get(`/admin/payments/csv?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    expect(csv.headers()['content-type']).toContain('text/csv');
+    const body = await csv.text();
+    expect(body).toContain(`e2e-fail-${tag}`);
+    expect(body).toContain(`e2e-paid-${tag}`);
+
+    // bulk delete: a wrong count deletes nothing, the right one deletes both
+    await page.goto(`/admin/merchants?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await expect(page.getByTestId('bulk-pick')).toHaveCount(2);
+    await page.getByTestId('bulk-all').check();
+    await expect(page.getByTestId('bulk-count')).toContainText('2');
+    await page.getByTestId('bulk-open').click();
+    await page.getByTestId('bulk-reason').fill('محلات تجربة');
+    await page.getByTestId('bulk-confirm').fill('3');
+    await Promise.all([page.waitForURL(/bulk=confirm_count/), page.getByTestId('bulk-submit').click()]);
+    await expect(page.getByTestId('bulk-error')).toBeVisible();
+    expect(await withDb(async (db) => (await db.query('select id from merchants where id = any($1)', [shops])).rowCount)).toBe(2);
+
+    await page.goto(`/admin/merchants?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await page.getByTestId('bulk-all').check();
+    await page.getByTestId('bulk-open').click();
+    await page.getByTestId('bulk-reason').fill('محلات تجربة');
+    await page.getByTestId('bulk-confirm').fill('٢');
+    await Promise.all([page.waitForURL(/deleted=2/), page.getByTestId('bulk-submit').click()]);
+    await expect(page.getByTestId('deleted-note')).toContainText('2');
+    expect(await withDb(async (db) => (await db.query('select id from merchants where id = any($1)', [shops])).rowCount)).toBe(0);
+    const logged = await withDb(async (db) => (await db.query(`select id from admin_audit where action = 'delete' and merchant_id = any($1)`, [shops])).rowCount);
+    expect(logged).toBe(2);
   });
 });

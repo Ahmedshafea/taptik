@@ -107,6 +107,7 @@ export default async function AppShell({
         { href: '/admin/merchants', label: t('adminMerchants'), icon: 'merchants' },
         { href: '/admin/trial', label: t('adminTrial'), icon: 'trial' },
         { href: '/admin/plans', label: t('adminPlans'), icon: 'billing' },
+        { href: '/admin/payments', label: t('adminPayments'), icon: 'log' },
         { href: '/admin/landing', label: t('adminLanding'), icon: 'globe' },
         { href: '/admin/settings', label: t('adminSettings'), icon: 'settings' },
         { href: '/admin/audit', label: t('adminAudit'), icon: 'log' },
