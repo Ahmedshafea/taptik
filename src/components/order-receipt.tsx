@@ -81,7 +81,7 @@ export async function OrderReceipt({
                 ) : null}
                 {item.discount ? (
                   <span className="block text-[10px]" data-testid="receipt-discount">
-                    {t('lineDiscount', { offer: item.offer_name ?? '', amount: money(item.discount * item.qty) })}
+                    {item.is_gift ? t('giftFrom', { offer: item.offer_name ?? '' }) : t('lineDiscount', { offer: item.offer_name ?? '', amount: money(item.discount * item.qty) })}
                   </span>
                 ) : null}
               </td>
@@ -114,10 +114,16 @@ export async function OrderReceipt({
           ) : null}
         </div>
       ) : null}
-      {order.delivery_fee > 0 ? (
+      {order.order_discount ? (
+        <p className="mt-1 flex items-center justify-between border-t border-dashed border-black/60 pt-1 text-[11px]" data-testid="receipt-order-discount">
+          <span>{t('orderDiscount', { name: order.order_offer_name ?? '' })}</span>
+          <span>-{money(order.order_discount)}</span>
+        </p>
+      ) : null}
+      {order.delivery_fee > 0 || order.delivery_waived ? (
         <p className="mt-1 flex items-center justify-between border-t border-dashed border-black/60 pt-1 text-[11px]">
           <span>{t('deliveryFee')}</span>
-          <span>{money(order.delivery_fee)}</span>
+          <span>{order.delivery_waived ? `${t('freeDelivery', { name: order.order_offer_name ?? '' })} ` : ''}{money(order.delivery_fee)}</span>
         </p>
       ) : null}
       <p className="mt-1 flex items-center justify-between border-t border-black pt-1.5 text-sm font-extrabold">

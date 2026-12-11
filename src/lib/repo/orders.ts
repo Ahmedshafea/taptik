@@ -6,6 +6,8 @@ import { pickRange } from '../addon-picks';
 import { bestOffer, shopClock } from '../offers';
 import { merchantTimeZone } from '../timezone';
 import { activeOffers } from './offers';
+import { activeOrderOffers } from './order-offers';
+import { evaluateOrderOffers } from '../order-offers';
 import { mealContents } from './meals';
 import { decodeSlug } from '../slug';
 import { zonedDayStart } from '../day';
@@ -33,6 +35,7 @@ export function mapOrderItem(row: Record<string, unknown>): OrderItem {
     discount: Number(row.discount ?? 0),
     offer_name: (row.offer_name as string) ?? null,
     components: (row.components as string) ?? null,
+    is_gift: Number(row.is_gift ?? 0) === 1,
   };
 }
 
@@ -77,6 +80,9 @@ export function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Orde
     note: (row.note as string) ?? null,
     delivery_address: (row.delivery_address as string) ?? null,
     delivery_fee: Number(row.delivery_fee ?? 0),
+    delivery_waived: Number(row.delivery_waived ?? 0),
+    order_discount: Number(row.order_discount ?? 0),
+    order_offer_name: (row.order_offer_name as string) ?? null,
     service_amount: Number(row.service_amount ?? 0),
     tax_amount: Number(row.tax_amount ?? 0),
     service_rate: Number(row.service_rate ?? 0),
@@ -375,6 +381,13 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
     included: settings.menu.chargesIncluded,
   };
 
+  // offers on the whole order, by the shop's clock (the same rule the cart shows)
+  const [orderOffers, zoneRow] = await Promise.all([
+    activeOrderOffers(merchantId),
+    one<{ timezone: string | null; country: string | null }>('select timezone, country from merchants where id = ?', [merchantId]),
+  ]);
+  const offerClock = shopClock(merchantTimeZone(zoneRow));
+
   const dayStart = settings.cashier.numbering === 'daily' ? await startOfLocalDay(merchantId) : null;
   // the shop can let new orders go straight to the kitchen board
   const initialStatus = settings.cashier.autoAccept ? 'preparing' : 'new';
@@ -422,6 +435,52 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
       }
     };
 
+    /**
+     * The order's totals with the best order offer: worked out from its lines
+     * (gift lines aside), so a guest who adds to a waiting order gets the offer
+     * the whole order now reaches. A gift is (re)placed as a line at no charge.
+     */
+    const settle = async (orderId: string, baseFee: number, rates: { taxRate: number; serviceRate: number; included: boolean }) => {
+      const sum = await selectOne<{ subtotal: number }>(
+        tx,
+        'select coalesce(sum(unit_price * qty), 0) as subtotal from order_items where order_id = ? and is_gift = 0',
+        [orderId]
+      );
+      const itemsTotal = money2(Number(sum?.subtotal ?? 0));
+      const { applied } = evaluateOrderOffers(orderOffers, { subtotal: itemsTotal, mode: input.mode, deliveryFee: baseFee }, offerClock);
+      await mutate(tx, 'delete from order_items where order_id = ? and is_gift = 1', [orderId]);
+      if (applied?.offer.type === 'gift' && applied.offer.gift_item_id) {
+        await mutate(
+          tx,
+          `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty, added_later, original_price, discount, offer_name, is_gift)
+           values (?, ?, ?, ?, ?, ?, 0, 1, 0, ?, ?, ?, 1)`,
+          [
+            newId(),
+            merchantId,
+            orderId,
+            applied.offer.gift_item_id,
+            applied.offer.gift_name_ar ?? applied.offer.name_ar,
+            applied.offer.gift_name_en ?? null,
+            applied.gift_value,
+            applied.gift_value,
+            applied.offer.name_ar,
+          ]
+        );
+      }
+      const discount = applied?.discount ?? 0;
+      const waived = applied?.waived ?? 0;
+      const fee = money2(Math.max(0, baseFee - waived));
+      const charges = orderCharges(money2(itemsTotal - discount), input.mode, rates);
+      const total = money2(itemsTotal - discount + charges.added + fee);
+      await mutate(
+        tx,
+        `update orders set total = ?, service_amount = ?, tax_amount = ?, order_discount = ?, order_offer_name = ?, delivery_fee = ?, delivery_waived = ?
+          where id = ? and merchant_id = ?`,
+        [total, charges.service, charges.tax, discount, applied ? applied.offer.name_ar : null, fee, waived, orderId, merchantId]
+      );
+      return total;
+    };
+
     // An order of this guest that is still waiting to be started takes these items.
     // A shop that auto-accepts has no such order: its orders are in the kitchen at once.
     const mergeable =
@@ -431,6 +490,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
             order_number: number;
             tracking_token: string;
             delivery_fee: number;
+            delivery_waived: number;
             tax_rate: number;
             service_rate: number;
             charges_included: number;
@@ -440,7 +500,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
             delivery_address: string | null;
           }>(
             tx,
-            `select id, order_number, tracking_token, delivery_fee, tax_rate, service_rate, charges_included, customer_name, customer_phone, note, delivery_address
+            `select id, order_number, tracking_token, delivery_fee, delivery_waived, tax_rate, service_rate, charges_included, customer_name, customer_phone, note, delivery_address
                from orders
               where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and paid_at is null and created_at >= ?
                 and ${GUEST_MATCH_SQL}
@@ -453,29 +513,19 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
 
     if (mergeable) {
       await insertLines(mergeable.id, true);
-      const sum = await selectOne<{ subtotal: number }>(
-        tx,
-        'select coalesce(sum(unit_price * qty), 0) as subtotal from order_items where order_id = ?',
-        [mergeable.id]
-      );
-      const fee = Number(mergeable.delivery_fee ?? 0);
-      // the rates written on the order when it was placed, not today's settings
-      const charges = orderCharges(Number(sum?.subtotal ?? 0), input.mode, {
+      // the fee and rates written on the order when it was placed, not today's settings
+      const total = await settle(mergeable.id, money2(Number(mergeable.delivery_fee ?? 0) + Number(mergeable.delivery_waived ?? 0)), {
         taxRate: Number(mergeable.tax_rate ?? 0),
         serviceRate: Number(mergeable.service_rate ?? 0),
         included: Number(mergeable.charges_included ?? 0) === 1,
       });
-      const total = money2(Number(sum?.subtotal ?? 0) + charges.added + fee);
       await mutate(
         tx,
         `update orders
-            set total = ?, service_amount = ?, tax_amount = ?, note = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
+            set note = ?, customer_name = ?, customer_phone = ?, delivery_address = ?,
                 items_added_at = ?, updated_at = ?
           where id = ? and merchant_id = ?`,
         [
-          total,
-          charges.service,
-          charges.tax,
           mergeNote(mergeable.note, input.note),
           mergeable.customer_name ?? input.customer_name,
           mergeable.customer_phone ?? input.customer_phone,
@@ -548,6 +598,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
       ]
     );
     await insertLines(orderId, false);
+    const settledTotal = await settle(orderId, deliveryFee, shopRates);
 
     // Is the kitchen already working on another order of this guest? The guest is
     // told so on their tracking page; it does not change what is written here.
@@ -566,7 +617,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
       order_number: number,
       tracking_token: trackingToken,
       merged: false,
-      total,
+      total: settledTotal,
       added_subtotal: subtotal,
       other_in_progress: Number(inProgress?.n ?? 0) > 0,
     };

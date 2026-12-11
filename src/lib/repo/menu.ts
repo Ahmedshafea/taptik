@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { libraryGroupsForItems } from './addons';
 import { activeOffers } from './offers';
+import { activeOrderOffers } from './order-offers';
 import { mealExtras } from './meals';
 import { merchantTimeZone } from '../timezone';
 import { all, newId, one, PUBLIC_MENU_TAG, run } from '../db';
@@ -462,6 +463,7 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
     rating: ratingRow && Number(ratingRow.n) >= 3 ? { average: Number(ratingRow.avg ?? 0), count: Number(ratingRow.n) } : null,
     other_branches: siblings,
     offers: await activeOffers(merchantId),
+    order_offers: await activeOrderOffers(merchantId),
   };
 }
 

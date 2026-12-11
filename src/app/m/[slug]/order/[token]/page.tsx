@@ -195,7 +195,7 @@ export default async function OrderStatusPage({
                 ) : null}
                 {item.discount ? (
                   <span className="mt-0.5 block text-[11px] font-semibold text-red-600" data-testid="track-discount">
-                    {t('lineDiscount', { offer: item.offer_name ?? '', amount: formatMoney(item.discount * item.qty, order.currency ?? 'EGP', locale) })}
+                    {item.is_gift ? t('giftFrom', { offer: item.offer_name ?? '' }) : t('lineDiscount', { offer: item.offer_name ?? '', amount: formatMoney(item.discount * item.qty, order.currency ?? 'EGP', locale) })}
                   </span>
                 ) : null}
               </span>
@@ -220,10 +220,20 @@ export default async function OrderStatusPage({
             ) : null}
           </div>
         ) : null}
-        {order.delivery_fee > 0 ? (
-          <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs" style={{ borderColor: theme.menu.border, color: theme.menu.muted }}>
+        {order.order_discount ? (
+          <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs font-semibold text-emerald-700" style={{ borderColor: theme.menu.border }} data-testid="track-order-discount">
+            <span>{t('orderDiscountLine', { name: order.order_offer_name ?? '' })}</span>
+            <span dir="ltr">-{formatMoney(order.order_discount, order.currency ?? 'EGP', locale)}</span>
+          </div>
+        ) : null}
+        {order.delivery_fee > 0 || order.delivery_waived ? (
+          <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs" style={{ borderColor: theme.menu.border, color: theme.menu.muted }} data-testid="track-delivery">
             <span>{t('deliveryFee')}</span>
-            <span dir="ltr">{formatMoney(order.delivery_fee, order.currency ?? 'EGP', locale)}</span>
+            {order.delivery_waived && !(order.delivery_fee > 0) ? (
+              <span className="font-semibold text-emerald-700">{t('free')}</span>
+            ) : (
+              <span dir="ltr">{formatMoney(order.delivery_fee, order.currency ?? 'EGP', locale)}</span>
+            )}
           </div>
         ) : null}
         <div className="mt-3 flex items-center justify-between border-t pt-3 text-sm font-bold" style={{ borderColor: theme.menu.border }}>

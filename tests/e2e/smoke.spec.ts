@@ -742,6 +742,7 @@ test.describe('add-ons library', () => {
     const settings = JSON.parse(saved || '{}');
     settings.menu = { ...(settings.menu ?? {}), ordersEnabled: true };
     await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+    await withDb((db) => db.query(`delete from rate_limits where key like 'order:%'`));
     const groupName = `إضافات اختبار ${Date.now().toString(36)}`;
 
     try {
@@ -828,13 +829,13 @@ test.describe('offers and discounts', () => {
     const settings = JSON.parse(saved || '{}');
     settings.menu = { ...(settings.menu ?? {}), ordersEnabled: true, taxRate: 0, serviceRate: 0 };
     await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+    await withDb((db) => db.query(`delete from rate_limits where key like 'order:%'`));
     const offerName = `خصم اختبار ${Date.now().toString(36)}`;
 
     try {
       await signIn(page, DEMO.owner, DEMO.password);
-      await page.goto('/menu/offers');
+      await page.goto('/menu/offers?new=items');
       const form = page.getByTestId('offer-new');
-      if ((await form.getAttribute('open')) === null) await form.locator('summary').click();
       await form.locator('input[name=name]').fill(offerName);
       await form.locator('select[name=kind]').selectOption('percent');
       await form.locator('input[name=value]').fill('20');
@@ -921,6 +922,7 @@ test.describe('meals', () => {
     const settings = JSON.parse(savedSettings || '{}');
     settings.menu = { ...(settings.menu ?? {}), ordersEnabled: true, taxRate: 0, serviceRate: 0 };
     await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+    await withDb((db) => db.query(`delete from rate_limits where key like 'order:%'`));
     const mealName = `وجبة اختبار ${Date.now().toString(36)}`;
 
     // every save reloads the page on a new address; wait for that one, not one already showing
@@ -1044,6 +1046,94 @@ test.describe('easier menu building', () => {
       await expect(form.getByTestId('meal-saving')).toContainText('أغلى');
     } finally {
       await withDb((db) => db.query('delete from addon_groups where merchant_id = $1 and name_ar = $2', [merchantId, groupName]));
+    }
+  });
+});
+
+test.describe('order offers', () => {
+  test('free delivery over an amount and a discount: the cart nudges, the order is charged and the receipt says so', async ({ page, browser }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id);
+    const saved = await withDb(async (db) => (await db.query<{ app_settings: string }>('select app_settings from merchants where id = $1', [merchantId])).rows[0]!.app_settings);
+    const settings = JSON.parse(saved || '{}');
+    settings.menu = { ...(settings.menu ?? {}), ordersEnabled: true, deliveryEnabled: true, deliveryFee: 15, deliveryMin: 0, taxRate: 0, serviceRate: 0 };
+    await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+    // many orders in one test run would hit the guest-order limit (6 a minute from one address)
+    await withDb((db) => db.query(`delete from rate_limits where key like 'order:%'`));
+    const tag = Date.now().toString(36);
+    const freeName = `توصيل ${tag}`;
+    const discountName = `خصم طلب ${tag}`;
+
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      // free delivery over 50
+      await page.goto('/menu/offers');
+      await page.getByTestId('offer-type-free_delivery').click();
+      const free = page.getByTestId('order-offer-form-free_delivery');
+      await free.locator('input[name=name]').fill(freeName);
+      await free.locator('input[name=min_subtotal]').fill('50');
+      let before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before && url.search.includes('saved=1')), free.getByRole('button', { name: 'اعمل العرض' }).click()]);
+      await expect(page.getByTestId('order-offer-card').filter({ hasText: freeName })).toHaveAttribute('data-state', 'live');
+      // 10% off table orders over 30 (not delivery)
+      await page.goto('/menu/offers?new=order_discount');
+      const discount = page.getByTestId('order-offer-form-order_discount');
+      await discount.locator('input[name=name]').fill(discountName);
+      await discount.locator('input[name=min_subtotal]').fill('30');
+      await discount.locator('input[name=value]').fill('10');
+      await discount.locator('input[name=modes][value=delivery]').uncheck();
+      before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before && url.search.includes('saved=1')), discount.getByRole('button', { name: 'اعمل العرض' }).click()]);
+
+      // the guest at a table: a latte alone is below 30, so the cart says how much is left
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await expect(guest.getByTestId('order-offers-row')).toContainText('للطلبات فوق');
+      const add = async (name: string) => {
+        await guest.getByText(name, { exact: true }).first().click();
+        await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      };
+      await add('لاتيه');
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await expect(guest.locator('[data-testid=order-offer-next]:visible')).toContainText('خصم 10%');
+      await guest.keyboard.press('Escape');
+      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      // the club sandwich takes it over 30: the discount is applied in the cart
+      await add('كلوب ساندوتش');
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await expect(guest.locator('[data-testid=order-offer-applied]:visible')).toContainText(discountName);
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      await expect(guest.getByTestId('cart-order-discount')).toBeVisible();
+      // as a delivery order the same cart (over 50) gets free delivery instead
+      await guest.getByRole('button', { name: 'دليفري' }).click();
+      await expect(guest.getByTestId('cart-delivery')).toContainText('مجانًا');
+      // and the table discount is not for delivery orders
+      await expect(guest.getByTestId('cart-order-discount')).toHaveCount(0);
+      await guest.getByRole('button', { name: 'على الترابيزة' }).click();
+      const name = guest.locator('input[name=customer_name]');
+      if (await name.isVisible().catch(() => false)) await name.fill('ضيف العرض');
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      await expect(guest.getByTestId('track-order-discount')).toContainText(discountName);
+
+      const order = await withDb(async (db) =>
+        (await db.query<{ id: string; total: number; order_discount: number; order_offer_name: string; items: number }>(
+          `select o.id, o.total::float as total, o.order_discount::float as order_discount, o.order_offer_name,
+                  (select coalesce(sum(unit_price * qty), 0) from order_items where order_id = o.id)::float as items
+             from orders o where o.merchant_id = $1 order by o.created_at desc limit 1`,
+          [merchantId]
+        )).rows[0]!
+      );
+      expect(order.order_offer_name).toBe(discountName);
+      expect(order.order_discount).toBeCloseTo(Math.round(order.items * 10) / 100, 2);
+      expect(order.total).toBeCloseTo(order.items - order.order_discount, 2);
+      await page.goto(`/receipt/${order.id}`);
+      await expect(page.getByTestId('receipt-order-discount')).toContainText(discountName);
+      await guest.close();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from order_offers where merchant_id = $1 and name_ar in ($2, $3)', [merchantId, freeName, discountName]);
+        await db.query(`update orders set status = 'served' where merchant_id = $1 and table_label = '7' and status not in ('served', 'cancelled')`, [merchantId]);
+        await db.query('update merchants set app_settings = $1 where id = $2', [saved, merchantId]);
+      });
     }
   });
 });

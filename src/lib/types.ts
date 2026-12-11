@@ -263,6 +263,8 @@ export interface PublicMenu {
   other_branches: { name: string; city: string | null; menu_slug: string }[];
   /** switched-on offers; the menu checks their dates and hours with the shop's clock */
   offers?: import('./offers').MenuOffer[];
+  /** switched-on offers on the whole order (free delivery, discount over an amount, gift) */
+  order_offers?: import('./order-offers').OrderOffer[];
   sections: { id: string; name_ar: string; name_en: string | null; icon: string | null; items: MenuItem[] }[];
   loyalty_slug: string | null;
 }
@@ -287,6 +289,8 @@ export interface OrderItem {
   offer_name?: string | null;
   /** a meal's contents as ordered: "Club sandwich ×1 · Fries ×1" */
   components?: string | null;
+  /** a gift from an order offer, at no charge */
+  is_gift?: boolean;
 }
 
 export interface Order {
@@ -304,6 +308,11 @@ export interface Order {
   note: string | null;
   delivery_address: string | null;
   delivery_fee: number;
+  /** free delivery: the fee waived by the order's offer */
+  delivery_waived?: number;
+  /** a discount on the whole order, and the offer it came from */
+  order_discount?: number;
+  order_offer_name?: string | null;
   /** service and VAT on the order; with charges_included they are part of the item prices */
   service_amount: number;
   tax_amount: number;

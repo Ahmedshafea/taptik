@@ -1888,7 +1888,19 @@
     "mealTag": "وجبة",
     "mealSave": "وفّر {amount}",
     "mealsTitle": "الوجبات",
-    "offersAndMeals": "العروض والوجبات"
+    "offersAndMeals": "العروض والوجبات",
+    "effectFreeDelivery": "التوصيل مجاني",
+    "effectGift": "{item} هدية",
+    "effectAmount": "خصم {amount}",
+    "effectPercent": "خصم {percent}%",
+    "effectPercentCapped": "خصم {percent}% (لحد {max})",
+    "offerOver": "{effect} للطلبات فوق {amount}",
+    "offerApplied": "اتطبق عرض \"{name}\": {effect}",
+    "offerRemaining": "باقي لك {amount} وتاخد {effect}",
+    "orderDiscountLine": "خصم {name}",
+    "giftLine": "هدية: {item}",
+    "free": "مجانًا",
+    "giftFrom": "هدية من عرض {offer}"
   },
   "orders": {
     "waiterCalls": "نداءات الويتر ({n})",
@@ -1959,7 +1971,10 @@
     "paidCard": "اتدفع كارت",
     "floorLink": "الصالة",
     "optionsInvalid": "فيه إضافة في طلبك اتغيرت أو خلصت. افتح الصنف من المنيو واختار تاني.",
-    "lineDiscount": "خصم {offer}: -{amount}"
+    "lineDiscount": "خصم {offer}: -{amount}",
+    "orderDiscount": "خصم {name} على الطلب: -{amount}",
+    "freeDelivery": "التوصيل مجاني ({name})",
+    "giftFrom": "هدية من عرض {offer}"
   },
   "menuSettings": {
     "title": "إعدادات المنيو",
@@ -2103,7 +2118,10 @@
     "billOrders": "طلبات رقم {list}",
     "paidCash": "مدفوع كاش",
     "paidCard": "مدفوع كارت",
-    "lineDiscount": "خصم {offer}: -{amount}"
+    "lineDiscount": "خصم {offer}: -{amount}",
+    "orderDiscount": "خصم {name}",
+    "freeDelivery": "مجاني ({name})",
+    "giftFrom": "هدية من عرض {offer}"
   },
   "itemOptions": {
     "title": "خيارات {name}",
@@ -2500,8 +2518,58 @@
       "name": "اكتب اسم العرض.",
       "value": "القيمة لازم تكون أكبر من صفر، والنسبة لحد 100%.",
       "targets": "علّم على الأقسام أو الأصناف اللي عليها العرض.",
-      "dates": "تاريخ النهاية قبل تاريخ البداية."
-    }
+      "dates": "تاريخ النهاية قبل تاريخ البداية.",
+      "type": "اختار نوع العرض.",
+      "min": "المبلغ مش صحيح.",
+      "gift": "اختار صنف الهدية.",
+      "modes": "علّم على نوع طلب واحد على الأقل."
+    },
+    "pickType": "اختار نوع العرض:",
+    "types": {
+      "items": {
+        "title": "خصم على أصناف",
+        "example": "مثلًا: 20% على المشروبات الساخنة"
+      },
+      "free_delivery": {
+        "title": "توصيل مجاني",
+        "example": "مثلًا: التوصيل مجاني فوق 200",
+        "defaultName": "توصيل مجاني"
+      },
+      "order_discount": {
+        "title": "خصم على قيمة الطلب",
+        "example": "مثلًا: 10% على الطلبات فوق 300",
+        "defaultName": "خصم الطلبات الكبيرة"
+      },
+      "gift": {
+        "title": "هدية مع الطلب",
+        "example": "مثلًا: حلو مجانًا فوق 250",
+        "defaultName": "هدية مع طلبك"
+      }
+    },
+    "nameShown": "الاسم ده العميل بيشوفه في السلة وفي الإيصال.",
+    "minOrder": "لما الطلب يوصل لـ",
+    "minForFree": "التوصيل مجاني لما الطلب يوصل لـ",
+    "minHint": "قيمة الأصناف ({currency}). سيبها فاضية أو 0 لأي طلب.",
+    "maxDiscount": "بحد أقصى",
+    "noLimit": "مفتوح",
+    "maxHint": "الحد الأقصى بيتطبق على النسبة بس، مثلًا 10% بحد أقصى 50.",
+    "giftItem": "الهدية",
+    "pickGift": "اختار صنف",
+    "giftHint": "بتتضاف للطلب ببلاش. لو الصنف خلص، العرض بيقف لوحده لحد ما يرجع.",
+    "modesTitle": "على أنهي طلبات",
+    "modes": {
+      "dine_in": "من الترابيزة",
+      "pickup": "استلام",
+      "delivery": "توصيل"
+    },
+    "oneOrderOffer": "لو أكتر من عرض على الطلب ينفع في نفس الوقت، بيتطبق واحد بس: الأحسن للعميل. وخصم الأصناف بيتحسب قبله.",
+    "overAmount": "للطلبات فوق {amount}",
+    "anyOrder": "لأي طلب",
+    "giftOf": "{item} هدية",
+    "discountOf": "خصم {amount}",
+    "upTo": "(لحد {max})",
+    "deliveryOffWarn": "التوصيل مقفول في إعدادات الطلبات، فالعرض ده مش هيظهر لحد ما تشغّله.",
+    "giftGoneWarn": "صنف الهدية خلص أو اتمسح، فالعرض واقف لحد ما يرجع."
   },
   "meals": {
     "title": "الوجبات",

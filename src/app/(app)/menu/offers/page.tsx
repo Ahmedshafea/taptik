@@ -2,12 +2,25 @@ import { getTranslations } from 'next-intl/server';
 import { Trash2 } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
-import { listMenu, listOffers, type OfferRow } from '@/lib/repo';
+import Link from 'next/link';
+import { getAppSettings, listMenu, listOffers, listOrderOffers, type OfferRow, type OrderOfferRow } from '@/lib/repo';
 import { discountFor, offerBadge, offerCovers, offerState, shopClock } from '@/lib/offers';
 import { merchantTimeZone } from '@/lib/timezone';
 import type { MenuSectionWithItems } from '@/lib/types';
 import { MenuTabs } from '../tabs';
-import { createOfferAction, deleteOfferAction, toggleOfferAction, updateOfferAction } from './actions';
+import {
+  createOfferAction,
+  createOrderOfferAction,
+  deleteOfferAction,
+  deleteOrderOfferAction,
+  toggleOfferAction,
+  toggleOrderOfferAction,
+  updateOfferAction,
+  updateOrderOfferAction,
+} from './actions';
+
+const NEW_TYPES = ['items', 'free_delivery', 'order_discount', 'gift'] as const;
+type NewType = (typeof NEW_TYPES)[number];
 
 export const dynamic = 'force-dynamic';
 
@@ -20,11 +33,17 @@ const STATE_STYLE: Record<string, string> = {
 };
 
 /** Offers and discounts: on the whole menu, on sections or on items, by dates and hours. */
-export default async function OffersPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
+export default async function OffersPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; new?: string }> }) {
   const { merchant, staff } = await requireRole(['owner', 'manager']);
   const t = await getTranslations('offers');
   const query = await searchParams;
-  const [offers, sections] = await Promise.all([listOffers(merchant.id), listMenu(merchant.id)]);
+  const [offers, sections, orderOffers, settings] = await Promise.all([
+    listOffers(merchant.id),
+    listMenu(merchant.id),
+    listOrderOffers(merchant.id),
+    getAppSettings(merchant.id),
+  ]);
+  const choosing = NEW_TYPES.includes(query.new as NewType) ? (query.new as NewType) : null;
   const clock = shopClock(merchantTimeZone(merchant));
   const money = (value: number) => formatMoney(value, merchant.currency);
   const items = sections.flatMap((section) => section.items);
@@ -35,7 +54,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
     if (offer.scope === 'sections') return sections.filter((section) => offer.section_ids.includes(section.id)).map((section) => section.name_ar).join('، ');
     return items.filter((item) => offer.item_ids.includes(item.id)).map((item) => item.name_ar).join('، ');
   };
-  const whenText = (offer: OfferRow) => {
+  const whenText = (offer: Pick<OfferRow, 'starts_on' | 'ends_on' | 'daily_from' | 'daily_to'>) => {
     const parts: string[] = [];
     if (offer.starts_on && offer.ends_on) parts.push(t('fromTo', { from: offer.starts_on, to: offer.ends_on }));
     else if (offer.starts_on) parts.push(t('fromDay', { day: offer.starts_on }));
@@ -44,6 +63,14 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
     if (offer.daily_from && offer.daily_to) parts.push(t('hours', { from: offer.daily_from, to: offer.daily_to }));
     return parts.join(' · ');
   };
+  const orderOfferText = (offer: OrderOfferRow) => {
+    const over = offer.min_subtotal > 0 ? t('overAmount', { amount: money(offer.min_subtotal) }) : t('anyOrder');
+    if (offer.type === 'free_delivery') return `${t('types.free_delivery.title')} · ${over}`;
+    if (offer.type === 'gift') return `${t('giftOf', { item: offer.gift_name_ar ?? '—' })} · ${over}`;
+    const amount = offer.kind === 'amount' ? money(Number(offer.value ?? 0)) : `${Number(offer.value ?? 0)}%`;
+    return `${t('discountOf', { amount })}${offer.max_discount ? ` ${t('upTo', { max: money(offer.max_discount) })}` : ''} · ${over}`;
+  };
+
   // an example the owner can check: the first covered item, its price and after the offer
   const example = (offer: OfferRow) => {
     const item = items.find((entry) => offerCovers(offer, entry));
@@ -63,12 +90,88 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
       <MenuTabs isOwner={staff.role === 'owner'} />
       {query.error ? <p className="error-text" data-testid="offer-error">{t(`errors.${query.error}` as never)}</p> : null}
 
-      <details id="new-offer" className="scroll-mt-20 rounded-xl border bg-card p-4" open={offers.length === 0 || Boolean(query.error)} data-testid="offer-new">
-        <summary className="cursor-pointer text-base font-semibold">{t('newOffer')}</summary>
-        <OfferForm action={createOfferAction} sections={sections} t={t} currency={merchant.currency} submit={t('create')} />
-      </details>
+      <section id="new-offer" className="scroll-mt-20 rounded-xl border bg-card p-4" data-testid="offer-new">
+        <h2 className="text-base font-semibold">{t('newOffer')}</h2>
+        <p className="hint-text mt-0.5">{t('pickType')}</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {NEW_TYPES.map((type) => (
+            <Link
+              key={type}
+              href={choosing === type ? '/menu/offers#new-offer' : `/menu/offers?new=${type}#new-offer`}
+              scroll={false}
+              className={`rounded-xl border p-3 transition hover:border-primary ${choosing === type ? 'border-primary bg-primary/5 ring-1 ring-primary' : ''}`}
+              data-testid={`offer-type-${type}`}
+            >
+              <p className="text-sm font-semibold">{t(`types.${type}.title`)}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{t(`types.${type}.example`)}</p>
+            </Link>
+          ))}
+        </div>
+        {choosing === 'items' ? <OfferForm action={createOfferAction} sections={sections} t={t} currency={merchant.currency} submit={t('create')} /> : null}
+        {choosing && choosing !== 'items' ? (
+          <OrderOfferForm
+            action={createOrderOfferAction}
+            type={choosing}
+            t={t}
+            currency={merchant.currency}
+            sections={sections}
+            deliveryOn={settings.menu.deliveryEnabled}
+            submit={t('create')}
+          />
+        ) : null}
+      </section>
 
-      {offers.length === 0 ? <p className="text-sm text-muted-foreground">{t('empty')}</p> : null}
+      {offers.length === 0 && orderOffers.length === 0 ? <p className="text-sm text-muted-foreground">{t('empty')}</p> : null}
+
+      {orderOffers.map((offer) => {
+        const state = offer.is_active ? offerState(offer, clock) : 'off';
+        return (
+          <section key={offer.id} id={`order-offer-${offer.id}`} className="scroll-mt-20 rounded-xl border bg-card p-4" data-testid="order-offer-card" data-state={state}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+                  {offer.name_ar}
+                  <span className="rounded bg-primary/10 px-1.5 py-px text-[11px] font-semibold text-primary">{t(`types.${offer.type}.title`)}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATE_STYLE[state]}`}>{t(`state.${state}` as never)}</span>
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {orderOfferText(offer)} · {whenText(offer)}
+                </p>
+                {offer.type === 'free_delivery' && !settings.menu.deliveryEnabled ? <p className="mt-1 text-xs text-amber-700">{t('deliveryOffWarn')}</p> : null}
+                {offer.type === 'gift' && offer.gift_price === null ? <p className="mt-1 text-xs text-amber-700">{t('giftGoneWarn')}</p> : null}
+              </div>
+              <div className="flex items-center gap-2">
+                <form action={toggleOrderOfferAction}>
+                  <input type="hidden" name="offerId" value={offer.id} />
+                  <input type="hidden" name="active" value={offer.is_active ? '0' : '1'} />
+                  <button type="submit" className="h-8 rounded-md border px-2.5 text-xs font-semibold hover:bg-muted" data-testid="order-offer-toggle">
+                    {offer.is_active ? t('stop') : t('start')}
+                  </button>
+                </form>
+                <form action={deleteOrderOfferAction}>
+                  <input type="hidden" name="offerId" value={offer.id} />
+                  <button type="submit" aria-label={t('delete')} title={t('delete')} className="grid h-8 w-8 place-items-center rounded-md border text-destructive hover:bg-destructive/10">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              </div>
+            </div>
+            <details className="mt-3 rounded-lg border p-3">
+              <summary className="cursor-pointer text-sm font-semibold">{t('edit')}</summary>
+              <OrderOfferForm
+                action={updateOrderOfferAction}
+                type={offer.type}
+                t={t}
+                currency={merchant.currency}
+                sections={sections}
+                deliveryOn={settings.menu.deliveryEnabled}
+                submit={t('save')}
+                offer={offer}
+              />
+            </details>
+          </section>
+        );
+      })}
 
       {offers.map((offer) => {
         const state = stateOf(offer);
@@ -78,6 +181,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
               <div className="min-w-0">
                 <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
                   {offer.name_ar}
+                  <span className="rounded bg-primary/10 px-1.5 py-px text-[11px] font-semibold text-primary">{t('types.items.title')}</span>
                   <span dir="ltr" className="rounded bg-red-600 px-1.5 py-px text-xs font-black text-white">{offerBadge(offer, money)}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATE_STYLE[state]}`}>{t(`state.${state}` as never)}</span>
                 </h2>
@@ -206,6 +310,132 @@ function OfferForm({
         </div>
       </fieldset>
 
+      <div className="flex justify-end lg:col-span-2">
+        <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{submit}</button>
+      </div>
+    </form>
+  );
+}
+
+/** The form for one kind of order offer: only the fields that kind needs. */
+function OrderOfferForm({
+  action,
+  type,
+  t,
+  currency,
+  sections,
+  deliveryOn,
+  submit,
+  offer,
+}: {
+  action: (formData: FormData) => Promise<void>;
+  type: 'free_delivery' | 'order_discount' | 'gift';
+  t: Awaited<ReturnType<typeof getTranslations<'offers'>>>;
+  currency: string;
+  sections: MenuSectionWithItems[];
+  deliveryOn: boolean;
+  submit: string;
+  offer?: OrderOfferRow;
+}) {
+  const modes = offer?.modes ?? ['dine_in', 'pickup', 'delivery'];
+  return (
+    <form action={action} className="mt-3 grid gap-4 lg:grid-cols-2" data-testid={`order-offer-form-${type}`}>
+      <input type="hidden" name="type" value={type} />
+      {offer ? <input type="hidden" name="offerId" value={offer.id} /> : null}
+      <div className="space-y-3">
+        {type === 'free_delivery' && !deliveryOn ? <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{t('deliveryOffWarn')}</p> : null}
+        <label className="field">
+          <span className="text-sm font-medium">{t('name')}</span>
+          <input name="name" required maxLength={60} defaultValue={offer?.name_ar ?? t(`types.${type}.defaultName`)} className="input" />
+          <span className="hint-text">{t('nameShown')}</span>
+        </label>
+        <label className="field">
+          <span className="text-sm font-medium">{type === 'free_delivery' ? t('minForFree') : t('minOrder')}</span>
+          <input name="min_subtotal" inputMode="decimal" dir="ltr" defaultValue={offer?.min_subtotal || ''} placeholder={type === 'free_delivery' ? '0' : '200'} className="input" />
+          <span className="hint-text">{t('minHint', { currency })}</span>
+        </label>
+        {type === 'order_discount' ? (
+          <div className="grid grid-cols-3 gap-2">
+            <label className="field">
+              <span className="text-sm font-medium">{t('kind')}</span>
+              <select name="kind" defaultValue={offer?.kind ?? 'percent'} className="input">
+                <option value="percent">{t('kindPercent')}</option>
+                <option value="amount">{t('kindAmount', { currency })}</option>
+              </select>
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('value')}</span>
+              <input name="value" required inputMode="decimal" dir="ltr" defaultValue={offer?.value ?? ''} placeholder="10" className="input" />
+            </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('maxDiscount')}</span>
+              <input name="max_discount" inputMode="decimal" dir="ltr" defaultValue={offer?.max_discount ?? ''} placeholder={t('noLimit')} className="input" />
+            </label>
+            <p className="hint-text col-span-3">{t('maxHint')}</p>
+          </div>
+        ) : null}
+        {type === 'gift' ? (
+          <label className="field">
+            <span className="text-sm font-medium">{t('giftItem')}</span>
+            <select name="gift_item_id" required defaultValue={offer?.gift_item_id ?? ''} className="input">
+              <option value="" disabled>
+                {t('pickGift')}
+              </option>
+              {sections.map((section) =>
+                section.items.length ? (
+                  <optgroup key={section.id} label={section.name_ar}>
+                    {section.items.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name_ar}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null
+              )}
+            </select>
+            <span className="hint-text">{t('giftHint')}</span>
+          </label>
+        ) : null}
+        {type !== 'free_delivery' ? (
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">{t('modesTitle')}</legend>
+            <div className="flex flex-wrap gap-2">
+              {(['dine_in', 'pickup', 'delivery'] as const).map((mode) => (
+                <label key={mode} className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                  <input type="checkbox" name="modes" value={mode} defaultChecked={modes.includes(mode)} className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" />
+                  {t(`modes.${mode}`)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+      </div>
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2">
+          <label className="field">
+            <span className="text-sm font-medium">{t('startsOn')}</span>
+            <input type="date" name="starts_on" defaultValue={offer?.starts_on ?? ''} className="input" />
+          </label>
+          <label className="field">
+            <span className="text-sm font-medium">{t('endsOn')}</span>
+            <input type="date" name="ends_on" defaultValue={offer?.ends_on ?? ''} className="input" />
+          </label>
+          <label className="field">
+            <span className="text-sm font-medium">{t('dailyFrom')}</span>
+            <input type="time" name="daily_from" defaultValue={offer?.daily_from ?? ''} className="input" />
+          </label>
+          <label className="field">
+            <span className="text-sm font-medium">{t('dailyTo')}</span>
+            <input type="time" name="daily_to" defaultValue={offer?.daily_to ?? ''} className="input" />
+          </label>
+          <p className="hint-text col-span-2">{t('whenHint')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="is_active" defaultChecked={offer ? offer.is_active : true} className="h-4 w-4 accent-[hsl(var(--primary))]" />
+          {t('isActive')}
+        </label>
+        <p className="rounded-lg bg-muted/50 p-2 text-xs text-muted-foreground">{t('oneOrderOffer')}</p>
+      </div>
       <div className="flex justify-end lg:col-span-2">
         <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{submit}</button>
       </div>

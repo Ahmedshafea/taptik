@@ -1888,7 +1888,19 @@
     "mealTag": "Meal",
     "mealSave": "Save {amount}",
     "mealsTitle": "Meals",
-    "offersAndMeals": "Offers and meals"
+    "offersAndMeals": "Offers and meals",
+    "effectFreeDelivery": "free delivery",
+    "effectGift": "{item} free",
+    "effectAmount": "{amount} off",
+    "effectPercent": "{percent}% off",
+    "effectPercentCapped": "{percent}% off (up to {max})",
+    "offerOver": "{effect} on orders over {amount}",
+    "offerApplied": "\"{name}\" applied: {effect}",
+    "offerRemaining": "{amount} more for {effect}",
+    "orderDiscountLine": "{name} discount",
+    "giftLine": "Gift: {item}",
+    "free": "Free",
+    "giftFrom": "Gift from {offer}"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -1959,7 +1971,10 @@
     "paidCard": "Paid by card",
     "floorLink": "Floor",
     "optionsInvalid": "An add-on in your order changed or ran out. Open the item on the menu and choose again.",
-    "lineDiscount": "{offer} discount: -{amount}"
+    "lineDiscount": "{offer} discount: -{amount}",
+    "orderDiscount": "{name} order discount: -{amount}",
+    "freeDelivery": "Free delivery ({name})",
+    "giftFrom": "Gift from {offer}"
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -2103,7 +2118,10 @@
     "billOrders": "Orders {list}",
     "paidCash": "Paid cash",
     "paidCard": "Paid by card",
-    "lineDiscount": "{offer} discount: -{amount}"
+    "lineDiscount": "{offer} discount: -{amount}",
+    "orderDiscount": "{name} discount",
+    "freeDelivery": "free ({name})",
+    "giftFrom": "Gift from {offer}"
   },
   "itemOptions": {
     "title": "Options for {name}",
@@ -2500,8 +2518,58 @@
       "name": "Write the offer name.",
       "value": "The value must be above zero, and a percentage at most 100%.",
       "targets": "Tick the sections or items the offer is on.",
-      "dates": "The end date is before the start date."
-    }
+      "dates": "The end date is before the start date.",
+      "type": "Pick the kind of offer.",
+      "min": "That amount is not valid.",
+      "gift": "Pick the gift item.",
+      "modes": "Tick at least one kind of order."
+    },
+    "pickType": "Pick the kind of offer:",
+    "types": {
+      "items": {
+        "title": "Discount on items",
+        "example": "e.g. 20% off hot drinks"
+      },
+      "free_delivery": {
+        "title": "Free delivery",
+        "example": "e.g. free delivery over 200",
+        "defaultName": "Free delivery"
+      },
+      "order_discount": {
+        "title": "Order discount",
+        "example": "e.g. 10% off orders over 300",
+        "defaultName": "Big order discount"
+      },
+      "gift": {
+        "title": "Gift with the order",
+        "example": "e.g. a free dessert over 250",
+        "defaultName": "A gift with your order"
+      }
+    },
+    "nameShown": "Guests see this name in the cart and on the receipt.",
+    "minOrder": "When the order reaches",
+    "minForFree": "Free delivery when the order reaches",
+    "minHint": "Value of the items ({currency}). Empty or 0 for any order.",
+    "maxDiscount": "Up to",
+    "noLimit": "No cap",
+    "maxHint": "The cap applies to a percentage, e.g. 10% up to 50.",
+    "giftItem": "The gift",
+    "pickGift": "Pick an item",
+    "giftHint": "Added to the order free. If the item sells out, the offer pauses until it is back.",
+    "modesTitle": "On which orders",
+    "modes": {
+      "dine_in": "At the table",
+      "pickup": "Pickup",
+      "delivery": "Delivery"
+    },
+    "oneOrderOffer": "If several order offers fit, only one applies: the best for the guest. Item discounts come first.",
+    "overAmount": "on orders over {amount}",
+    "anyOrder": "on any order",
+    "giftOf": "{item} free",
+    "discountOf": "{amount} off",
+    "upTo": "(up to {max})",
+    "deliveryOffWarn": "Delivery is off in order settings, so this offer will not show until you turn it on.",
+    "giftGoneWarn": "The gift item is sold out or deleted, so the offer is paused until it is back."
   },
   "meals": {
     "title": "Meals",

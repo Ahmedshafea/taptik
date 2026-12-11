@@ -3,7 +3,18 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { createOffer, deleteOffer, setOfferActive, updateOffer, type OfferInput } from '@/lib/repo';
+import {
+  createOffer,
+  createOrderOffer,
+  deleteOffer,
+  deleteOrderOffer,
+  setOfferActive,
+  setOrderOfferActive,
+  updateOffer,
+  updateOrderOffer,
+  type OfferInput,
+  type OrderOfferInput,
+} from '@/lib/repo';
 
 const digits = (value: string) => value.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(',', '.');
 const day = (value: FormDataEntryValue | null) => (/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? '')) ? String(value) : null);
@@ -55,7 +66,7 @@ function readOffer(formData: FormData): OfferInput | string {
 export async function createOfferAction(formData: FormData): Promise<void> {
   const { merchant } = await requireRole(['owner', 'manager']);
   const input = readOffer(formData);
-  if (typeof input === 'string') back(`error=${input}`, 'new-offer');
+  if (typeof input === 'string') back(`error=${input}&new=items`, 'new-offer');
   const id = await createOffer(merchant.id, input);
   back('saved=1', `offer-${id}`);
 }
@@ -80,5 +91,80 @@ export async function deleteOfferAction(formData: FormData): Promise<void> {
   const { merchant } = await requireRole(['owner', 'manager']);
   const offerId = String(formData.get('offerId') ?? '');
   if (offerId) await deleteOffer(merchant.id, offerId);
+  back('saved=1');
+}
+
+/* ---- offers on the whole order: free delivery, a discount over an amount, a gift ---- */
+
+const ORDER_TYPES = ['free_delivery', 'order_discount', 'gift'] as const;
+const MODES = ['dine_in', 'pickup', 'delivery'] as const;
+
+function readOrderOffer(formData: FormData): OrderOfferInput | string {
+  const type = String(formData.get('type') ?? '') as (typeof ORDER_TYPES)[number];
+  if (!ORDER_TYPES.includes(type)) return 'type';
+  const name = String(formData.get('name') ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+  if (!name) return 'name';
+  const min = Math.round(Number(digits(String(formData.get('min_subtotal') ?? '0') || '0')) * 100) / 100;
+  if (!(min >= 0) || min > 1000000) return 'min';
+  const kind = String(formData.get('kind') ?? 'percent') === 'amount' ? 'amount' : 'percent';
+  const value = Math.round(Number(digits(String(formData.get('value') ?? ''))) * 100) / 100;
+  if (type === 'order_discount' && (!(value > 0) || (kind === 'percent' && value > 100) || value > 100000)) return 'value';
+  const maxRaw = Math.round(Number(digits(String(formData.get('max_discount') ?? ''))) * 100) / 100;
+  const giftItem = String(formData.get('gift_item_id') ?? '') || null;
+  if (type === 'gift' && !giftItem) return 'gift';
+  // free delivery is for delivery orders; the others for the ways ticked
+  const modes = type === 'free_delivery' ? ['delivery' as const] : MODES.filter((mode) => formData.getAll('modes').map(String).includes(mode));
+  if (modes.length === 0) return 'modes';
+  const startsOn = day(formData.get('starts_on'));
+  const endsOn = day(formData.get('ends_on'));
+  if (startsOn && endsOn && endsOn < startsOn) return 'dates';
+  const from = clock(formData.get('daily_from'));
+  const to = clock(formData.get('daily_to'));
+  return {
+    name_ar: name,
+    name_en: null,
+    type,
+    min_subtotal: min,
+    kind: type === 'order_discount' ? kind : null,
+    value: type === 'order_discount' ? value : null,
+    max_discount: type === 'order_discount' && kind === 'percent' && maxRaw > 0 ? maxRaw : null,
+    gift_item_id: type === 'gift' ? giftItem : null,
+    modes,
+    starts_on: startsOn,
+    ends_on: endsOn,
+    daily_from: from && to ? from : null,
+    daily_to: from && to ? to : null,
+    is_active: String(formData.get('is_active') ?? '') !== '',
+  };
+}
+
+export async function createOrderOfferAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const input = readOrderOffer(formData);
+  if (typeof input === 'string') back(`error=${input}&new=${encodeURIComponent(String(formData.get('type') ?? ''))}`, 'new-offer');
+  const id = await createOrderOffer(merchant.id, input);
+  back('saved=1', `order-offer-${id}`);
+}
+
+export async function updateOrderOfferAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const offerId = String(formData.get('offerId') ?? '');
+  const input = readOrderOffer(formData);
+  if (typeof input === 'string') back(`error=${input}`, `order-offer-${offerId}`);
+  if (offerId) await updateOrderOffer(merchant.id, offerId, input);
+  back('saved=1', `order-offer-${offerId}`);
+}
+
+export async function toggleOrderOfferAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const offerId = String(formData.get('offerId') ?? '');
+  if (offerId) await setOrderOfferActive(merchant.id, offerId, String(formData.get('active') ?? '') === '1');
+  back('saved=1', `order-offer-${offerId}`);
+}
+
+export async function deleteOrderOfferAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const offerId = String(formData.get('offerId') ?? '');
+  if (offerId) await deleteOrderOffer(merchant.id, offerId);
   back('saved=1');
 }

@@ -27,6 +27,7 @@ import {
 import type { MenuItem, MenuOptionGroup, PublicMenu } from '@/lib/types';
 import { pickRange } from '@/lib/addon-picks';
 import { bestOffer, offerBadge, shopClock, type AppliedOffer } from '@/lib/offers';
+import { evaluateOrderOffers, liveOrderOffers, type OrderOffer } from '@/lib/order-offers';
 import { placeOrderAction, type OrderState } from './order-actions';
 
 
@@ -212,9 +213,13 @@ export function MenuOrder({
     return (priceOf(item) + extras) * line.qty;
   };
   const subtotal = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
-  const fee = mode === 'delivery' ? deliveryFee : 0;
-  const extra = orderCharges(subtotal, mode, charges);
-  const total = Math.round((subtotal + extra.added + fee) * 100) / 100;
+  const baseFee = mode === 'delivery' ? deliveryFee : 0;
+  // the order offer the server will apply, and the next one the guest is close to
+  const orderOffer = evaluateOrderOffers(menu.order_offers ?? [], { subtotal, mode, deliveryFee: baseFee }, clock);
+  const orderDiscount = orderOffer.applied?.discount ?? 0;
+  const fee = Math.max(0, baseFee - (orderOffer.applied?.waived ?? 0));
+  const extra = orderCharges(subtotal - orderDiscount, mode, charges);
+  const total = Math.round((subtotal - orderDiscount + extra.added + fee) * 100) / 100;
   const chargesNote = hasCharges(charges)
     ? t(charges.included ? 'chargesIncludedNote' : 'chargesExtra', {
         parts: [
@@ -407,8 +412,48 @@ export function MenuOrder({
     </div>
   );
 
+  // what an order offer does, in the guest's words
+  const giftName = (offer: OrderOffer) => (locale === 'en' && offer.gift_name_en ? offer.gift_name_en : offer.gift_name_ar) ?? '';
+  const offerEffect = (offer: OrderOffer) =>
+    offer.type === 'free_delivery'
+      ? t('effectFreeDelivery')
+      : offer.type === 'gift'
+        ? t('effectGift', { item: giftName(offer) })
+        : offer.kind === 'amount'
+          ? t('effectAmount', { amount: money(Number(offer.value ?? 0)) })
+          : offer.max_discount
+            ? t('effectPercentCapped', { percent: Number(offer.value ?? 0), max: money(offer.max_discount) })
+            : t('effectPercent', { percent: Number(offer.value ?? 0) });
+  const offerLine = (offer: OrderOffer) =>
+    offer.min_subtotal > 0 ? t('offerOver', { effect: offerEffect(offer), amount: money(offer.min_subtotal) }) : offerEffect(offer);
+  const orderOfferBanner =
+    count > 0 && (orderOffer.applied || orderOffer.next) ? (
+      <div className="space-y-2" data-testid="order-offer-banner">
+        {orderOffer.applied ? (
+          <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800" data-testid="order-offer-applied">
+            {t('offerApplied', {
+              name: locale === 'en' && orderOffer.applied.offer.name_en ? orderOffer.applied.offer.name_en : orderOffer.applied.offer.name_ar,
+              effect: offerEffect(orderOffer.applied.offer),
+            })}
+          </p>
+        ) : null}
+        {orderOffer.next ? (
+          <div className="rounded-xl border border-dashed px-3 py-2 text-xs" style={{ borderColor: brand }} data-testid="order-offer-next">
+            <p className="font-bold">{t('offerRemaining', { amount: money(orderOffer.next.remaining), effect: offerEffect(orderOffer.next.offer) })}</p>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-black/10">
+              <div
+                className="h-full rounded-full"
+                style={{ width: `${Math.min(100, Math.max(4, (subtotal / orderOffer.next.offer.min_subtotal) * 100))}%`, backgroundColor: brand }}
+              />
+            </div>
+          </div>
+        ) : null}
+      </div>
+    ) : null;
+
   const cartSummary = (
     <div className="space-y-3">
+      {orderOfferBanner}
       <div className="flex items-center justify-between text-base font-extrabold">
         <span>{t('subtotal')}</span>
         <span dir="ltr" style={{ color: brand }}>{money(subtotal)}</span>
@@ -652,10 +697,30 @@ export function MenuOrder({
                   <span dir="ltr">{formatMoney(extra.tax, menu.merchant.currency, locale)}</span>
                 </div>
               ) : null}
-              {fee > 0 ? (
-                <div className={`flex items-center justify-between text-xs ${skin.muted}`}>
+              {orderOfferBanner}
+              {orderDiscount > 0 ? (
+                <div className="flex items-center justify-between text-xs font-bold text-emerald-700" data-testid="cart-order-discount">
+                  <span>{t('orderDiscountLine', { name: orderOffer.applied?.offer.name_ar ?? '' })}</span>
+                  <span dir="ltr">-{formatMoney(orderDiscount, menu.merchant.currency, locale)}</span>
+                </div>
+              ) : null}
+              {orderOffer.applied?.offer.type === 'gift' ? (
+                <div className="flex items-center justify-between text-xs font-bold text-emerald-700" data-testid="cart-gift">
+                  <span>{t('giftLine', { item: giftName(orderOffer.applied.offer) })}</span>
+                  <span>{t('free')}</span>
+                </div>
+              ) : null}
+              {baseFee > 0 ? (
+                <div className={`flex items-center justify-between text-xs ${skin.muted}`} data-testid="cart-delivery">
                   <span>{t('deliveryFee')}</span>
-                  <span dir="ltr">{formatMoney(fee, menu.merchant.currency, locale)}</span>
+                  {fee < baseFee ? (
+                    <span className="font-bold text-emerald-700">
+                      <span dir="ltr" className="me-1 font-normal line-through opacity-70">{formatMoney(baseFee, menu.merchant.currency, locale)}</span>
+                      {fee > 0 ? <span dir="ltr">{formatMoney(fee, menu.merchant.currency, locale)}</span> : t('free')}
+                    </span>
+                  ) : (
+                    <span dir="ltr">{formatMoney(fee, menu.merchant.currency, locale)}</span>
+                  )}
                 </div>
               ) : null}
               <div className="flex items-center justify-between gap-3">
@@ -1211,17 +1276,30 @@ export function MenuOrder({
   // live offers on top: each offer with the items it covers, a tap opens the item
   const liveOffers = (menu.offers ?? []).filter((offer) => [...deals.values()].some((deal) => deal.offer.id === offer.id));
   const mealItems = items.filter((item) => item.kind === 'meal');
+  // order offers worth telling about on the menu (any way of ordering)
+  const menuOrderOffers = (menu.order_offers ?? []).filter(
+    (offer) => offer.modes.some((way) => liveOrderOffers([offer], way, clock).length > 0) && (offer.type !== 'gift' || offer.gift_price !== null)
+  );
   const offersStrip =
-    (liveOffers.length || mealItems.length) && !search ? (
+    (liveOffers.length || mealItems.length || menuOrderOffers.length) && !search ? (
       <section className={`border border-[var(--menu-border)] bg-[var(--menu-card)] p-4 shadow-sm ${radius}`} data-testid="offers-strip">
         <h2 className={`${display} flex items-center gap-2 text-lg font-black`}>
           <span className="grid h-7 w-7 place-items-center rounded-full bg-red-600 text-sm text-white">%</span>
-          {liveOffers.length && mealItems.length ? t('offersAndMeals') : liveOffers.length ? t('offersTitle') : t('mealsTitle')}
+          {(liveOffers.length || menuOrderOffers.length) && mealItems.length ? t('offersAndMeals') : liveOffers.length || menuOrderOffers.length ? t('offersTitle') : t('mealsTitle')}
         </h2>
         <div className="mt-3 space-y-3">
+          {menuOrderOffers.length ? (
+            <div className="flex flex-wrap gap-2" data-testid="order-offers-row">
+              {menuOrderOffers.map((offer) => (
+                <span key={offer.id} className="rounded-full px-3 py-1 text-xs font-extrabold" style={{ backgroundColor: brandSoft, color: brand }}>
+                  {offerLine(offer)}
+                </span>
+              ))}
+            </div>
+          ) : null}
           {mealItems.length ? (
             <div data-testid="meals-row">
-              {liveOffers.length ? <p className="text-sm font-extrabold">{t('mealsTitle')}</p> : null}
+              {liveOffers.length || menuOrderOffers.length ? <p className="text-sm font-extrabold">{t('mealsTitle')}</p> : null}
               <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
                 {mealItems.slice(0, 20).map((item) => (
                   <button
