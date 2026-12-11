@@ -243,7 +243,7 @@ function scopedMerchant(): string | null {
 
 export const PUBLIC_MENU_TAG = 'public-menu';
 const MENU_WRITE =
-  /^\s*(?:with\b[\s\S]*?\b)?(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?(menu_sections|menu_items|menu_item_option_groups|menu_item_options|branches|programs|merchants|order_ratings)\b/i;
+  /^\s*(?:with\b[\s\S]*?\b)?(?:insert\s+into|update|delete\s+from)\s+(?:public\.)?(menu_sections|menu_items|menu_item_option_groups|menu_item_options|addon_groups|addon_options|addon_links|branches|programs|merchants|order_ratings)\b/i;
 
 const menuWritesInTx = new WeakSet<object>();
 

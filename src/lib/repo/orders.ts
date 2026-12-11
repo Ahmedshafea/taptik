@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { all, mutate, newId, one, run, selectOne, withTransaction } from '../db';
-import type { Order, OrderItem, OrderMode, OrderStatus } from '../types';
+import type { MenuOptionGroup, Order, OrderItem, OrderMode, OrderStatus } from '../types';
+import { libraryGroupsForItems } from './addons';
+import { pickRange } from '../addon-picks';
 import { decodeSlug } from '../slug';
 import { zonedDayStart } from '../day';
 import { maskPhone } from '../security';
@@ -227,28 +229,56 @@ export async function priceOrderLines(
   // an item that ran out after it went into the cart: say so, never send a smaller order quietly
   if (lines.length < wanted.length) throw new RepoError('orders.itemGone');
 
-  // paid options come from the merchant's own rows too
-  const optionRows = wanted.length
-    ? await all<Record<string, unknown>>(
-        `select o.id, o.group_id, o.name_ar, o.name_en, o.price_delta, g.name_ar as group_name, g.item_id
-           from menu_item_options o
-           join menu_item_option_groups g on g.id = o.group_id
-          where g.merchant_id = ? and g.item_id in (${wanted.map(() => '?').join(',')})`,
-        [merchantId, ...wanted.map((line) => line.item_id)]
-      )
-    : [];
-  const optionById = new Map(optionRows.map((row) => [String(row.id), row]));
+  // every option group each item has: its own groups and the library groups linked to it
+  // or to its section, built from the shop's own rows, so a tampered request cannot add
+  // an option, change its price, or skip a required choice
+  const itemSections = await all<{ id: string; section_id: string }>(
+    `select id, section_id from menu_items where merchant_id = ? and id in (${lines.map(() => '?').join(',')})`,
+    [merchantId, ...lines.map((line) => line.item_id)]
+  );
+  const ownRows = await all<Record<string, unknown>>(
+    `select o.id, o.name_ar, o.price_delta, g.id as group_id, g.name_ar as group_name, g.kind, g.is_required, g.item_id
+       from menu_item_options o
+       join menu_item_option_groups g on g.id = o.group_id
+      where g.merchant_id = ? and g.item_id in (${lines.map(() => '?').join(',')})`,
+    [merchantId, ...lines.map((line) => line.item_id)]
+  );
+  const library = await libraryGroupsForItems(merchantId, itemSections.map((row) => ({ id: String(row.id), section_id: String(row.section_id) })));
+  const groupsFor = (itemId: string): MenuOptionGroup[] => {
+    const own = new Map<string, MenuOptionGroup>();
+    for (const row of ownRows.filter((entry) => String(entry.item_id) === itemId)) {
+      const groupId = String(row.group_id);
+      const group = own.get(groupId) ?? {
+        id: groupId,
+        name_ar: String(row.group_name),
+        name_en: null,
+        kind: row.kind === 'multi' ? ('multi' as const) : ('single' as const),
+        is_required: Number(row.is_required ?? 0) === 1,
+        options: [],
+      };
+      group.options.push({ id: String(row.id), name_ar: String(row.name_ar), name_en: null, price_delta: Number(row.price_delta ?? 0), is_default: false });
+      own.set(groupId, group);
+    }
+    return [...own.values(), ...(library.get(itemId) ?? [])];
+  };
 
   for (const line of lines) {
-    const chosen = [...new Set(line.option_ids)]
-      .map((id) => optionById.get(id))
-      .filter((row): row is Record<string, unknown> => Boolean(row) && String(row!.item_id) === line.item_id);
-    line.options = chosen.map((row) => ({
-      group_name: String(row.group_name),
-      option_name: String(row.name_ar),
-      price_delta: Number(row.price_delta ?? 0),
-    }));
-    line.unit_price = line.unit_price + chosen.reduce((sum, row) => sum + Number(row.price_delta ?? 0), 0);
+    const groups = groupsFor(line.item_id);
+    const chosenIds = new Set(line.option_ids);
+    const options: { group_name: string; option_name: string; price_delta: number }[] = [];
+    for (const group of groups) {
+      const picked = group.options.filter((option) => chosenIds.has(option.id));
+      const range = pickRange(group);
+      if (picked.length < range.min || picked.length > range.max) throw new RepoError('orders.optionsInvalid');
+      for (const option of picked) {
+        chosenIds.delete(option.id);
+        options.push({ group_name: group.name_ar, option_name: option.name_ar, price_delta: option.price_delta });
+      }
+    }
+    // an id that is not an option of this item: an add-on that ran out or was removed after the cart was filled
+    if (chosenIds.size > 0) throw new RepoError('orders.optionsInvalid');
+    line.options = options;
+    line.unit_price = line.unit_price + options.reduce((sum, option) => sum + option.price_delta, 0);
   }
 
   return lines.map((line) => ({

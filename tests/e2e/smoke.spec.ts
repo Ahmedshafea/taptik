@@ -728,3 +728,87 @@ test.describe('dashboard layout', () => {
     await expect(page).not.toHaveURL(/\/menu\/design/);
   });
 });
+
+test.describe('add-ons library', () => {
+  test('a group made once shows on a whole section, keeps its limit, and a run-out add-on disappears', async ({ page, browser }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id);
+    const section = await withDb(async (db) =>
+      (await db.query<{ id: string; name_ar: string }>(
+        'select s.id, s.name_ar from menu_sections s join menu_items i on i.section_id = s.id where i.merchant_id = $1 and i.name_ar = $2 limit 1',
+        [merchantId, DEMO.item]
+      )).rows[0]!
+    );
+    const saved = await withDb(async (db) => (await db.query<{ app_settings: string }>('select app_settings from merchants where id = $1', [merchantId])).rows[0]!.app_settings);
+    const settings = JSON.parse(saved || '{}');
+    settings.menu = { ...(settings.menu ?? {}), ordersEnabled: true };
+    await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+    const groupName = `إضافات اختبار ${Date.now().toString(36)}`;
+
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/addons');
+      const fresh = page.getByTestId('addon-new');
+      if ((await fresh.getAttribute('open')) === null) await fresh.locator('summary').click();
+      await fresh.locator('input[name=name]').fill(groupName);
+      await fresh.locator('input[name=mode][value=multi]').check();
+      await fresh.locator('input[name=max]').fill('2');
+      await fresh.locator('textarea[name=options]').fill('طحينة 5\nسلطة 10\nبطاطس ١٥');
+      await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), fresh.getByRole('button', { name: 'اعمل المجموعة' }).click()]);
+      const group = page.getByTestId('addon-group').filter({ hasText: groupName });
+      await expect(group.getByTestId('addon-option')).toHaveCount(3);
+      await expect(group).toContainText('لحد 2');
+
+      // link it to the whole section
+      await group.locator('summary', { hasText: 'تظهر على إيه' }).click();
+      await group.getByTestId('addon-links').locator(`input[name=section_ids][value="${section.id}"]`).check();
+      await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), group.getByTestId('addon-links').getByRole('button', { name: 'احفظ' }).click()]);
+      await expect(page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-where')).toContainText(section.name_ar);
+
+      // the guest sees it on the item, cannot pick a third, and the order carries the two picked
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.getByText(DEMO.item).first().click();
+      const sheetGroup = guest.getByTestId('sheet-group').filter({ hasText: groupName });
+      await expect(sheetGroup).toContainText('اختار لحد 2');
+      await sheetGroup.getByTestId('sheet-option').filter({ hasText: 'طحينة' }).click();
+      await sheetGroup.getByTestId('sheet-option').filter({ hasText: 'بطاطس' }).click();
+      await sheetGroup.getByTestId('sheet-option').filter({ hasText: 'سلطة' }).click();
+      await expect(sheetGroup.getByTestId('sheet-option').filter({ hasText: 'سلطة' })).toHaveAttribute('aria-checked', 'false');
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      const name = guest.locator('input[name=customer_name]');
+      if (await name.isVisible().catch(() => false)) await name.fill('ضيف الإضافات');
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      const picked = await withDb(async (db) =>
+        (await db.query<{ option_name: string; price_delta: number }>(
+          `select option_name, price_delta::float as price_delta from order_item_options
+            where order_id = (select id from orders where merchant_id = $1 order by created_at desc limit 1) and group_name = $2 order by option_name`,
+          [merchantId, groupName]
+        )).rows
+      );
+      expect(picked).toEqual([
+        { option_name: 'بطاطس', price_delta: 15 },
+        { option_name: 'طحينة', price_delta: 5 },
+      ]);
+
+      // salad runs out: it leaves the guest menu
+      await page.goto('/menu/addons');
+      const salad = page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-option').filter({ has: page.locator('input[value="سلطة"]') });
+      await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), salad.getByTestId('addon-toggle').click()]);
+      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.getByText(DEMO.item).first().click();
+      const again = guest.getByTestId('sheet-group').filter({ hasText: groupName });
+      await expect(again.getByTestId('sheet-option')).toHaveCount(2);
+      await expect(again).not.toContainText('سلطة');
+      await guest.close();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from addon_groups where merchant_id = $1 and name_ar = $2', [merchantId, groupName]);
+        // the test's order is closed, so the table takes new orders next time
+        await db.query(`update orders set status = 'served' where merchant_id = $1 and table_label = '7' and status not in ('served', 'cancelled')`, [merchantId]);
+        await db.query('update merchants set app_settings = $1 where id = $2', [saved, merchantId]);
+      });
+    }
+  });
+});

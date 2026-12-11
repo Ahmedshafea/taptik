@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
-import { getMenuItem, listItemOptionGroups } from '@/lib/repo';
+import { getMenuItem, libraryGroupsForItems, listItemOptionGroups } from '@/lib/repo';
 import { addGroupAction, addOptionAction, removeGroupAction, removeOptionAction } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +15,7 @@ export default async function ItemOptionsPage({ params }: { params: Promise<{ id
   const item = await getMenuItem(merchant.id, id);
   if (!item) notFound();
   const groups = await listItemOptionGroups(merchant.id, id);
+  const library = (await libraryGroupsForItems(merchant.id, [{ id: item.id, section_id: item.section_id }])).get(item.id) ?? [];
   const t = await getTranslations('itemOptions');
 
   return (
@@ -26,6 +27,19 @@ export default async function ItemOptionsPage({ params }: { params: Promise<{ id
         </Link>
         <h1 className="page-title mt-1">{t('title', { name: item.name_ar })}</h1>
         <p className="page-subtitle">{t('subtitle')}</p>
+      </div>
+
+      <div className="rounded-xl border border-dashed bg-card p-3 text-sm" data-testid="library-note">
+        {library.length ? (
+          <p>
+            {t('libraryApplies')} <span className="font-semibold">{library.map((group) => group.name_ar).join('، ')}</span>.{' '}
+            <Link href="/menu/addons" className="text-primary hover:underline">{t('libraryManage')}</Link>
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            {t('libraryHint')} <Link href="/menu/addons" className="text-primary hover:underline">{t('libraryManage')}</Link>
+          </p>
+        )}
       </div>
 
       {groups.length === 0 ? (

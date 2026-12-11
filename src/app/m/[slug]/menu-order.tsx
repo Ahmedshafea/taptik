@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import type { MenuItem, MenuOptionGroup, PublicMenu } from '@/lib/types';
+import { pickRange } from '@/lib/addon-picks';
 import { placeOrderAction, type OrderState } from './order-actions';
 
 
@@ -289,7 +290,7 @@ export function MenuOrder({
   const confirmSheet = () => {
     if (!sheet) return;
     const missing = (sheet.option_groups ?? []).some(
-      (group) => group.is_required && !group.options.some((option) => sheetOptions.includes(option.id))
+      (group) => group.options.filter((option) => sheetOptions.includes(option.id)).length < pickRange(group).min
     );
     if (missing) {
       setSheetError(true);
@@ -306,10 +307,23 @@ export function MenuOrder({
         const withoutGroup = current.filter((id) => !group.options.some((option) => option.id === id));
         return [...withoutGroup, optionId];
       }
-      return current.includes(optionId) ? current.filter((id) => id !== optionId) : [...current, optionId];
+      if (current.includes(optionId)) return current.filter((id) => id !== optionId);
+      // a group with a limit ("up to 3") takes no more once it is full
+      const inGroup = current.filter((id) => group.options.some((option) => option.id === id)).length;
+      if (inGroup >= pickRange(group).max) return current;
+      return [...current, optionId];
     });
   };
 
+
+  // "required", "optional", "pick up to 3", "pick 2 to 4"
+  const pickLabel = (group: MenuOptionGroup) => {
+    const { min, max } = pickRange(group);
+    if (group.kind === 'single' || (min <= 1 && max >= group.options.length)) return group.is_required ? t('requiredTag') : t('optionalTag');
+    if (min === 0) return t('pickUpTo', { n: max });
+    if (min === max) return t('pickExactly', { n: max });
+    return t('pickBetween', { min, max });
+  };
 
   const money = (value: number) => formatMoney(value, menu.merchant.currency, locale);
   // the shop's colour, softened, for tiles and selected states
@@ -989,7 +1003,8 @@ export function MenuOrder({
     const qty = Object.entries(cart)
       .filter(([key]) => key === item.id || key.startsWith(`${item.id}|`))
       .reduce((sum, [, line]) => sum + line.qty, 0);
-    const hasRequired = (item.option_groups ?? []).some((group) => group.is_required);
+    // an item with add-ons or choices opens its sheet again, so the guest sees them for the second one too
+    const hasChoices = (item.option_groups ?? []).length > 0;
     const quickAdd = () =>
       add(item.id, (item.option_groups ?? []).flatMap((group) => group.options.filter((option) => option.is_default).map((option) => option.id)));
     const colors = solid ? { backgroundColor: brand, color: onBrandText } : { backgroundColor: brandSoft, color: brand };
@@ -1008,7 +1023,7 @@ export function MenuOrder({
             <Minus className="h-3.5 w-3.5" />
           </button>
           <span className="num min-w-5 text-center text-sm font-black">{qty}</span>
-          <button type="button" aria-label={t('increase')} onClick={() => (hasRequired ? openSheet(item) : quickAdd())} className="grid h-7 w-7 place-items-center rounded-lg">
+          <button type="button" aria-label={t('increase')} onClick={() => (hasChoices ? openSheet(item) : quickAdd())} className="grid h-7 w-7 place-items-center rounded-lg">
             <Plus className="h-3.5 w-3.5" />
           </button>
         </span>
@@ -1339,14 +1354,14 @@ export function MenuOrder({
               </div>
 
               {(sheet.option_groups ?? []).map((group) => (
-                <div key={group.id}>
+                <div key={group.id} data-testid="sheet-group">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-sm font-black">{groupName(group)}</p>
                     <span
                       className={`rounded px-2 py-0.5 text-[11px] font-bold ${group.is_required ? '' : skin.muted}`}
                       style={group.is_required ? { backgroundColor: brandSoft, color: brand } : undefined}
                     >
-                      {group.is_required ? t('requiredTag') : t('optionalTag')}
+                      {pickLabel(group)}
                     </span>
                   </div>
                   {group.kind === 'single' ? (
@@ -1358,6 +1373,7 @@ export function MenuOrder({
                             key={option.id}
                             type="button"
                             aria-pressed={active}
+                            data-testid="sheet-option"
                             onClick={() => toggleOption(group, option.id)}
                             className={`rounded-xl border p-2.5 text-center transition ${active ? 'font-black' : `font-bold ${skin.chip}`}`}
                             style={active ? { borderColor: brand, backgroundColor: brandSoft } : undefined}
@@ -1380,6 +1396,7 @@ export function MenuOrder({
                             type="button"
                             role="checkbox"
                             aria-checked={active}
+                            data-testid="sheet-option"
                             onClick={() => toggleOption(group, option.id)}
                             className={`flex w-full items-center justify-between rounded-xl border p-2.5 transition ${active ? '' : skin.chip}`}
                             style={active ? { borderColor: brand, backgroundColor: brandSoft } : undefined}

@@ -95,7 +95,8 @@
     "menuLinks": "Links & QR",
     "orderSettings": "Order settings",
     "dashboardTheme": "Dashboard colours",
-    "shopDetails": "Shop details"
+    "shopDetails": "Shop details",
+    "addons": "Add-ons"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -1745,7 +1746,8 @@
     "designTab": "Look",
     "detailsTab": "Details",
     "linksTab": "Links & QR",
-    "linksTitle": "Links and QR codes"
+    "linksTitle": "Links and QR codes",
+    "addonsTab": "Add-ons"
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -1785,7 +1787,7 @@
     "removeLine": "Remove item",
     "addFor": "Add — {price}",
     "requiredTag": "Required",
-    "requiredMissing": "Pick one of the required options",
+    "requiredMissing": "Complete the required choices",
     "chooseTable": "Choose your table",
     "close": "Close",
     "minutesShort": "min",
@@ -1865,7 +1867,10 @@
     "chargesAnd": " and ",
     "requestBill": "Ask for the bill",
     "billRequested": "Bill requested, someone is coming",
-    "billPaid": "The bill is paid. Thanks for visiting"
+    "billPaid": "The bill is paid. Thanks for visiting",
+    "pickUpTo": "Up to {n}",
+    "pickExactly": "Pick {n}",
+    "pickBetween": "Pick {min} to {max}"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -1934,7 +1939,8 @@
     "tableBillsLink": "Table bills",
     "paidCash": "Paid cash",
     "paidCard": "Paid by card",
-    "floorLink": "Floor"
+    "floorLink": "Floor",
+    "optionsInvalid": "An add-on in your order changed or ran out. Open the item on the menu and choose again."
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -2098,7 +2104,10 @@
     "kind": "Type",
     "removeGroup": "Remove group",
     "removeOption": "Remove option",
-    "noOptions": "No options in this group"
+    "noOptions": "No options in this group",
+    "libraryApplies": "Library add-ons on this item:",
+    "libraryManage": "Manage add-ons",
+    "libraryHint": "If the same add-ons repeat on many items, make them once under Add-ons and link them to the section."
   },
   "menuItems": {
     "optionsLink": "Item options (size, extras)"
@@ -2373,5 +2382,52 @@
     "error_noNameColumn": "No \"item\" column found. Use the template, or put the column titles in the first row.",
     "error_wrongType": "The file must be .xlsx or .csv. For an old .xls file, save it from Excel as .xlsx.",
     "error_overLimit": "The number of items would go over your plan."
+  },
+  "addons": {
+    "title": "Add-ons",
+    "subtitle": "Make a group of add-ons once, like \"sandwich extras\": tahini, salad, fries, and link it to items or a whole section.",
+    "saved": "Saved",
+    "nameRequired": "Write the group name.",
+    "newGroup": "New add-on group",
+    "groupName": "Group name",
+    "groupNamePlaceholder": "e.g. Sandwich extras",
+    "firstOptions": "Add-ons (optional)",
+    "firstOptionsPlaceholder": "Tahini 5\nSalad 10\nFries 15\nNo onion",
+    "firstOptionsHint": "One add-on per line with its price after the name. No price means free.",
+    "create": "Create group",
+    "empty": "No add-on groups yet.",
+    "modeSingle": "One choice only (like size)",
+    "modeMulti": "Several choices (like extras)",
+    "required": "The guest must choose",
+    "minPick": "At least (if required)",
+    "maxPick": "At most",
+    "noLimit": "No limit",
+    "ruleHint": "Example: \"up to 3\" means at most 3, not required.",
+    "ruleOneRequired": "One choice, required",
+    "ruleOneOptional": "One choice, optional",
+    "ruleUpTo": "Up to {n}, optional",
+    "ruleAny": "Any number, optional",
+    "ruleExactly": "Exactly {n}",
+    "ruleBetween": "{min} to {max}",
+    "ruleAtLeast": "At least {n}",
+    "showsOn": "Shows on",
+    "notLinked": "Not linked yet, open \"Where it shows\"",
+    "wholeSection": "All of {name}",
+    "deleteGroup": "Delete group",
+    "noOptions": "No add-ons in this group.",
+    "optionName": "Add-on name",
+    "optionPrice": "Price",
+    "save": "Save",
+    "markOut": "Ran out",
+    "markBack": "Back in",
+    "outNote": "Hidden from guests until you mark it back.",
+    "deleteOption": "Delete add-on",
+    "newOption": "New add-on",
+    "pricePlaceholder": "Price, e.g. {example}",
+    "addOption": "Add",
+    "whereTitle": "Where it shows",
+    "whereHint": "Tick a whole section to show it on all its items (including ones added later), or tick single items.",
+    "saveWhere": "Save",
+    "editGroup": "Edit group"
   }
 }

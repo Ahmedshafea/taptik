@@ -16,6 +16,7 @@ export function MenuTabs({ isOwner = false }: { isOwner?: boolean }) {
   const tabs = [
     { href: '/menu', label: t('menuTab') },
     { href: '/menu/items', label: t('itemsTab') },
+    { href: '/menu/addons', label: t('addonsTab') },
     ...(isOwner
       ? [
           { href: '/menu/design', label: t('designTab') },

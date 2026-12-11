@@ -95,7 +95,8 @@
     "menuLinks": "الروابط و QR",
     "orderSettings": "إعدادات الطلبات",
     "dashboardTheme": "ألوان لوحة التحكم",
-    "shopDetails": "بيانات المحل"
+    "shopDetails": "بيانات المحل",
+    "addons": "الإضافات"
   },
   "auth": {
     "loginTitle": "تسجيل الدخول",
@@ -1745,7 +1746,8 @@
     "designTab": "شكل المنيو",
     "detailsTab": "بيانات المنيو",
     "linksTab": "الروابط و QR",
-    "linksTitle": "الروابط و QR"
+    "linksTitle": "الروابط و QR",
+    "addonsTab": "الإضافات"
   },
   "publicMenu": {
     "empty": "المنيو قيد التجهيز. اسأل الكاشير عن الأصناف المتاحة.",
@@ -1785,7 +1787,7 @@
     "removeLine": "حذف الصنف",
     "addFor": "أضف — {price}",
     "requiredTag": "مطلوب",
-    "requiredMissing": "اختر أحد الخيارات المطلوبة",
+    "requiredMissing": "كمّل الاختيارات المطلوبة",
     "chooseTable": "اختر رقم الترابيزة",
     "close": "إغلاق",
     "minutesShort": "د",
@@ -1865,7 +1867,10 @@
     "chargesAnd": " و",
     "requestBill": "اطلب الحساب",
     "billRequested": "طلبنا الحساب، حد جاي لك",
-    "billPaid": "الحساب اتدفع. شكراً لزيارتك"
+    "billPaid": "الحساب اتدفع. شكراً لزيارتك",
+    "pickUpTo": "اختار لحد {n}",
+    "pickExactly": "اختار {n}",
+    "pickBetween": "اختار من {min} لـ {max}"
   },
   "orders": {
     "waiterCalls": "نداءات الويتر ({n})",
@@ -1934,7 +1939,8 @@
     "tableBillsLink": "حسابات الترابيزات",
     "paidCash": "اتدفع كاش",
     "paidCard": "اتدفع كارت",
-    "floorLink": "الصالة"
+    "floorLink": "الصالة",
+    "optionsInvalid": "فيه إضافة في طلبك اتغيرت أو خلصت. افتح الصنف من المنيو واختار تاني."
   },
   "menuSettings": {
     "title": "إعدادات المنيو",
@@ -2098,7 +2104,10 @@
     "kind": "النوع",
     "removeGroup": "حذف المجموعة",
     "removeOption": "حذف الخيار",
-    "noOptions": "لا توجد خيارات داخل المجموعة"
+    "noOptions": "لا توجد خيارات داخل المجموعة",
+    "libraryApplies": "إضافات من المكتبة ظاهرة على الصنف ده:",
+    "libraryManage": "إدارة الإضافات",
+    "libraryHint": "لو نفس الإضافات بتتكرر على أصناف كتير، اعملها مرة واحدة في الإضافات واربطها بالقسم."
   },
   "menuItems": {
     "optionsLink": "خيارات الصنف (الحجم والإضافات)"
@@ -2373,5 +2382,52 @@
     "error_noNameColumn": "مش لاقيين عمود \"الصنف\". استخدم القالب، أو خلّي أول صف فيه عناوين الأعمدة.",
     "error_wrongType": "الملف لازم يبقى .xlsx أو .csv. لو عندك .xls قديم، احفظه من Excel بصيغة .xlsx.",
     "error_overLimit": "عدد الأصناف هيعدّي حد باقتك."
+  },
+  "addons": {
+    "title": "الإضافات",
+    "subtitle": "اعمل مجموعة الإضافات مرة واحدة، زي \"إضافات الساندوتش\": طحينة وسلطة وبطاطس، واربطها بالأصناف أو بقسم كامل.",
+    "saved": "اتحفظ",
+    "nameRequired": "اكتب اسم المجموعة.",
+    "newGroup": "مجموعة إضافات جديدة",
+    "groupName": "اسم المجموعة",
+    "groupNamePlaceholder": "مثلًا: إضافات الساندوتش",
+    "firstOptions": "الإضافات (اختياري)",
+    "firstOptionsPlaceholder": "طحينة 5\nسلطة 10\nبطاطس 15\nبدون بصل",
+    "firstOptionsHint": "كل إضافة في سطر، واكتب سعرها بعد الاسم. اللي من غير سعر بتبقى مجانية.",
+    "create": "اعمل المجموعة",
+    "empty": "لسه مفيش مجموعات إضافات.",
+    "modeSingle": "اختيار واحد بس (زي الحجم)",
+    "modeMulti": "أكتر من اختيار (زي الإضافات)",
+    "required": "لازم العميل يختار",
+    "minPick": "أقل عدد (لو لازم)",
+    "maxPick": "أكتر عدد",
+    "noLimit": "مفتوح",
+    "ruleHint": "مثال: \"اختار لحد 3\" يعني أكتر عدد 3 من غير \"لازم يختار\".",
+    "ruleOneRequired": "اختيار واحد، مطلوب",
+    "ruleOneOptional": "اختيار واحد، اختياري",
+    "ruleUpTo": "لحد {n}، اختياري",
+    "ruleAny": "أي عدد، اختياري",
+    "ruleExactly": "{n} بالظبط",
+    "ruleBetween": "من {min} لـ {max}",
+    "ruleAtLeast": "{n} على الأقل",
+    "showsOn": "بتظهر على",
+    "notLinked": "مش مربوطة بحاجة لسه، افتح \"تظهر على إيه\"",
+    "wholeSection": "كل قسم {name}",
+    "deleteGroup": "امسح المجموعة",
+    "noOptions": "مفيش إضافات في المجموعة دي.",
+    "optionName": "اسم الإضافة",
+    "optionPrice": "السعر",
+    "save": "حفظ",
+    "markOut": "خلصت",
+    "markBack": "رجعت",
+    "outNote": "مش ظاهرة للعميل لحد ما ترجّعها.",
+    "deleteOption": "امسح الإضافة",
+    "newOption": "إضافة جديدة",
+    "pricePlaceholder": "السعر، مثلًا {example}",
+    "addOption": "ضيف",
+    "whereTitle": "تظهر على إيه",
+    "whereHint": "علّم على قسم كامل عشان تظهر على كل أصنافه (حتى اللي هتضيفها بعدين)، أو على أصناف بعينها.",
+    "saveWhere": "احفظ",
+    "editGroup": "عدّل المجموعة"
   }
 }

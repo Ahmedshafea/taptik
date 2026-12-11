@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
+import { libraryGroupsForItems } from './addons';
 import { all, newId, one, PUBLIC_MENU_TAG, run } from '../db';
 import type { MenuItem, MenuOptionGroup, MenuSection, MenuSectionWithItems, PublicMenu } from '../types';
 import { overLimit } from '../billing/entitlements';
@@ -382,6 +383,7 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
   ]);
   const sections = sectionRows.map(mapMenuSection);
   const items = itemRows.map(mapMenuItem);
+  const library = await libraryGroupsForItems(merchantId, items);
 
   const groupsByItem = new Map<string, MenuOptionGroup[]>();
   for (const row of optionRows) {
@@ -443,7 +445,10 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
           // A group with no options yet is hidden: shown as required, it would make the item impossible to order.
           .map((item) => ({
             ...item,
-            option_groups: (groupsByItem.get(item.id) ?? []).filter((group) => group.options.length > 0),
+            option_groups: [
+              ...(groupsByItem.get(item.id) ?? []).filter((group) => group.options.length > 0),
+              ...(library.get(item.id) ?? []),
+            ],
           })),
       }))
       .filter((section) => section.items.length > 0),
