@@ -187,7 +187,7 @@ export default async function OrdersPage() {
                 {column.map((order) => {
             const next = advance(order);
             return (
-              <article key={order.id} className="rounded-2xl border border-border bg-card p-4">
+              <article key={order.id} id={`order-${order.id}`} className="scroll-mt-28 rounded-2xl border border-border bg-card p-4 target:ring-2 target:ring-primary">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="flex items-center gap-2 text-sm font-bold">

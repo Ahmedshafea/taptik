@@ -1307,3 +1307,61 @@ test.describe('phone navigation', () => {
     await context.close();
   });
 });
+
+test.describe('the bell', () => {
+  test('lists a table call and a new order, the call is closed from it, the order opens on the orders page', async ({ browser }) => {
+    const { merchantId, branchId } = await withDb(async (db) => {
+      const row = (await db.query<{ id: string; branch: string }>(
+        `select m.id, (select id from branches where merchant_id = m.id order by created_at limit 1) as branch from merchants m where m.slug = 'al-waha-demo'`
+      )).rows[0]!;
+      return { merchantId: row.id, branchId: row.branch };
+    });
+    const callId = newId();
+    await withDb(async (db) => {
+      await db.query(`update waiter_calls set status = 'done' where merchant_id = $1`, [merchantId]);
+      await db.query(
+        `insert into waiter_calls (id, merchant_id, branch_id, table_label, status, kind, created_at) values ($1, $2, $3, '9', 'open', 'waiter', $4)`,
+        [callId, merchantId, branchId, new Date().toISOString()]
+      );
+    });
+    // a guest order at table 9
+    const guest = await browser.newPage();
+    await withDb((db) => db.query(`delete from rate_limits where key like 'order:%'`));
+    await guest.goto(`/m/${DEMO.menuSlug}?table=9`);
+    await guest.locator('article').getByText(DEMO.item).first().click();
+    await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+    await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+    await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+    const name = guest.locator('input[name=customer_name]');
+    if (await name.isVisible().catch(() => false)) await name.fill('ضيف الجرس');
+    await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+    await guest.close();
+
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/dashboard');
+      await page.getByTestId('bell').tap();
+      const panel = page.getByTestId('bell-panel');
+      await expect(panel.getByTestId('bell-call').filter({ hasText: 'ترابيزة 9' })).toBeVisible();
+      const order = panel.getByTestId('bell-order').filter({ hasText: 'ترابيزة 9' }).first();
+      await expect(order).toBeVisible();
+
+      // "done" closes the call and the panel drops it
+      await panel.getByTestId('bell-call').filter({ hasText: 'ترابيزة 9' }).getByTestId('bell-call-done').tap();
+      await expect(panel.getByTestId('bell-call').filter({ hasText: 'ترابيزة 9' })).toHaveCount(0);
+      const status = await withDb(async (db) => (await db.query<{ status: string }>('select status from waiter_calls where id = $1', [callId])).rows[0]!.status);
+      expect(status).toBe('done');
+
+      // the order opens on the orders page, at its card
+      const href = (await order.getAttribute('href'))!;
+      await order.tap();
+      await page.waitForURL((url) => url.pathname === '/orders');
+      await expect(page.locator(href.slice(href.indexOf('#')))).toBeVisible();
+    } finally {
+      await withDb((db) => db.query(`update orders set status = 'served' where merchant_id = $1 and table_label = '9' and status not in ('served','cancelled')`, [merchantId]));
+      await context.close();
+    }
+  });
+});

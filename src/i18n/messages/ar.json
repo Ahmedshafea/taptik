@@ -1997,7 +1997,14 @@
     "orderDiscount": "خصم {name} على الطلب: -{amount}",
     "freeDelivery": "التوصيل مجاني ({name})",
     "giftFrom": "هدية من عرض {offer}",
-    "daysAgo": "{n} يوم"
+    "daysAgo": "{n} يوم",
+    "bellTitle": "محتاج تتصرف",
+    "bellOpen": "الإشعارات",
+    "bellEmpty": "مفيش حاجة مستنياك دلوقتي",
+    "bellCalls": "نداءات الترابيزات",
+    "bellNewOrders": "طلبات جديدة لسه ما بدأتش",
+    "bellAll": "كل الطلبات",
+    "bellMore": "و{n} كمان"
   },
   "menuSettings": {
     "title": "إعدادات المنيو",

@@ -1997,7 +1997,14 @@
     "orderDiscount": "{name} order discount: -{amount}",
     "freeDelivery": "Free delivery ({name})",
     "giftFrom": "Gift from {offer}",
-    "daysAgo": "{n} d"
+    "daysAgo": "{n} d",
+    "bellTitle": "Needs you now",
+    "bellOpen": "Notifications",
+    "bellEmpty": "Nothing waiting for you",
+    "bellCalls": "Table calls",
+    "bellNewOrders": "New orders not started",
+    "bellAll": "All orders",
+    "bellMore": "and {n} more"
   },
   "menuSettings": {
     "title": "Menu settings",

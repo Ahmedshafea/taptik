@@ -1,11 +1,10 @@
-import Link from 'next/link';
 import { isPlatformConsole } from '@/lib/platform';
 import { getLocale, getTranslations } from 'next-intl/server';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { MobileNav } from '@/components/mobile-nav';
 import { AccountMenu } from '@/components/account-menu';
-import { countOpenOrders } from '@/lib/repo';
-import { Bell } from 'lucide-react';
+import { countNewOrders, listOpenWaiterCalls } from '@/lib/repo';
+import { NotificationBell } from '@/components/notification-bell';
 import { NavLinks, type NavItem, type NavSection } from '@/components/nav-links';
 import { ProductMark } from '@/components/product-mark';
 import { productName } from '@/lib/product';
@@ -29,7 +28,30 @@ export default async function AppShell({
   const locale = await getLocale();
   const appName = await productName(locale);
   const consoleOnly = isPlatformConsole(merchant);
-  const openOrders = consoleOnly ? 0 : await countOpenOrders(merchant.id, staff.role === 'cashier' ? staff.branch_id : null);
+  const tOrders = await getTranslations('orders');
+  const bellBranch = staff.role === 'cashier' ? staff.branch_id : null;
+  // the bell counts what needs someone now: orders not started and open calls
+  const bellCount = consoleOnly
+    ? 0
+    : (await countNewOrders(merchant.id, bellBranch)) + (await listOpenWaiterCalls(merchant.id, bellBranch)).length;
+  const bellLabels = {
+    title: tOrders('bellTitle'),
+    open: tOrders('bellOpen'),
+    empty: tOrders('bellEmpty'),
+    calls: tOrders('bellCalls'),
+    newOrders: tOrders('bellNewOrders'),
+    all: tOrders('bellAll'),
+    more: tOrders.raw('bellMore') as string,
+    done: tOrders('waiterDone'),
+    openBill: tOrders('openBill'),
+    waiterTable: tOrders.raw('waiterTable') as string,
+    billRequest: tOrders.raw('billRequest') as string,
+    orderNumber: tOrders.raw('orderNumber') as string,
+    table: tOrders.raw('table') as string,
+    pickup: tOrders('pickup'),
+    delivery: tOrders('delivery'),
+    time: { now: tOrders('justNow'), minutes: tOrders('minutesAgo'), late: tOrders('late'), hours: tOrders('hoursAgo'), days: tOrders.raw('daysAgo') as string },
+  };
 
   const all: RoleItem[] = [
     { href: '/dashboard', label: t('dashboard'), icon: 'dashboard', roles: ['owner', 'manager'] },
@@ -171,20 +193,7 @@ export default async function AppShell({
             <span className="truncate text-sm font-semibold">{merchant.name}</span>
           </div>
           <div className="flex items-center gap-2">
-            {consoleOnly ? null : (
-            <Link
-              href="/orders"
-              aria-label={t('orders')}
-              className="relative grid h-9 w-9 place-items-center rounded-full border border-border hover:bg-muted"
-            >
-              <Bell className="h-4 w-4" />
-              {openOrders > 0 ? (
-                <span className="num absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
-                  {openOrders}
-                </span>
-              ) : null}
-            </Link>
-            )}
+            {consoleOnly ? null : <NotificationBell initialCount={bellCount} labels={bellLabels} />}
             <LocaleSwitcher />
             <AccountMenu
               name={staff.full_name ?? staff.email}

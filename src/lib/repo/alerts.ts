@@ -115,3 +115,33 @@ export async function saveAppSettings(merchantId: string, settings: AppSettings)
     merchantId,
   ]);
 }
+
+/** The orders nobody has started yet, newest first: what the bell lists. */
+export async function listNewOrdersBrief(
+  merchantId: string,
+  branchId?: string | null,
+  limit = 8
+): Promise<{ id: string; order_number: number; mode: string; table_label: string | null; created_at: string; total: number }[]> {
+  const rows = await all<Record<string, unknown>>(
+    `select id, order_number, mode, table_label, created_at, total from orders
+      where merchant_id = ? and status = 'new' ${branchId ? 'and branch_id = ?' : ''}
+      order by created_at desc limit ?`,
+    branchId ? [merchantId, branchId, limit] : [merchantId, limit]
+  );
+  return rows.map((row) => ({
+    id: String(row.id),
+    order_number: Number(row.order_number),
+    mode: String(row.mode ?? 'dine_in'),
+    table_label: (row.table_label as string) ?? null,
+    created_at: String(row.created_at),
+    total: Number(row.total ?? 0),
+  }));
+}
+
+export async function countNewOrders(merchantId: string, branchId?: string | null): Promise<number> {
+  const row = await one<{ total: number }>(
+    `select count(*) as total from orders where merchant_id = ? and status = 'new' ${branchId ? 'and branch_id = ?' : ''}`,
+    branchId ? [merchantId, branchId] : [merchantId]
+  );
+  return Number(row?.total ?? 0);
+}
