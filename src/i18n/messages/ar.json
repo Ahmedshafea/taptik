@@ -1909,7 +1909,20 @@
     "unitsBundle": "ضيف {n} كمان{set} وتاخد أي {size} بـ {price}",
     "tagBuyGet": "اشتري {buy} وخد {get}",
     "tagBundle": "أي {n} بـ {price}",
-    "offersOnBillNote": "عروض الطلب بتتحسب على فاتورة الترابيزة كلها وقت الحساب."
+    "offersOnBillNote": "عروض الطلب بتتحسب على فاتورة الترابيزة كلها وقت الحساب.",
+    "offersTab": "العروض",
+    "offersToday": "عروض النهارده",
+    "allOffers": "كل العروض",
+    "seeItemsPlain": "شوف الأصناف",
+    "seeItems": "شوف الأصناف ({n})",
+    "wholeMenuShort": "على المنيو كله",
+    "bigBundle": "{n} بـ {price}",
+    "freeOfSame": "{n} مجانًا من نفس الصنف",
+    "freeCheapest": "الأرخص مجانًا",
+    "overShort": "للطلب فوق {amount}",
+    "anyOrderShort": "على أي طلب",
+    "giftShort": "هدية: {item}",
+    "capShort": "حد أقصى {max}"
   },
   "orders": {
     "waiterCalls": "نداءات الويتر ({n})",

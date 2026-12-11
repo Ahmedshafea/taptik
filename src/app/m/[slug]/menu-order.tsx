@@ -23,6 +23,9 @@ import {
   ChevronRight,
   Utensils,
   X,
+  BadgePercent,
+  Truck,
+  UtensilsCrossed,
 } from 'lucide-react';
 import type { MenuItem, MenuOptionGroup, PublicMenu } from '@/lib/types';
 import { pickRange } from '@/lib/addon-picks';
@@ -116,6 +119,8 @@ export function MenuOrder({
   const [query, setQuery] = useState('');
   // 'all' lists every item; a category pill shows only that category
   const [category, setCategory] = useState<string>('all');
+  // 'offers' view narrowed to one offer's items, after a tap on its card
+  const [offerFilter, setOfferFilter] = useState<string | null>(null);
   const [branchesOpen, setBranchesOpen] = useState(false);
   const sectionName = (section: PublicMenu['sections'][number]) =>
     locale === 'en' && section.name_en ? section.name_en : section.name_ar;
@@ -314,9 +319,37 @@ export function MenuOrder({
   const matches = (item: MenuItem) =>
     !search || item.name_ar.toLowerCase().includes(search) || (item.name_en ?? '').toLowerCase().includes(search);
   const visibleSections = menu.sections.filter((section) => section.items.some(matches));
-  const activeSectionObj = category === 'all' ? null : menu.sections.find((section) => section.id === category) ?? null;
-  const shownItems = (activeSectionObj ? activeSectionObj.items : items).filter(matches);
-  const activeTitle = activeSectionObj ? sectionName(activeSectionObj) : t('allCategories');
+  const activeSectionObj = category === 'all' || category === 'offers' || category === 'meals' ? null : menu.sections.find((section) => section.id === category) ?? null;
+  const mealItems = items.filter((item) => item.kind === 'meal');
+  // an item is "on offer" when an item offer prices it lower or a quantity offer counts it
+  const onOffer = (item: MenuItem, offerId: string | null) => {
+    if (!offerId) return deals.has(item.id) || quantityDeals.has(item.id);
+    if (deals.get(item.id)?.offer.id === offerId) return true;
+    const quantity = (menu.order_offers ?? []).find((offer) => offer.id === offerId);
+    return Boolean(quantity && QUANTITY_TYPES.includes(quantity.type) && inOfferSet(quantity, { item_id: item.id, section_id: item.section_id, kind: item.kind }));
+  };
+  const shownItems = (
+    category === 'offers'
+      ? items.filter((item) => onOffer(item, offerFilter))
+      : category === 'meals'
+        ? mealItems
+        : activeSectionObj
+          ? activeSectionObj.items
+          : items.filter((item) => item.kind !== 'meal' || search)
+  ).filter(matches);
+  const filterOffer = offerFilter
+    ? (menu.offers ?? []).find((offer) => offer.id === offerFilter) ?? (menu.order_offers ?? []).find((offer) => offer.id === offerFilter) ?? null
+    : null;
+  const activeTitle =
+    category === 'offers'
+      ? filterOffer
+        ? (locale === 'en' && filterOffer.name_en ? filterOffer.name_en : filterOffer.name_ar)
+        : t('offersTab')
+      : category === 'meals'
+        ? t('mealsTitle')
+        : activeSectionObj
+          ? sectionName(activeSectionObj)
+          : t('allCategories');
 
 
   const openSheet = (item: MenuItem) => {
@@ -376,7 +409,6 @@ export function MenuOrder({
   const money = (value: number) => formatMoney(value, menu.merchant.currency, locale);
   // the shop's colour, softened, for tiles and selected states
   const brandSoft = `${brand}1f`;
-  const brandLine = `${brand}55`;
   const sectionIcon = (section: PublicMenu['sections'][number]) => menuIcon(section.icon ?? 'other');
   const iconForItem = (item: MenuItem) => {
     // the item's own icon first, then its section's
@@ -457,8 +489,6 @@ export function MenuOrder({
           : offer.max_discount
             ? t('effectPercentCapped', { percent: Number(offer.value ?? 0), max: money(offer.max_discount) })
             : t('effectPercent', { percent: Number(offer.value ?? 0) });
-  const offerLine = (offer: OrderOffer) =>
-    offer.min_subtotal > 0 ? t('offerOver', { effect: offerEffect(offer), amount: money(offer.min_subtotal) }) : offerEffect(offer);
   const orderOfferBanner =
     count > 0 && (orderOffer.applied || orderOffer.next || orderOffer.nextUnits) ? (
       <div className="space-y-2" data-testid="order-offer-banner">
@@ -800,12 +830,16 @@ export function MenuOrder({
   const display = '[font-family:var(--menu-font-display)]';
   const radius = 'rounded-[var(--menu-radius)]';
   const chipClass = 'inline-flex items-center gap-1.5 rounded-xl border border-[var(--menu-border)] bg-[var(--menu-card)] px-3 py-1.5 text-xs font-bold';
+  const offerItemCount = items.filter((item) => onOffer(item, null)).length;
   const categories = [
     { id: 'all', label: t('allCategories'), Icon: Sparkles, count: items.filter(matches).length },
+    ...(offerItemCount ? [{ id: 'offers', label: t('offersTab'), Icon: BadgePercent, count: offerItemCount }] : []),
+    ...(mealItems.length ? [{ id: 'meals', label: t('mealsTitle'), Icon: UtensilsCrossed, count: mealItems.length }] : []),
     ...visibleSections.map((section) => ({ id: section.id, label: sectionName(section), Icon: sectionIcon(section), count: section.items.filter(matches).length })),
   ];
   const pickCategory = (id: string) => {
     setCategory(id);
+    setOfferFilter(null);
     document.getElementById('menu-items')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -1306,124 +1340,213 @@ export function MenuOrder({
 
   const groups =
     template.grouped && category === 'all' && !search
-      ? visibleSections.map((section) => ({ section, list: section.items.filter(matches) }))
+      ? visibleSections
+          .map((section) => ({ section, list: section.items.filter((item) => item.kind !== 'meal').filter(matches) }))
+          .filter((group) => group.list.length > 0)
       : null;
 
-  const promoBox =
-    info.promo && template.nav !== 'tiles' ? (
-      <div className={`flex items-center justify-between gap-3 border p-4 ${radius}`} style={{ backgroundColor: brandSoft, borderColor: brandLine }}>
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl shadow-sm" style={{ backgroundColor: brand, color: onBrandText }}>
-            <Gift className="h-5 w-5" />
-          </span>
-          <div>
-            <p className={`${display} text-sm font-black`}>{info.promo.title}</p>
-            {info.promo.text ? <p className={`mt-0.5 text-xs leading-5 ${skin.muted}`}>{info.promo.text}</p> : null}
-          </div>
+  /*
+   * Today's offers as one row of cards of one shape: the big figure first
+   * (-20%, 2+1, free), the offer's name, one short line, and a way in. Each kind
+   * keeps one colour, so guests tell them apart before reading.
+   */
+  const liveOffers = (menu.offers ?? []).filter((offer) => [...deals.values()].some((deal) => deal.offer.id === offer.id));
+  const menuOrderOffers = (menu.order_offers ?? []).filter(
+    (offer) =>
+      offer.modes.some((way) => liveOrderOffers([offer], way, clock).length > 0) &&
+      (offer.type !== 'gift' || offer.gift_price !== null) &&
+      (offer.type !== 'free_delivery' || deliveryEnabled)
+  );
+  const HUES: Record<string, string> = {
+    items: '#E03131',
+    buy_x_get_y: '#E8590C',
+    bundle_price: '#E8590C',
+    order_discount: '#7048E8',
+    free_delivery: '#0C8599',
+    gift: '#C2255C',
+  };
+  const offerName = (offer: { name_ar: string; name_en: string | null }) => (locale === 'en' && offer.name_en ? offer.name_en : offer.name_ar);
+  const namesOf = (ids: string[], sectionIds: string[]) => {
+    const names = [
+      ...sectionIds.map((id) => menu.sections.find((section) => section.id === id)).filter(Boolean).map((section) => sectionName(section!)),
+      ...ids.map((id) => byId.get(id)).filter(Boolean).map((item) => name(item!)),
+    ];
+    return names.length > 2 ? `${names.slice(0, 2).join('، ')} +${names.length - 2}` : names.join('، ');
+  };
+  const overLine = (min: number) => (min > 0 ? t('overShort', { amount: money(min) }) : t('anyOrderShort'));
+  type OfferCard = { id: string; hue: string; big: React.ReactNode; title: string; line: string; cta?: { label: string; onClick: () => void } };
+  const showOffer = (id: string) => {
+    setCategory('offers');
+    setOfferFilter(id);
+    document.getElementById('menu-items')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const offerCards: OfferCard[] = [
+    ...(info.promo
+      ? [
+          {
+            id: 'promo',
+            hue: brand,
+            big: <Gift className="h-7 w-7" />,
+            title: info.promo.title,
+            line: info.promo.text ?? '',
+            cta:
+              info.promo.sectionId && menu.sections.some((section) => section.id === info.promo!.sectionId)
+                ? { label: t('seeItemsPlain'), onClick: () => pickCategory(info.promo!.sectionId!) }
+                : undefined,
+          },
+        ]
+      : []),
+    ...liveOffers.map((offer) => {
+      const count = items.filter((item) => deals.get(item.id)?.offer.id === offer.id).length;
+      return {
+        id: offer.id,
+        hue: HUES.items,
+        big: <bdi dir="ltr">{offerBadge(offer, money)}</bdi>,
+        title: offerName(offer),
+        line: offer.scope === 'all' ? t('wholeMenuShort') : namesOf(offer.item_ids, offer.section_ids),
+        cta: { label: t('seeItems', { n: count }), onClick: () => showOffer(offer.id) },
+      };
+    }),
+    ...menuOrderOffers.map((offer): OfferCard => {
+      if (offer.type === 'buy_x_get_y' || offer.type === 'bundle_price') {
+        const set = namesOf(offer.target_items ?? [], offer.target_sections ?? []);
+        return {
+          id: offer.id,
+          hue: HUES[offer.type],
+          big:
+            offer.type === 'buy_x_get_y' ? (
+              <bdi dir="ltr">{`${Number(offer.buy_qty ?? 1)}+${Number(offer.get_qty ?? 1)}`}</bdi>
+            ) : (
+              <span>{t('bigBundle', { n: Number(offer.bundle_qty ?? 2), price: money(Number(offer.bundle_price ?? 0)) })}</span>
+            ),
+          title: offerName(offer),
+          line:
+            offer.type === 'buy_x_get_y'
+              ? `${t(offer.same_item ? 'freeOfSame' : 'freeCheapest', { n: Number(offer.get_qty ?? 1) })}${set ? ` · ${set}` : ''}`
+              : set || t('wholeMenuShort'),
+          cta: { label: t('seeItemsPlain'), onClick: () => showOffer(offer.id) },
+        };
+      }
+      if (offer.type === 'free_delivery') {
+        return { id: offer.id, hue: HUES.free_delivery, big: <Truck className="h-7 w-7" />, title: offerName(offer), line: overLine(offer.min_subtotal) };
+      }
+      if (offer.type === 'gift') {
+        return {
+          id: offer.id,
+          hue: HUES.gift,
+          big: <Gift className="h-7 w-7" />,
+          title: offerName(offer),
+          line: `${t('giftShort', { item: giftName(offer) })} · ${overLine(offer.min_subtotal)}`,
+        };
+      }
+      return {
+        id: offer.id,
+        hue: HUES.order_discount,
+        big: <bdi dir="ltr">{offer.kind === 'amount' ? `-${money(Number(offer.value ?? 0))}` : `-${Number(offer.value ?? 0)}%`}</bdi>,
+        title: offerName(offer),
+        line: `${overLine(offer.min_subtotal)}${offer.max_discount ? ` · ${t('capShort', { max: money(offer.max_discount) })}` : ''}`,
+      };
+    }),
+  ];
+  const offersStrip =
+    offerCards.length && !search && category === 'all' ? (
+      <section data-testid="offers-strip" aria-label={t('offersToday')}>
+        <div className="mb-2 flex items-baseline justify-between">
+          <h2 className={`${display} text-lg font-black`}>{t('offersToday')}</h2>
+          {offerItemCount ? (
+            <button type="button" onClick={() => pickCategory('offers')} className={`text-xs font-bold ${skin.muted}`}>
+              {t('allOffers')}
+            </button>
+          ) : null}
         </div>
-        {info.promo.sectionId && menu.sections.some((section) => section.id === info.promo!.sectionId) ? (
-          <button
-            type="button"
-            onClick={() => setCategory(info.promo!.sectionId!)}
-            className="shrink-0 rounded-xl bg-[var(--menu-card)] px-3 py-1.5 text-xs font-extrabold shadow-sm transition hover:shadow"
-            style={{ color: brand }}
-          >
-            {t('browseSection', { name: sectionName(menu.sections.find((section) => section.id === info.promo!.sectionId)!) })}
-          </button>
-        ) : null}
-      </div>
+        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+          {offerCards.map((card) => (
+            <div
+              key={card.id}
+              data-testid="offer-card"
+              className={`flex w-48 shrink-0 snap-start flex-col border p-3.5 sm:w-auto ${radius}`}
+              style={{ borderColor: `color-mix(in srgb, ${card.hue} 35%, transparent)`, backgroundColor: `color-mix(in srgb, ${card.hue} 9%, var(--menu-card))` }}
+            >
+              <span className="text-2xl font-black leading-none" style={{ color: card.hue }}>
+                {card.big}
+              </span>
+              <span className="mt-2.5 line-clamp-2 text-sm font-extrabold leading-5">{card.title}</span>
+              {card.line ? <span className={`mt-0.5 line-clamp-2 text-[11px] leading-4 ${skin.muted}`}>{card.line}</span> : null}
+              {card.cta ? (
+                <button type="button" onClick={card.cta.onClick} className="mt-auto pt-2.5 text-start text-[11px] font-extrabold" style={{ color: card.hue }}>
+                  {card.cta.label} {locale === 'en' ? '→' : '←'}
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </section>
     ) : null;
 
-  // live offers on top: each offer with the items it covers, a tap opens the item
-  const liveOffers = (menu.offers ?? []).filter((offer) => [...deals.values()].some((deal) => deal.offer.id === offer.id));
-  const mealItems = items.filter((item) => item.kind === 'meal');
-  // order offers worth telling about on the menu (any way of ordering)
-  const menuOrderOffers = (menu.order_offers ?? []).filter(
-    (offer) => offer.modes.some((way) => liveOrderOffers([offer], way, clock).length > 0) && (offer.type !== 'gift' || offer.gift_price !== null)
-  );
-  const offersStrip =
-    (liveOffers.length || mealItems.length || menuOrderOffers.length) && !search ? (
-      <section className={`border border-[var(--menu-border)] bg-[var(--menu-card)] p-4 shadow-sm ${radius}`} data-testid="offers-strip">
-        <h2 className={`${display} flex items-center gap-2 text-lg font-black`}>
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-red-600 text-sm text-white">%</span>
-          {(liveOffers.length || menuOrderOffers.length) && mealItems.length ? t('offersAndMeals') : liveOffers.length || menuOrderOffers.length ? t('offersTitle') : t('mealsTitle')}
-        </h2>
-        <div className="mt-3 space-y-3">
-          {menuOrderOffers.length ? (
-            <div className="flex flex-wrap gap-2" data-testid="order-offers-row">
-              {menuOrderOffers.map((offer) => (
-                <span key={offer.id} className="rounded-full px-3 py-1 text-xs font-extrabold" style={{ backgroundColor: brandSoft, color: brand }}>
-                  {offerLine(offer)}
+  // meals: a block of their own, a wide card each with its parts as short labels
+  const mealCard = (item: MenuItem) => {
+    const parts = item.components ?? [];
+    const separate = item.save_amount ? priceOf(item) + item.save_amount : null;
+    return (
+      <article key={item.id} className={`flex gap-3 border border-[var(--menu-border)] bg-[var(--menu-card)] p-3 ${radius}`} data-testid="meal-card">
+        <button type="button" onClick={() => openSheet(item)} className={`h-24 w-24 shrink-0 overflow-hidden bg-[var(--menu-soft)] ${radius}`} aria-label={name(item)}>
+          {item.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <span className="grid h-full w-full place-items-center" style={{ color: brand }}>
+              <UtensilsCrossed className="h-8 w-8" />
+            </span>
+          )}
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-start justify-between gap-2">
+            <button type="button" onClick={() => openSheet(item)} className="text-start text-sm font-extrabold">
+              {name(item)}
+            </button>
+            {item.save_amount ? (
+              <span className="shrink-0 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white" data-testid="meal-save">
+                {t('mealSave', { amount: money(item.save_amount) })}
+              </span>
+            ) : null}
+          </div>
+          {parts.length ? (
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {parts.slice(0, 3).map((part, index) => (
+                <span key={index} className={`rounded-md bg-[var(--menu-soft)] px-1.5 py-0.5 text-[11px] ${skin.muted}`}>
+                  {locale === 'en' && part.name_en ? part.name_en : part.name_ar}
+                  {part.qty > 1 ? ` ×${part.qty}` : ''}
                 </span>
               ))}
+              {parts.length > 3 ? <bdi dir="ltr" className={`px-1 text-[11px] ${skin.muted}`}>+{parts.length - 3}</bdi> : null}
             </div>
           ) : null}
-          {mealItems.length ? (
-            <div data-testid="meals-row">
-              {liveOffers.length || menuOrderOffers.length ? <p className="text-sm font-extrabold">{t('mealsTitle')}</p> : null}
-              <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
-                {mealItems.slice(0, 20).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => openSheet(item)}
-                    className={`flex w-44 shrink-0 flex-col overflow-hidden border border-[var(--menu-border)] bg-[var(--menu-soft)] text-start ${radius}`}
-                  >
-                    {item.image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.image_url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
-                    ) : null}
-                    <span className="block p-2">
-                      <span className="line-clamp-1 block text-xs font-extrabold">{name(item)}</span>
-                      {mealLine(item) ? <span className={`line-clamp-2 block text-[11px] ${skin.muted}`}>{mealLine(item)}</span> : null}
-                      <span className="mt-1 block">{priceTag(item, 'num text-sm font-black')}</span>
-                      {item.save_amount ? (
-                        <span className="mt-1 inline-block rounded bg-red-600 px-1.5 py-px text-[10px] font-black text-white">{t('mealSave', { amount: money(item.save_amount) })}</span>
-                      ) : null}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {liveOffers.map((offer) => {
-            const covered = items.filter((item) => deals.get(item.id)?.offer.id === offer.id);
-            return (
-              <div key={offer.id} data-testid="offer-row">
-                <p className="text-sm font-extrabold">
-                  {locale === 'en' && offer.name_en ? offer.name_en : offer.name_ar}{' '}
-                  <span dir="ltr" className="rounded bg-red-600 px-1.5 py-px text-[11px] font-black text-white">{offerBadge(offer, money)}</span>
-                </p>
-                <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
-                  {covered.slice(0, 20).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => openSheet(item)}
-                      className={`flex w-36 shrink-0 flex-col overflow-hidden border border-[var(--menu-border)] bg-[var(--menu-soft)] text-start ${radius}`}
-                    >
-                      {item.image_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.image_url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
-                      ) : null}
-                      <span className="block p-2">
-                        <span className="line-clamp-1 block text-xs font-extrabold">{name(item)}</span>
-                        <span className="mt-1 block">{priceTag(item, 'num text-sm font-black')}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
+          <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+            <span className="flex items-baseline gap-1.5">
+              {priceTag(item, 'num text-base font-black')}
+              {separate && !deals.has(item.id) ? <span className={`text-[11px] line-through ${skin.muted}`}>{money(separate)}</span> : null}
+            </span>
+            {addControl(item)}
+          </div>
         </div>
+      </article>
+    );
+  };
+  const mealsBlock =
+    mealItems.length && category === 'all' && !search ? (
+      <section className="space-y-3" data-testid="meals-row">
+        <div className="flex items-baseline justify-between">
+          <h2 className={`${display} text-lg font-black`}>{t('mealsTitle')}</h2>
+          <span className={`text-xs font-bold ${skin.muted}`}>{t('itemsCount', { n: mealItems.length })}</span>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">{mealItems.map((item) => mealCard(item))}</div>
       </section>
     ) : null;
 
   const itemsBlock = (
     <div className="space-y-6">
       {offersStrip}
-      {promoBox}
+      {mealsBlock}
       {groups ? (
         groups.map(({ section, list }, index) => (
           <section key={section.id} className="space-y-3">
@@ -1448,10 +1571,28 @@ export function MenuOrder({
       ) : (
         <>
           <div className="flex items-center justify-between">
-            <h2 className={`${display} text-base font-black sm:text-lg`}>{activeTitle}</h2>
+            <h2 className={`${display} flex items-center gap-2 text-base font-black sm:text-lg`}>
+              {activeTitle}
+              {category === 'offers' && offerFilter ? (
+                <button
+                  type="button"
+                  onClick={() => setOfferFilter(null)}
+                  className={`rounded-full border border-[var(--menu-border)] px-2 py-0.5 text-[11px] font-bold ${skin.muted}`}
+                  data-testid="clear-offer-filter"
+                >
+                  {t('allOffers')} ✕
+                </button>
+              ) : null}
+            </h2>
             <span className="rounded-lg bg-[var(--menu-soft)] px-2.5 py-1 text-xs font-bold">{t('itemsCount', { n: shownItems.length })}</span>
           </div>
-          {shownItems.length > 0 ? <div className={gridClass}>{shownItems.map((item) => renderCard(item))}</div> : null}
+          {shownItems.length > 0 ? (
+            category === 'meals' ? (
+              <div className="grid gap-3 md:grid-cols-2">{shownItems.map((item) => mealCard(item))}</div>
+            ) : (
+              <div className={gridClass}>{shownItems.map((item) => (item.kind === 'meal' ? mealCard(item) : renderCard(item)))}</div>
+            )
+          ) : null}
         </>
       )}
       {shownItems.length === 0 && search ? (

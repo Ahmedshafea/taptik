@@ -769,7 +769,7 @@ test.describe('add-ons library', () => {
       // the guest sees it on the item, cannot pick a third, and the order carries the two picked
       const guest = await browser.newPage();
       await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
-      await guest.getByText(DEMO.item).first().click();
+      await guest.locator('article').getByText(DEMO.item).first().click();
       const sheetGroup = guest.getByTestId('sheet-group').filter({ hasText: groupName });
       await expect(sheetGroup).toContainText('اختار لحد 2');
       await sheetGroup.getByTestId('sheet-option').filter({ hasText: 'طحينة' }).click();
@@ -799,7 +799,7 @@ test.describe('add-ons library', () => {
       const salad = page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-option').filter({ has: page.locator('input[value="سلطة"]') });
       await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), salad.getByTestId('addon-toggle').click()]);
       await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
-      await guest.getByText(DEMO.item).first().click();
+      await guest.locator('article').getByText(DEMO.item).first().click();
       const again = guest.getByTestId('sheet-group').filter({ hasText: groupName });
       await expect(again.getByTestId('sheet-option')).toHaveCount(2);
       await expect(again).not.toContainText('سلطة');
@@ -858,9 +858,12 @@ test.describe('offers and discounts', () => {
       await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
       const strip = guest.getByTestId('offers-strip');
       await expect(strip).toContainText(offerName);
-      await expect(strip).toContainText(DEMO.item);
+      // a tap on the card shows only the offer's items, the item among them
+      await strip.getByTestId('offer-card').filter({ hasText: offerName }).getByRole('button').click();
+      await expect(guest.getByTestId('clear-offer-filter')).toBeVisible();
+      await expect(guest.locator('article').getByText(DEMO.item).first()).toBeVisible();
       const expected = Math.round(item.price * 0.8 * 100) / 100;
-      await guest.getByText(DEMO.item).first().click();
+      await guest.locator('article').getByText(DEMO.item).first().click();
       await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
       await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
       await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
@@ -894,7 +897,7 @@ test.describe('offers and discounts', () => {
       await page.goto('/menu/offers');
       await Promise.all([page.waitForURL(/saved=1/), page.getByTestId('offer-card').filter({ hasText: offerName }).getByTestId('offer-toggle').click()]);
       await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
-      await expect(guest.getByTestId('offers-strip')).toHaveCount(0);
+      await expect(guest.getByTestId('offer-card').filter({ hasText: offerName })).toHaveCount(0);
       await guest.close();
     } finally {
       await withDb(async (db) => {
@@ -1087,9 +1090,9 @@ test.describe('order offers', () => {
       // the guest at a table: a latte alone is below 30, so the cart says how much is left
       const guest = await browser.newPage();
       await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
-      await expect(guest.getByTestId('order-offers-row')).toContainText('للطلبات فوق');
+      await expect(guest.getByTestId('offers-strip')).toContainText('للطلب فوق');
       const add = async (name: string) => {
-        await guest.getByText(name, { exact: true }).first().click();
+        await guest.locator('article').getByText(name, { exact: true }).first().click();
         await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
       };
       await add('لاتيه');
@@ -1164,7 +1167,7 @@ test.describe('quantity offers', () => {
       await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
       await expect(guest.getByTestId('quantity-tag').first()).toContainText('اشتري 2 وخد 1');
       const add = async (name: string) => {
-        await guest.getByText(name, { exact: true }).first().click();
+        await guest.locator('article').getByText(name, { exact: true }).first().click();
         await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
       };
       await add('قهوة تركي');

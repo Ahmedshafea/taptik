@@ -1909,7 +1909,20 @@
     "unitsBundle": "Add {n} more{set} and get any {size} for {price}",
     "tagBuyGet": "Buy {buy} get {get}",
     "tagBundle": "Any {n} for {price}",
-    "offersOnBillNote": "Order offers count on the whole table bill when you pay."
+    "offersOnBillNote": "Order offers count on the whole table bill when you pay.",
+    "offersTab": "Offers",
+    "offersToday": "Today's offers",
+    "allOffers": "All offers",
+    "seeItemsPlain": "See items",
+    "seeItems": "See items ({n})",
+    "wholeMenuShort": "On the whole menu",
+    "bigBundle": "{n} for {price}",
+    "freeOfSame": "{n} free of the same item",
+    "freeCheapest": "Cheapest one free",
+    "overShort": "On orders over {amount}",
+    "anyOrderShort": "On any order",
+    "giftShort": "Gift: {item}",
+    "capShort": "up to {max}"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
