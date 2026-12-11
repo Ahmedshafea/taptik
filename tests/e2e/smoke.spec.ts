@@ -556,3 +556,35 @@ test.describe('shop scope', () => {
     expect(body.scoped, JSON.stringify(body)).toBe(true);
   });
 });
+
+test.describe('plans and payment messages', () => {
+  test('the plan picked on the pricing page is the one already chosen at onboarding', async ({ page }) => {
+    const email = `e2e-plan-${Date.now().toString(36)}@example.com`;
+    try {
+      await page.goto('/');
+      await Promise.all([page.waitForURL(/\/signup\?plan=orders/), page.getByTestId('pricing-cta-orders').click()]);
+      await page.locator('input[name=full_name]').fill('مالك باقة الطلبات');
+      await page.locator('input[name=email]').fill(email);
+      await page.locator('input[name=password]').fill('Plan#Test2026x');
+      await Promise.all([page.waitForURL(/\/onboarding\?plan=orders/), page.getByRole('button', { name: /حساب|تسجيل|سجّل/ }).last().click()]);
+      // only the chosen plan shows, already ticked; the owner can still open the others
+      await expect(page.locator('input[name=plan_id][value=orders]')).toBeChecked();
+      await expect(page.locator('input[name=plan_id][value=menu]')).toHaveCount(0);
+      await page.getByTestId('change-plan').click();
+      await expect(page.locator('input[name=plan_id][value=menu]')).toBeVisible();
+      await expect(page.locator('input[name=plan_id][value=orders]')).toBeChecked();
+    } finally {
+      await withDb((db) => db.query('delete from users where email = $1', [email]));
+    }
+  });
+
+  test('a card declined on Paymob comes back with a plain reason', async ({ page }) => {
+    await signIn(page, DEMO.owner, DEMO.password);
+    await page.goto('/billing?success=false&data.message=Insufficient%20funds&txn_response_code=51');
+    const banner = page.getByTestId('billing-banner');
+    await expect(banner).toContainText('الدفع ما تمش');
+    await expect(banner).toContainText('رصيد الكارت مش كفاية');
+    await page.goto('/billing?success=false&data.message=Do%20not%20honor');
+    await expect(page.getByTestId('billing-banner')).toContainText('البنك رفض العملية');
+  });
+});

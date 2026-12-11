@@ -40,12 +40,15 @@ export function MerchantForm({
   locale,
   plans,
   payOnline = false,
+  initialPlan = null,
 }: {
   defaultName: string;
   locale: string;
   plans: PlanChoice[];
   /** card payment is switched on: a plan with no trial is paid right after signing up */
   payOnline?: boolean;
+  /** the plan picked on the pricing section; shown chosen, the list hidden until "change" */
+  initialPlan?: string | null;
 }) {
   const [state, formAction] = useActionState<OnboardingState, FormData>(createMerchantAction, {});
   // A rejected submit remounts the fields with what the owner had typed, so a
@@ -59,6 +62,7 @@ export function MerchantForm({
       locale={locale}
       plans={plans}
       payOnline={payOnline}
+      initialPlan={initialPlan}
     />
   );
 }
@@ -70,6 +74,7 @@ function Fields({
   locale,
   plans,
   payOnline,
+  initialPlan,
 }: {
   state: OnboardingState;
   formAction: (formData: FormData) => void;
@@ -77,6 +82,7 @@ function Fields({
   locale: string;
   plans: PlanChoice[];
   payOnline: boolean;
+  initialPlan: string | null;
 }) {
   const t = useTranslations('onboarding');
   const tAuth = useTranslations('auth');
@@ -85,8 +91,10 @@ function Fields({
   const [currency, setCurrency] = useState(sent?.currency ?? 'EGP');
   const [slug, setSlug] = useState(sent?.slug ?? '');
   const [planId, setPlanId] = useState(
-    sent?.plan_id ?? plans.find((plan) => plan.featured)?.id ?? plans[0]?.id ?? 'menu'
+    sent?.plan_id ?? initialPlan ?? plans.find((plan) => plan.featured)?.id ?? plans[0]?.id ?? 'menu'
   );
+  // a plan picked on the pricing section is shown alone until the owner asks to change it
+  const [showAll, setShowAll] = useState(!initialPlan);
   const trialDays = plans.find((plan) => plan.id === planId)?.trialDays ?? 0;
 
   return (
@@ -192,7 +200,7 @@ function Fields({
           <fieldset className="field" data-testid="plan-picker">
             <legend className="text-sm font-medium">{t('choosePlan')}</legend>
             <div className="grid gap-2">
-              {plans.map((plan) => {
+              {plans.filter((plan) => showAll || plan.id === planId).map((plan) => {
                 const price = plan.prices[currency];
                 const chosen = plan.id === planId;
                 return (
@@ -224,6 +232,11 @@ function Fields({
                 );
               })}
             </div>
+            {!showAll ? (
+              <button type="button" onClick={() => setShowAll(true)} className="text-xs font-semibold text-primary underline underline-offset-2" data-testid="change-plan">
+                {t('changePlan')}
+              </button>
+            ) : null}
             <FieldError code={state.error} field={state.field} show="plan" />
             <p className="hint-text" data-testid="signup-plan-note">
               {trialDays > 0 ? t('trialNote', { n: trialDays }) : payOnline ? t('payNote') : t('activationNote')}

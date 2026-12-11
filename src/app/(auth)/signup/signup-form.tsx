@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { SubmitButton } from '@/components/submit-button';
 
-export default function SignupForm() {
+export default function SignupForm({ plan = null }: { plan?: string | null }) {
   const t = useTranslations('auth');
   const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
@@ -27,6 +27,8 @@ export default function SignupForm() {
     <Card>
       <CardContent className="pt-5">
         <form action={formAction} className="space-y-4">
+          {/* the plan picked on the pricing section, carried to the shop setup */}
+          {plan ? <input type="hidden" name="plan" value={plan} /> : null}
           <div className="field">
             <Label htmlFor="full_name">{t('yourName')}</Label>
             <Input id="full_name" name="full_name" autoComplete="name" required />

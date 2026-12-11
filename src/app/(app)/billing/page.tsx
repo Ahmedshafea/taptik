@@ -5,7 +5,7 @@ import { getBillingConfig } from '@/lib/platform-config';
 import { whatsappNumber } from '@/lib/whatsapp';
 import { planPoints } from '@/lib/plan-points';
 import { getPlatformSetting, planPriceMap } from '@/lib/repo';
-import { billingSummary } from '@/lib/billing/service';
+import { billingSummary, upgradeQuote } from '@/lib/billing/service';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { changePlanAction, payNowAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { staff, merchant } = await requireRole(['owner']);
   const t = await getTranslations('billing');
@@ -37,14 +37,32 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   // A shop that subscribed earlier can pay less than the plan's price today.
   // When that happens the screen says it in words instead of showing two prices.
   const currentPlanPrice = currentPlan ? priceOf(currentPlan.id) : null;
+  // a dearer plan in the middle of a paid month: what moving now costs (only the difference for the days left)
+  const quotes = new Map(
+    sub && cfg.mode === 'live' && isOwner
+      ? plans.flatMap((plan) => {
+          const price = priceOf(plan.id);
+          const quote = price !== null && plan.id !== ent.planId ? upgradeQuote(sub, price) : null;
+          return quote ? [[plan.id, quote] as const] : [];
+        })
+      : []
+  );
   const priceDiffers = Boolean(currentPlan && storedPrice !== null && currentPlanPrice !== null && currentPlanPrice !== storedPrice);
   const whatsapp = whatsappNumber(await getPlatformSetting('support_whatsapp'));
   const days = Math.max(0, Math.ceil(ent.msLeft / 86_400_000));
   const graceDays = Math.max(0, Math.ceil(ent.graceMsLeft / 86_400_000));
 
-  const banner = sp.msg
-    ? { ok: ['changed', 'paid'].includes(sp.msg), text: t.has(`msgs.${sp.msg}` as never) ? t(`msgs.${sp.msg}` as never) : t('msgs.unknown') }
-    : null;
+  // Paymob sends the owner back here with the outcome in the address (success, data.message)
+  const paymobReturn = sp.success === 'true' || sp.success === 'false' ? sp.success === 'true' : null;
+  const declineReason = paymobReturn === false ? declineKey(`${sp['data.message'] ?? ''} ${sp.txn_response_code ?? ''}`) : null;
+  const banner =
+    paymobReturn === false
+      ? { ok: false, text: `${t('payFailed')} ${t(`declines.${declineReason}` as never)} ${t('payFailedNext')}` }
+      : paymobReturn === true
+        ? { ok: true, text: ent.state === 'active' || ent.state === 'trial' ? t('msgs.paid') : t('payProcessing') }
+        : sp.msg
+          ? { ok: ['changed', 'paid'].includes(sp.msg), text: t.has(`msgs.${sp.msg}` as never) ? t(`msgs.${sp.msg}` as never) : t('msgs.unknown') }
+          : null;
 
   const stateTone = ent.state === 'blocked' ? 'destructive' : ent.state === 'grace' || ent.state === 'pending' ? 'warning' : 'success';
 
@@ -202,9 +220,25 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                 {current ? (
                   <Badge variant="secondary">{t('yourPlan')}</Badge>
                 ) : isOwner && cfg.mode === 'live' ? (
-                  <form action={changePlanAction}>
+                  <form action={changePlanAction} className="space-y-1.5">
                     <input type="hidden" name="plan_id" value={plan.id} />
-                    <Button type="submit" size="sm" variant="outline" data-testid={`change-${plan.id}`}>{t('changePlan')}</Button>
+                    {quotes.get(plan.id) ? (
+                      <p className="rounded-md bg-primary/5 p-2 text-[11px] leading-5" data-testid={`upgrade-quote-${plan.id}`}>
+                        {t('upgradeQuote', {
+                          amount: formatMoney(quotes.get(plan.id)!.amount, merchant.currency),
+                          days: quotes.get(plan.id)!.daysLeft,
+                        })}{' '}
+                        {t('upgradeRenewal', {
+                          price: formatMoney(quotes.get(plan.id)!.toPrice, merchant.currency),
+                          date: formatDate(quotes.get(plan.id)!.periodEnd, locale, merchant.timezone),
+                        })}
+                      </p>
+                    ) : null}
+                    <Button type="submit" size="sm" variant="outline" data-testid={`change-${plan.id}`}>
+                      {quotes.get(plan.id) && quotes.get(plan.id)!.amount >= 1
+                        ? t('upgradeAndPay', { amount: formatMoney(quotes.get(plan.id)!.amount, merchant.currency) })
+                        : t('changePlan')}
+                    </Button>
                   </form>
                 ) : null}
               </CardContent>
@@ -235,7 +269,10 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                   {payments.map((p) => (
                     <tr key={p.id} data-payment={p.status} className="border-b last:border-0">
                       <td className="num py-1.5">{formatDateTime(p.paid_at ?? p.created_at, locale, merchant.timezone)}</td>
-                      <td className="py-1.5">{planLabel(p.plan_id, p.plan_id)}</td>
+                      <td className="py-1.5">
+                        {planLabel(p.plan_id, p.plan_id)}
+                        {p.kind === 'upgrade' ? <span className="ms-1 text-[11px] text-muted-foreground">{t('upgradeTag')}</span> : null}
+                      </td>
                       <td className="num py-1.5">{formatMoney(p.amount_cents / 100, p.currency)}</td>
                       <td className="py-1.5">
                         <Badge variant={p.status === 'paid' ? 'success' : p.status === 'failed' ? 'destructive' : 'secondary'}>{t(`pay.${p.status}` as never)}</Badge>
@@ -252,4 +289,14 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       </Card>
     </div>
   );
+}
+
+/** Paymob's decline text (English, free form) to one of our plain reasons. */
+function declineKey(raw: string): 'funds' | 'expired' | 'auth' | 'bank' | 'other' {
+  const text = raw.toLowerCase();
+  if (/insufficient|funds/.test(text)) return 'funds';
+  if (/expire/.test(text)) return 'expired';
+  if (/3d|secure|authenticat|otp/.test(text)) return 'auth';
+  if (/declin|do not honou?r|not permitted|restricted|invalid card|refused|reject/.test(text)) return 'bank';
+  return 'other';
 }

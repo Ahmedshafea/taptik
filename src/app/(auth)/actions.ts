@@ -1,5 +1,7 @@
 'use server';
 
+import { cleanPlanId } from '@/lib/billing/plan-id';
+
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { clearSessionCookie, currentUser, homeForRole, SESSION_COOKIE, setSessionCookie } from '@/lib/auth';
@@ -97,7 +99,8 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
   const token = await createSession(userId);
   await setSessionCookie(token);
 
-  redirect('/onboarding');
+  const plan = cleanPlanId(formData.get('plan'));
+  redirect(plan ? `/onboarding?plan=${plan}` : '/onboarding');
 }
 
 export async function logoutAction() {

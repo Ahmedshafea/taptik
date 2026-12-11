@@ -133,7 +133,9 @@ async function ownerContact(merchantId: string) {
 export async function createCheckout(
   merchantId: string,
   planId: string,
-  kind: 'checkout' | 'renewal_link' | 'renewal_card' = 'checkout'
+  kind: 'checkout' | 'renewal_link' | 'renewal_card' | 'upgrade' = 'checkout',
+  /** an upgrade charges only the difference for the days left, not the plan price */
+  upgrade?: { amountCents: number; note: string }
 ): Promise<PaymentRow> {
   const plan = await getPlan(planId);
   if (!plan) throw new BillingError('plan_not_found');
@@ -142,16 +144,16 @@ export async function createCheckout(
   const price = await planPriceFor(plan.id, currency);
   // No price in the shop's currency means nothing can be charged yet.
   if (price === null || price <= 0) throw new BillingError('plan_not_priced');
-  const amountCents = Math.round(price * 100);
+  const amountCents = upgrade ? upgrade.amountCents : Math.round(price * 100);
   const id = newId();
   const reference = `sub_${id.replace(/-/g, '')}`;
   const time = nowIso();
   const provider = cfg.mode === 'live' ? 'paymob' : 'test';
 
   await run(
-    `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
-    [id, merchantId, plan.id, amountCents, currency, kind, provider, reference, time, time]
+    `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, note, created_at, updated_at)
+     values (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
+    [id, merchantId, plan.id, amountCents, currency, kind, provider, reference, upgrade?.note ?? null, time, time]
   );
 
   if (cfg.mode === 'test') {
@@ -172,7 +174,7 @@ export async function createCheckout(
       currency,
       reference,
       methods,
-      description: `Subscription ${plan.name}`,
+      description: kind === 'upgrade' ? `Upgrade to ${plan.name}` : `Subscription ${plan.name}`,
       billing: {
         firstName: (owner?.full_name ?? 'Owner').split(' ')[0] || 'Owner',
         lastName: (owner?.full_name ?? '').split(' ').slice(1).join(' ') || 'NA',
@@ -196,9 +198,64 @@ export async function createCheckout(
 /* ------------------------------------------------------------ plan change */
 
 /**
+ * What moving to a dearer plan costs in the middle of a paid month: only the
+ * difference, for the days that are left. The month already paid is worth
+ * old price × days left / days in the period; the same days on the new plan
+ * cost new price × days left / days in the period; the owner pays the gap.
+ * Example: 300 → 450 with 20 of 30 days left: (450 − 300) × 20 / 30 = 100.
+ * The period keeps its end date, and the next renewal is at the new price.
+ * null when it does not apply (no paid month running, or not a dearer plan):
+ * then the full plan price is charged and a new period starts.
+ */
+export interface UpgradeQuote {
+  amount: number;
+  daysLeft: number;
+  periodDays: number;
+  fromPrice: number;
+  toPrice: number;
+  periodEnd: string;
+}
+
+export function upgradeQuote(
+  sub: Pick<SubscriptionRow, 'status' | 'price_per_month' | 'current_period_start' | 'current_period_end'>,
+  targetPrice: number,
+  now = Date.now()
+): UpgradeQuote | null {
+  if (sub.status !== 'active' || !sub.current_period_end) return null;
+  const end = new Date(sub.current_period_end).getTime();
+  if (!(end > now)) return null;
+  const fromPrice = Number(sub.price_per_month) || 0;
+  if (!(targetPrice > fromPrice)) return null;
+  const startRaw = sub.current_period_start ? new Date(sub.current_period_start).getTime() : NaN;
+  const start = Number.isFinite(startRaw) && startRaw < end ? startRaw : end - PERIOD_DAYS * DAY_MS;
+  const periodMs = end - start;
+  const leftMs = Math.min(end - now, periodMs);
+  // to the whole pound, so the owner sees a round figure
+  const amount = Math.max(0, Math.round(((targetPrice - fromPrice) * leftMs) / periodMs));
+  return {
+    amount,
+    daysLeft: Math.max(1, Math.ceil(leftMs / DAY_MS)),
+    periodDays: Math.round(periodMs / DAY_MS),
+    fromPrice,
+    toPrice: targetPrice,
+    periodEnd: new Date(end).toISOString(),
+  };
+}
+
+/** The quote for one plan, for the billing page. */
+export async function quoteUpgrade(merchantId: string, planId: string): Promise<UpgradeQuote | null> {
+  const sub = await getSubscriptionRow(merchantId);
+  if (!sub) return null;
+  const price = await planPriceFor(planId, await merchantCurrency(merchantId));
+  return price === null ? null : upgradeQuote(sub, price);
+}
+
+/**
  * Test mode: every change applies at once.
- * Live mode: a cheaper or equal plan, or any change during the trial, applies at once
- * (nothing is due yet); a dearer plan applies when its payment is confirmed by the webhook.
+ * Live mode: a cheaper or equal plan applies at once on a running month (nothing
+ * is due). A dearer plan on a running paid month costs only the difference for
+ * the days left (upgradeQuote) and keeps the period end; otherwise the full plan
+ * price is charged. Either applies when the webhook confirms the payment.
  */
 export async function changePlan(
   merchantId: string,
@@ -219,6 +276,19 @@ export async function changePlan(
   if (cheaper && sub.status === 'active') {
     await applyPlan(merchantId, plan, targetPrice, currency);
     return { applied: true, paymentUrl: null };
+  }
+  const quote = upgradeQuote(sub, targetPrice);
+  if (quote) {
+    // less than a pound left to pay (the last hours of the month): no payment page for that
+    if (quote.amount < 1) {
+      await applyPlan(merchantId, plan, targetPrice, currency);
+      return { applied: true, paymentUrl: null };
+    }
+    const payment = await createCheckout(merchantId, plan.id, 'upgrade', {
+      amountCents: quote.amount * 100,
+      note: JSON.stringify({ from_plan: sub.plan_id, monthly: targetPrice, days_left: quote.daysLeft, period_end: quote.periodEnd }),
+    });
+    return { applied: false, paymentUrl: payment.payment_url };
   }
   const payment = await createCheckout(merchantId, plan.id, 'checkout');
   return { applied: false, paymentUrl: payment.payment_url };
@@ -462,6 +532,31 @@ async function handleTransaction(obj: Record<string, unknown>): Promise<Callback
   const sub = await getSubscriptionRow(payment.merchant_id);
   const plan = await getPlan(payment.plan_id);
   if (!sub || !plan) return { status: 200, body: { ignored: 'no_subscription' } };
+
+  if (payment.kind === 'upgrade') {
+    // the plan changes now; the paid period keeps its end, and the next renewal is at the plan's full price
+    let monthly = 0;
+    try {
+      monthly = Number(JSON.parse(payment.note ?? '{}').monthly) || 0;
+    } catch {
+      monthly = 0;
+    }
+    if (!monthly) monthly = (await planPriceFor(plan.id, payment.currency)) ?? Number(payment.amount_cents) / 100;
+    const time = nowIso();
+    await write([
+      { sql: "insert into webhook_events (id, provider, event_key) values (?, 'paymob', ?)", params: [newId(), eventKey] },
+      {
+        sql: "update payments set status = 'paid', provider_txn_id = ?, paid_at = ?, error = null, updated_at = ? where id = ?",
+        params: [txnId, time, time, payment.id],
+      },
+      {
+        sql: `update subscriptions set plan_id = ?, plan = ?, price_per_month = ?, currency = ?, status = 'active',
+                provider = ?, provider_ref = ?, updated_at = ? where merchant_id = ?`,
+        params: [plan.id, plan.id, monthly, payment.currency, payment.provider, txnId, time, payment.merchant_id],
+      },
+    ]);
+    return { status: 200, body: { upgraded: true, merchantId: payment.merchant_id, periodEnd: sub.current_period_end } };
+  }
 
   // extend from the end of the paid period if it is still ahead, otherwise from now
   const now = Date.now();

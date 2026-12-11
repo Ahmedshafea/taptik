@@ -453,13 +453,17 @@ export async function savePaymobAction(formData: FormData): Promise<void> {
   const secretKey = text('paymob_secret_key');
   const publicKey = text('paymob_public_key');
   const hmac = text('paymob_hmac_secret', 200);
-  const card = text('paymob_integration_id', 20);
-  const wallet = text('paymob_wallet_integration_id', 20);
+  // Arabic or Persian digits typed from a phone keyboard count as the same digits
+  const digits = (value: string) => value.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  const card = digits(text('paymob_integration_id', 20));
+  const wallet = digits(text('paymob_wallet_integration_id', 20));
 
   const fail = (code: string): never => redirect(`/admin/settings?tab=payment&paymob=${code}`);
   if (secretKey && !/_sk_/.test(secretKey)) fail('bad_secret');
   if (publicKey && !/_pk_/.test(publicKey)) fail('bad_public');
-  if ((card && !/^\d{3,12}$/.test(card)) || (wallet && !/^\d{3,12}$/.test(wallet))) fail('bad_integration');
+  // an integration id is a short number from the Paymob dashboard; a leading 0 or 10+ digits is a phone number pasted by mistake
+  const integrationOk = (value: string) => !value || /^[1-9]\d{2,8}$/.test(value);
+  if (!integrationOk(card) || !integrationOk(wallet)) fail('bad_integration');
 
   // secrets: only when typed, so saving the form again never wipes them
   if (secretKey) await savePlatformSetting({ key: 'paymob_api_key', label: 'Paymob secret key', value: secretKey, isSecret: true, userId: user.id });

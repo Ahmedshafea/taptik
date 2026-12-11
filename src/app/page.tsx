@@ -243,7 +243,8 @@ export default async function LandingPage() {
                     ))}
                   </ul>
                   <Link
-                    href="/signup"
+                    href={`/signup?plan=${encodeURIComponent(plan.id)}`}
+                    data-testid={`pricing-cta-${plan.id}`}
                     className={`mt-6 rounded-xl px-4 py-3 text-center text-sm font-bold ${featured ? 'bg-[#f2b632] text-[#0b2e2b] hover:bg-[#f5c552]' : 'border border-primary text-primary hover:bg-primary/5'}`}
                   >
                     {resolveTrialDays(platformTrial, plan.trial_days) > 0

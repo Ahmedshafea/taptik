@@ -158,7 +158,8 @@
     "phone": "Your mobile number",
     "phoneHint": "Used to reach you about your subscription. Guests never see it.",
     "payNote": "After signing up you go to the payment page, and the plan starts as soon as you pay. To pay later, the billing page has the button.",
-    "createAndPay": "Sign up and pay"
+    "createAndPay": "Sign up and pay",
+    "changePlan": "Change plan"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1040,7 +1041,7 @@
     "paymobResponse": "Transaction response callback",
     "paymob_bad_secret": "That does not look like the secret key, which starts with egy_sk_. Check it was not swapped with the public key.",
     "paymob_bad_public": "That does not look like the public key, which starts with egy_pk_.",
-    "paymob_bad_integration": "The integration ID must be digits only, like 6100106.",
+    "paymob_bad_integration": "The integration ID is a short number from the Paymob dashboard (Developers → Payment Integrations), not a phone number. For the wallet too, enter the wallet integration ID, not the wallet number.",
     "noEncryptionKey": "SETTINGS_ENCRYPTION_KEY is not set on Vercel, so saving passwords and keys is stopped until it is. Add it in the Vercel project settings (32+ characters) and redeploy."
   },
   "programs": {
@@ -1334,16 +1335,17 @@
     "msgs": {
       "changed": "Plan changed.",
       "paid": "Payment confirmed and the subscription is active.",
-      "declined": "Payment recorded as declined.",
+      "declined": "The payment did not go through, and no money was taken. Try again or use another card.",
       "callback_rejected": "The webhook rejected the callback.",
       "plan_not_found": "Plan not found.",
-      "paymob_error": "Paymob refused or did not answer. Check the keys on the platform admin page.",
-      "paymob_no_checkout": "No public key or iframe ID is set for the checkout page.",
+      "paymob_error": "The payment page is not available right now, and no money was taken. Try again shortly, or transfer by one of the ways below and we activate your plan.",
+      "paymob_no_checkout": "The payment page is not available right now, and no money was taken. Try again shortly, or transfer by one of the ways below and we activate your plan.",
       "not_test_mode": "The test checkout only exists in test mode.",
       "payment_not_found": "Payment not found.",
       "pay_pending": "Continue with the payment button above.",
       "unknown": "Something went wrong.",
-      "contact_to_upgrade": "To activate or change a plan, message us on WhatsApp and we will switch it after the transfer."
+      "contact_to_upgrade": "To activate or change a plan, message us on WhatsApp and we will switch it after the transfer.",
+      "plan_not_priced": "This plan has no price in your account currency yet. Contact us and we set it up."
     },
     "banner": {
       "trial": "The free trial ends in {n} days.",
@@ -1380,7 +1382,21 @@
     "payVodafone": "Vodafone Cash",
     "payBank": "Bank transfer",
     "blockedNoteMenu": "Your plan has ended: guests still see the menu, but orders and loyalty are stopped. All your data is kept and comes back when you renew.",
-    "pendingNotePay": "Your account is ready for setting up the menu and branches. Pay online below and the plan starts at once, or transfer and we activate it."
+    "pendingNotePay": "Your account is ready for setting up the menu and branches. Pay online below and the plan starts at once, or transfer and we activate it.",
+    "upgradeQuote": "Upgrading now costs only {amount}: the difference for the {days} days left in your month.",
+    "upgradeRenewal": "Then it renews at {price} a month from {date}.",
+    "upgradeAndPay": "Upgrade and pay {amount}",
+    "upgradeTag": "(upgrade)",
+    "payFailed": "The payment did not go through, and no money was taken.",
+    "payFailedNext": "Try again with the button below, another card, or transfer by one of the ways below and we activate your plan.",
+    "payProcessing": "The payment went through and the plan turns on within seconds. If nothing changes, refresh in a minute.",
+    "declines": {
+      "funds": "The card has insufficient funds.",
+      "expired": "The card has expired.",
+      "auth": "The bank check (the code sent to the phone) was not completed.",
+      "bank": "The bank declined the payment.",
+      "other": "Paymob did not confirm the payment."
+    }
   },
   "landing": {
     "metaTitle": "TapTik | Digital menu, orders and delivery for restaurants, no commission",

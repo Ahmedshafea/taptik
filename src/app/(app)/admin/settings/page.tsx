@@ -186,7 +186,7 @@ export default async function AdminSettingsPage({
                 </label>
                 <label className="field">
                   <span className="text-xs font-medium">{t('paymobCardIntegration')}</span>
-                  <input name="paymob_integration_id" dir="ltr" inputMode="numeric" defaultValue={paymob?.cardIntegration ?? ''} placeholder="6100106" className="input" />
+                  <input name="paymob_integration_id" dir="ltr" inputMode="numeric" defaultValue={paymob?.cardIntegration ?? ''} className="input" />
                 </label>
                 <label className="field">
                   <span className="text-xs font-medium">{t('paymobWalletIntegration')}</span>

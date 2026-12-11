@@ -12,9 +12,10 @@ import { MerchantForm } from './forms';
 
 export const dynamic = 'force-dynamic';
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
   const t = await getTranslations('onboarding');
   const locale = await getLocale();
+  const wantedPlan = (await searchParams).plan ?? null;
 
   const user = await currentUser();
   if (!user) redirect('/login');
@@ -54,7 +55,14 @@ export default async function OnboardingPage() {
         <h1 className="text-xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
       </div>
-      <MerchantForm defaultName={user.full_name ?? ''} locale={locale} plans={choices} payOnline={(await getPaymobConfig()).mode === 'live'} />
+      <MerchantForm
+        defaultName={user.full_name ?? ''}
+        locale={locale}
+        plans={choices}
+        payOnline={(await getPaymobConfig()).mode === 'live'}
+        // picked on the pricing section: already chosen here
+        initialPlan={choices.some((plan) => plan.id === wantedPlan) ? wantedPlan : null}
+      />
     </div>
   );
 }
