@@ -93,7 +93,9 @@
     "menuDesign": "شكل المنيو",
     "menuDetails": "بيانات المنيو",
     "menuLinks": "الروابط و QR",
-    "orderSettings": "إعدادات الطلبات"
+    "orderSettings": "إعدادات الطلبات",
+    "dashboardTheme": "ألوان لوحة التحكم",
+    "shopDetails": "بيانات المحل"
   },
   "auth": {
     "loginTitle": "تسجيل الدخول",
@@ -362,7 +364,7 @@
   },
   "settings": {
     "title": "الإعدادات",
-    "subtitle": "بيانات المحل وألوان لوحة التحكم. شكل المنيو في \"المنيو\"، وإعدادات الطلب في \"الطلبات\".",
+    "subtitle": "بيانات المحل، وألوان لوحة التحكم، والاشتراك.",
     "merchant": "بيانات المحل",
     "name": "اسم المحل",
     "country": "الدولة",
@@ -402,22 +404,15 @@
     "brandColorDefault": "بنستخدم الذهبي الافتراضي",
     "previewMenu": "شوف المنيو",
     "brandColorInvalid": "اللون لازم يكون كود hex زي #c9a227.",
-    "menuSettingsLink": "إعدادات المنيو",
-    "menuSettingsHint": "الثيمات والألوان وطريقة عرض المنيو",
-    "cashierSettingsLink": "إعدادات الكاشير",
-    "cashierSettingsHint": "الصوت والطباعة وترقيم الطلبات",
     "priceSoon": "يُحدد قريبًا",
     "presetColors": "ألوان جاهزة",
     "customColor": "أو اكتب كود اللون (اختياري)",
-    "billingLink": "الاشتراك والفواتير",
-    "billingLinkHint": "الباقة والسعر وتاريخ التجديد في صفحة الاشتراك",
     "billingLinkCta": "افتح صفحة الاشتراك",
     "phone": "رقم موبايلك",
     "phoneHint": "رقم التواصل بخصوص الاشتراك. مش بيظهر لأي عميل.",
-    "menuLookLink": "شكل المنيو",
-    "menuLookHint": "التصميم واللون والغلاف اللي العميل بيشوفهم",
-    "ordersLink": "إعدادات الطلبات",
-    "ordersLinkHint": "الطلب والتوصيل والضريبة والخدمة والطباعة"
+    "tabDetails": "بيانات المحل",
+    "tabTheme": "ألوان لوحة التحكم",
+    "tabBilling": "الاشتراك والباقات"
   },
   "invite": {
     "title": "دعوة للانضمام",

@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { changePlanAction, payNowAction } from './actions';
+import { SettingsTabs } from '../settings/tabs';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,6 +73,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         <h1 className="page-title">{t('title')}</h1>
         <p className="page-subtitle">{t('subtitle')}</p>
       </div>
+
+      <SettingsTabs />
 
       <div
         data-testid="billing-mode"

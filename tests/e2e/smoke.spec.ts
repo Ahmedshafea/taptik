@@ -694,6 +694,17 @@ test.describe('dashboard layout', () => {
       await expect(page.getByTestId('menu-color-form')).toBeVisible();
       await expect(page.getByTestId('menu-tabs')).toContainText('شكل المنيو');
 
+      // settings: details, dashboard colours and the plan as three tabs, no link cards
+      await page.goto('/settings');
+      const settingsTabs = page.getByTestId('settings-tabs');
+      await expect(settingsTabs).toContainText('ألوان لوحة التحكم');
+      await expect(page.getByTestId('dashboard-theme')).toHaveCount(0);
+      await settingsTabs.getByText('ألوان لوحة التحكم').click();
+      await expect(page.getByTestId('dashboard-theme')).toBeVisible();
+      await page.getByTestId('settings-tabs').getByText('الاشتراك والباقات').click();
+      await expect(page).toHaveURL(/\/billing/);
+      await expect(page.getByTestId('settings-tabs')).toBeVisible();
+
       // old addresses
       await page.goto('/settings/menu');
       await expect(page).toHaveURL(/\/menu\/design/);

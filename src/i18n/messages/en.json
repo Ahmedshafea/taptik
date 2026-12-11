@@ -93,7 +93,9 @@
     "menuDesign": "Menu look",
     "menuDetails": "Menu details",
     "menuLinks": "Links & QR",
-    "orderSettings": "Order settings"
+    "orderSettings": "Order settings",
+    "dashboardTheme": "Dashboard colours",
+    "shopDetails": "Shop details"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -362,7 +364,7 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Shop details and dashboard colours. The menu's look is under Menu, ordering under Orders.",
+    "subtitle": "Shop details, dashboard colours and your plan.",
     "merchant": "Merchant details",
     "name": "Merchant name",
     "country": "Country",
@@ -402,22 +404,15 @@
     "brandColorDefault": "Using the default gold",
     "previewMenu": "Open the menu",
     "brandColorInvalid": "The colour must be a hex code like #c9a227.",
-    "menuSettingsLink": "Menu settings",
-    "menuSettingsHint": "Themes, colours and how the menu looks",
-    "cashierSettingsLink": "Cashier settings",
-    "cashierSettingsHint": "Sound, printing and order numbering",
     "priceSoon": "Price coming soon",
     "presetColors": "Ready-made colours",
     "customColor": "Or type a colour code (optional)",
-    "billingLink": "Subscription and billing",
-    "billingLinkHint": "Plan, price and renewal date live on the billing page",
     "billingLinkCta": "Open billing",
     "phone": "Your mobile number",
     "phoneHint": "The number we reach you on about the subscription. Guests never see it.",
-    "menuLookLink": "Menu look",
-    "menuLookHint": "The design, colour and cover guests see",
-    "ordersLink": "Order settings",
-    "ordersLinkHint": "Ordering, delivery, VAT, service and printing"
+    "tabDetails": "Shop details",
+    "tabTheme": "Dashboard colours",
+    "tabBilling": "Plan and billing"
   },
   "invite": {
     "title": "Join the team",

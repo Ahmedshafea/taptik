@@ -17,7 +17,7 @@ export async function setThemeAction(formData: FormData): Promise<void> {
   const theme = String(formData.get('theme') ?? '');
   if (isThemeId(theme)) await setMerchantTheme(merchant.id, theme);
   revalidatePath('/', 'layout');
-  redirect('/settings?saved=1#theme');
+  redirect('/settings/theme?saved=1');
 }
 
 function clockOrEmpty(value: FormDataEntryValue | null): string {
