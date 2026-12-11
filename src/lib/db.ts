@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Client, Pool, types, type PoolClient } from 'pg';
 import { revalidateTag } from 'next/cache';
+import { SUPABASE_ROOT_CA } from './supabase-ca';
 import { workUnitAsyncStorage } from 'next/dist/server/app-render/work-unit-async-storage.external';
 
 /**
@@ -30,16 +31,39 @@ function databaseUrl(): string {
   return connectionString;
 }
 
+function isLocal(connectionString: string): boolean {
+  return /@(localhost|127\.0\.0\.1)[:/]/.test(connectionString) || connectionString.includes('host=/');
+}
+
+/**
+ * TLS to the database with the server certificate checked against the Supabase
+ * root CA, so a machine in the middle cannot pose as the database. A local
+ * database has no TLS. DATABASE_SSL_CA (a PEM) replaces the CA for another
+ * provider; DATABASE_SSL=no-verify is an emergency switch back to the old
+ * unchecked TLS, to set on Vercel only if the check ever fails.
+ */
 function sslFor(connectionString: string) {
-  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(connectionString) || connectionString.includes('host=/');
-  return local ? undefined : { rejectUnauthorized: false };
+  if (isLocal(connectionString)) return undefined;
+  if (process.env.DATABASE_SSL === 'no-verify') return { rejectUnauthorized: false };
+  return { ca: process.env.DATABASE_SSL_CA?.trim() || SUPABASE_ROOT_CA, rejectUnauthorized: true };
+}
+
+/** sslmode and friends in the URL would override the setting above inside pg, so they are dropped. */
+function withoutSslParams(connectionString: string): string {
+  try {
+    const url = new URL(connectionString);
+    for (const name of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat', 'ssl']) url.searchParams.delete(name);
+    return url.toString();
+  } catch {
+    return connectionString;
+  }
 }
 
 function pool(): Pool {
   if (!cache.__loyaltyPool) {
     const connectionString = databaseUrl();
     cache.__loyaltyPool = new Pool({
-      connectionString,
+      connectionString: withoutSslParams(connectionString),
       max: Number(process.env.DB_POOL_MAX ?? 5),
       idleTimeoutMillis: 10_000,
       ssl: sslFor(connectionString),
@@ -74,7 +98,13 @@ function workerContext(): WorkerContext | null {
 function workerClient(context: WorkerContext): Client {
   const hyperdrive = context.env?.HYPERDRIVE?.connectionString;
   const connectionString = hyperdrive ?? databaseUrl();
-  const client = new Client({ connectionString, ssl: hyperdrive ? undefined : sslFor(connectionString) });
+  // Through Hyperdrive, Cloudflare makes the TLS connection to the database itself.
+  // Straight from a Worker, its socket cannot be given a custom CA, so that
+  // fallback keeps unchecked TLS: use Hyperdrive in production on Cloudflare.
+  const client = new Client({
+    connectionString,
+    ssl: hyperdrive || isLocal(connectionString) ? undefined : { rejectUnauthorized: false },
+  });
   // A socket the runtime closes after the response must not crash the Worker.
   client.on('error', (error) => console.warn('[db] connection closed', error.message));
   return client;

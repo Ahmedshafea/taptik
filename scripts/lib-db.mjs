@@ -22,9 +22,23 @@ export async function connect() {
     process.exit(1);
   }
   const local = /@(localhost|127\.0\.0\.1)[:/]/.test(connectionString) || connectionString.includes('host=/');
+  // TLS checked against the Supabase root CA, as in src/lib/db.ts (same switches)
+  const ssl = local
+    ? undefined
+    : process.env.DATABASE_SSL === 'no-verify'
+      ? { rejectUnauthorized: false }
+      : { ca: process.env.DATABASE_SSL_CA?.trim() || fs.readFileSync(path.join(process.cwd(), 'certs', 'supabase-root-2021.crt'), 'utf8'), rejectUnauthorized: true };
+  let url = connectionString;
+  try {
+    const parsed = new URL(connectionString);
+    for (const name of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat', 'ssl']) parsed.searchParams.delete(name);
+    url = parsed.toString();
+  } catch {
+    // not a URL: used as given
+  }
   // fail in seconds, not minutes, so a build on a machine that cannot reach the
   // database is told so and carries on instead of hanging
-  const client = new pg.Client({ connectionString, ssl: local ? undefined : { rejectUnauthorized: false }, connectionTimeoutMillis: 8000 });
+  const client = new pg.Client({ connectionString: url, ssl, connectionTimeoutMillis: 8000 });
   await client.connect();
   return client;
 }
