@@ -17,6 +17,13 @@ export interface OrderOfferInput {
   max_discount: number | null;
   gift_item_id: string | null;
   modes: OrderMode[];
+  buy_qty?: number | null;
+  get_qty?: number | null;
+  bundle_qty?: number | null;
+  bundle_price?: number | null;
+  same_item?: boolean;
+  target_sections?: string[];
+  target_items?: string[];
   starts_on: string | null;
   ends_on: string | null;
   daily_from: string | null;
@@ -40,7 +47,14 @@ async function load(merchantId: string, activeOnly: boolean): Promise<OrderOffer
       id: String(row.id),
       name_ar: String(row.name_ar),
       name_en: (row.name_en as string) ?? null,
-      type: (['free_delivery', 'order_discount', 'gift'].includes(String(row.type)) ? row.type : 'order_discount') as OrderOfferType,
+      type: (['free_delivery', 'order_discount', 'gift', 'buy_x_get_y', 'bundle_price'].includes(String(row.type)) ? row.type : 'order_discount') as OrderOfferType,
+      buy_qty: row.buy_qty === null || row.buy_qty === undefined ? null : Number(row.buy_qty),
+      get_qty: row.get_qty === null || row.get_qty === undefined ? null : Number(row.get_qty),
+      bundle_qty: row.bundle_qty === null || row.bundle_qty === undefined ? null : Number(row.bundle_qty),
+      bundle_price: row.bundle_price === null || row.bundle_price === undefined ? null : Number(row.bundle_price),
+      same_item: Number(row.same_item ?? 0) === 1,
+      target_sections: String(row.target_sections ?? '').split(',').filter(Boolean),
+      target_items: String(row.target_items ?? '').split(',').filter(Boolean),
       min_subtotal: Number(row.min_subtotal ?? 0),
       kind: row.kind === 'amount' ? 'amount' : row.kind === 'percent' ? 'percent' : null,
       value: row.value === null || row.value === undefined ? null : Number(row.value),
@@ -71,6 +85,27 @@ export async function activeOrderOffers(merchantId: string): Promise<OrderOffer[
   return (await load(merchantId, true)).map(({ is_active: _active, created_at: _created, ...offer }) => offer);
 }
 
+/** The quantity columns as stored: only for the two quantity kinds, ids kept to the shop's own. */
+async function quantityColumns(merchantId: string, input: OrderOfferInput) {
+  const quantity = input.type === 'buy_x_get_y' || input.type === 'bundle_price';
+  if (!quantity) return [null, null, null, null, 0, null, null] as const;
+  const sections = input.target_sections?.length
+    ? (await all<{ id: string }>(`select id from menu_sections where merchant_id = ? and id in (${input.target_sections.map(() => '?').join(',')})`, [merchantId, ...input.target_sections])).map((row) => row.id)
+    : [];
+  const items = input.target_items?.length
+    ? (await all<{ id: string }>(`select id from menu_items where merchant_id = ? and id in (${input.target_items.map(() => '?').join(',')})`, [merchantId, ...input.target_items])).map((row) => row.id)
+    : [];
+  return [
+    input.type === 'buy_x_get_y' ? input.buy_qty ?? 1 : null,
+    input.type === 'buy_x_get_y' ? input.get_qty ?? 1 : null,
+    input.type === 'bundle_price' ? input.bundle_qty ?? 2 : null,
+    input.type === 'bundle_price' ? input.bundle_price ?? 0 : null,
+    input.same_item ? 1 : 0,
+    sections.join(',') || null,
+    items.join(',') || null,
+  ] as const;
+}
+
 async function checkGift(merchantId: string, input: OrderOfferInput) {
   if (input.type !== 'gift') return null;
   if (!input.gift_item_id) throw new RepoError('orderOffers.giftMissing');
@@ -83,6 +118,7 @@ export async function createOrderOffer(merchantId: string, input: OrderOfferInpu
   const gift = await checkGift(merchantId, input);
   const id = newId();
   const time = ts();
+  const quantity = await quantityColumns(merchantId, input);
   await run(
     `insert into order_offers (id, merchant_id, name_ar, name_en, type, min_subtotal, kind, value, max_discount, gift_item_id, modes,
                                starts_on, ends_on, daily_from, daily_to, is_active, created_at, updated_at)
@@ -107,6 +143,10 @@ export async function createOrderOffer(merchantId: string, input: OrderOfferInpu
       time,
       time,
     ]
+  );
+  await run(
+    `update order_offers set buy_qty = ?, get_qty = ?, bundle_qty = ?, bundle_price = ?, same_item = ?, target_sections = ?, target_items = ? where id = ?`,
+    [...quantity, id]
   );
   return id;
 }
@@ -138,6 +178,11 @@ export async function updateOrderOffer(merchantId: string, offerId: string, inpu
       offerId,
       merchantId,
     ]
+  );
+  const quantity = await quantityColumns(merchantId, input);
+  await run(
+    `update order_offers set buy_qty = ?, get_qty = ?, bundle_qty = ?, bundle_price = ?, same_item = ?, target_sections = ?, target_items = ? where id = ? and merchant_id = ?`,
+    [...quantity, offerId, merchantId]
   );
 }
 

@@ -5,6 +5,7 @@ import { formatMoney } from '@/lib/format';
 import Link from 'next/link';
 import { getAppSettings, listMenu, listOffers, listOrderOffers, type OfferRow, type OrderOfferRow } from '@/lib/repo';
 import { discountFor, offerBadge, offerCovers, offerState, shopClock } from '@/lib/offers';
+import type { OrderOfferType } from '@/lib/order-offers';
 import { merchantTimeZone } from '@/lib/timezone';
 import type { MenuSectionWithItems } from '@/lib/types';
 import { MenuTabs } from '../tabs';
@@ -19,7 +20,7 @@ import {
   updateOrderOfferAction,
 } from './actions';
 
-const NEW_TYPES = ['items', 'free_delivery', 'order_discount', 'gift'] as const;
+const NEW_TYPES = ['items', 'buy_x_get_y', 'bundle_price', 'order_discount', 'free_delivery', 'gift'] as const;
 type NewType = (typeof NEW_TYPES)[number];
 
 export const dynamic = 'force-dynamic';
@@ -63,7 +64,17 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
     if (offer.daily_from && offer.daily_to) parts.push(t('hours', { from: offer.daily_from, to: offer.daily_to }));
     return parts.join(' · ');
   };
+  const setText = (offer: OrderOfferRow) => {
+    const names = [
+      ...sections.filter((section) => offer.target_sections?.includes(section.id)).map((section) => section.name_ar),
+      ...items.filter((item) => offer.target_items?.includes(item.id)).map((item) => item.name_ar),
+    ];
+    return names.length ? names.join('، ') : t('wholeMenu');
+  };
   const orderOfferText = (offer: OrderOfferRow) => {
+    if (offer.type === 'buy_x_get_y')
+      return `${t(offer.same_item ? 'buyGetSame' : 'buyGet', { buy: Number(offer.buy_qty ?? 1), get: Number(offer.get_qty ?? 1) })} · ${setText(offer)}`;
+    if (offer.type === 'bundle_price') return `${t('bundleText', { n: Number(offer.bundle_qty ?? 2), price: money(Number(offer.bundle_price ?? 0)) })} · ${setText(offer)}`;
     const over = offer.min_subtotal > 0 ? t('overAmount', { amount: money(offer.min_subtotal) }) : t('anyOrder');
     if (offer.type === 'free_delivery') return `${t('types.free_delivery.title')} · ${over}`;
     if (offer.type === 'gift') return `${t('giftOf', { item: offer.gift_name_ar ?? '—' })} · ${over}`;
@@ -93,7 +104,7 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
       <section id="new-offer" className="scroll-mt-20 rounded-xl border bg-card p-4" data-testid="offer-new">
         <h2 className="text-base font-semibold">{t('newOffer')}</h2>
         <p className="hint-text mt-0.5">{t('pickType')}</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {NEW_TYPES.map((type) => (
             <Link
               key={type}
@@ -329,7 +340,7 @@ function OrderOfferForm({
   offer,
 }: {
   action: (formData: FormData) => Promise<void>;
-  type: 'free_delivery' | 'order_discount' | 'gift';
+  type: OrderOfferType;
   t: Awaited<ReturnType<typeof getTranslations<'offers'>>>;
   currency: string;
   sections: MenuSectionWithItems[];
@@ -349,7 +360,44 @@ function OrderOfferForm({
           <input name="name" required maxLength={60} defaultValue={offer?.name_ar ?? t(`types.${type}.defaultName`)} className="input" />
           <span className="hint-text">{t('nameShown')}</span>
         </label>
-        <label className="field">
+        {type === 'buy_x_get_y' ? (
+          <div className="space-y-2 rounded-lg border p-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{t('buyLabel')}</span>
+              <input name="buy_qty" required inputMode="numeric" dir="ltr" defaultValue={offer?.buy_qty ?? 2} className="input h-9 w-16 text-center" />
+              <span>{t('getLabel')}</span>
+              <input name="get_qty" required inputMode="numeric" dir="ltr" defaultValue={offer?.get_qty ?? 1} className="input h-9 w-16 text-center" />
+              <span>{t('freeLabel')}</span>
+            </div>
+            <div className="grid gap-1.5">
+              <label className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="radio" name="match" value="same" defaultChecked={offer ? offer.same_item : true} className="mt-0.5" />
+                <span>
+                  <span className="block font-semibold">{t('matchSame')}</span>
+                  <span className="text-muted-foreground">{t('matchSameHint')}</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="radio" name="match" value="any" defaultChecked={offer ? !offer.same_item : false} className="mt-0.5" />
+                <span>
+                  <span className="block font-semibold">{t('matchAny')}</span>
+                  <span className="text-muted-foreground">{t('matchAnyHint')}</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        ) : null}
+        {type === 'bundle_price' ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+            <span>{t('bundleAny')}</span>
+            <input name="bundle_qty" required inputMode="numeric" dir="ltr" defaultValue={offer?.bundle_qty ?? 3} className="input h-9 w-16 text-center" />
+            <span>{t('bundleFor')}</span>
+            <input name="bundle_price" required inputMode="decimal" dir="ltr" defaultValue={offer?.bundle_price ?? ''} placeholder="40" className="input h-9 w-24 text-center" />
+            <span>{currency}</span>
+            <p className="hint-text w-full">{t('bundleHint')}</p>
+          </div>
+        ) : null}
+        <label className={`field ${type === 'buy_x_get_y' || type === 'bundle_price' ? 'hidden' : ''}`}>
           <span className="text-sm font-medium">{type === 'free_delivery' ? t('minForFree') : t('minOrder')}</span>
           <input name="min_subtotal" inputMode="decimal" dir="ltr" defaultValue={offer?.min_subtotal || ''} placeholder={type === 'free_delivery' ? '0' : '200'} className="input" />
           <span className="hint-text">{t('minHint', { currency })}</span>
@@ -411,6 +459,32 @@ function OrderOfferForm({
         ) : null}
       </div>
       <div className="space-y-3">
+        {type === 'buy_x_get_y' || type === 'bundle_price' ? (
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">{t('setTitle')}</legend>
+            <p className="hint-text">{t('setHint')}</p>
+            <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border p-2">
+              {sections.map((section) => (
+                <div key={section.id} className="rounded-md border p-2">
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <input type="checkbox" name="section_ids" value={section.id} defaultChecked={offer?.target_sections?.includes(section.id)} className="h-4 w-4 accent-[hsl(var(--primary))]" />
+                    {t('wholeSectionOf', { name: section.name_ar })}
+                  </label>
+                  {section.items.length ? (
+                    <div className="mt-1.5 grid gap-1 ps-6 sm:grid-cols-2">
+                      {section.items.map((item) => (
+                        <label key={item.id} className="flex items-center gap-2 text-xs">
+                          <input type="checkbox" name="item_ids" value={item.id} defaultChecked={offer?.target_items?.includes(item.id)} className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" />
+                          {item.name_ar}
+                        </label>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         <div className="grid grid-cols-2 gap-2">
           <label className="field">
             <span className="text-sm font-medium">{t('startsOn')}</span>

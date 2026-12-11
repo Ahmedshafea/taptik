@@ -96,7 +96,7 @@ export async function deleteOfferAction(formData: FormData): Promise<void> {
 
 /* ---- offers on the whole order: free delivery, a discount over an amount, a gift ---- */
 
-const ORDER_TYPES = ['free_delivery', 'order_discount', 'gift'] as const;
+const ORDER_TYPES = ['free_delivery', 'order_discount', 'gift', 'buy_x_get_y', 'bundle_price'] as const;
 const MODES = ['dine_in', 'pickup', 'delivery'] as const;
 
 function readOrderOffer(formData: FormData): OrderOfferInput | string {
@@ -115,12 +115,27 @@ function readOrderOffer(formData: FormData): OrderOfferInput | string {
   // free delivery is for delivery orders; the others for the ways ticked
   const modes = type === 'free_delivery' ? ['delivery' as const] : MODES.filter((mode) => formData.getAll('modes').map(String).includes(mode));
   if (modes.length === 0) return 'modes';
+  // quantity offers: how many to buy and get, or how many for what price, and the set they count
+  const count = (field: string) => Math.floor(Number(digits(String(formData.get(field) ?? ''))));
+  const buyQty = count('buy_qty');
+  const getQty = count('get_qty');
+  const bundleQty = count('bundle_qty');
+  const bundlePrice = Math.round(Number(digits(String(formData.get('bundle_price') ?? ''))) * 100) / 100;
+  if (type === 'buy_x_get_y' && (!(buyQty >= 1 && buyQty <= 20) || !(getQty >= 1 && getQty <= 20))) return 'buyGet';
+  if (type === 'bundle_price' && (!(bundleQty >= 2 && bundleQty <= 20) || !(bundlePrice > 0) || bundlePrice > 100000)) return 'bundle';
   const startsOn = day(formData.get('starts_on'));
   const endsOn = day(formData.get('ends_on'));
   if (startsOn && endsOn && endsOn < startsOn) return 'dates';
   const from = clock(formData.get('daily_from'));
   const to = clock(formData.get('daily_to'));
   return {
+    buy_qty: type === 'buy_x_get_y' ? buyQty : null,
+    get_qty: type === 'buy_x_get_y' ? getQty : null,
+    bundle_qty: type === 'bundle_price' ? bundleQty : null,
+    bundle_price: type === 'bundle_price' ? bundlePrice : null,
+    same_item: type === 'buy_x_get_y' && String(formData.get('match') ?? '') === 'same',
+    target_sections: ids(formData, 'section_ids'),
+    target_items: ids(formData, 'item_ids'),
     name_ar: name,
     name_en: null,
     type,

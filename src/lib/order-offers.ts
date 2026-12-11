@@ -10,9 +10,18 @@ import { offerState, type ShopClock } from './offers';
  * At most one applies: the one worth most to the guest. A discount comes off the
  * items before VAT and service are worked out; free delivery waives the fee; a
  * gift adds its item at no charge.
+ *
+ * Quantity offers count the units of their set (sections and/or items; none
+ * means the whole menu, meals only when named), at each unit's own price after
+ * any item offer and without its add-ons:
+ *  - buy X get Y: units sorted from dearest, taken in groups of X+Y; in each
+ *    group the Y cheapest are free. "Same item" counts each item on its own.
+ *  - any N for a price: units sorted from dearest, in groups of N; a group
+ *    costs the set price when that is less than its units.
  */
 
-export type OrderOfferType = 'free_delivery' | 'order_discount' | 'gift';
+export type OrderOfferType = 'free_delivery' | 'order_discount' | 'gift' | 'buy_x_get_y' | 'bundle_price';
+export const QUANTITY_TYPES: OrderOfferType[] = ['buy_x_get_y', 'bundle_price'];
 export type OrderMode = 'dine_in' | 'pickup' | 'delivery';
 
 export interface OrderOffer {
@@ -30,6 +39,14 @@ export interface OrderOffer {
   gift_name_en?: string | null;
   gift_price?: number | null;
   modes: OrderMode[];
+  /** quantity offers */
+  buy_qty?: number | null;
+  get_qty?: number | null;
+  bundle_qty?: number | null;
+  bundle_price?: number | null;
+  same_item?: boolean;
+  target_sections?: string[];
+  target_items?: string[];
   starts_on: string | null;
   ends_on: string | null;
   daily_from: string | null;
@@ -50,7 +67,77 @@ export interface AppliedOrderOffer {
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
-function worthOf(offer: OrderOffer, subtotal: number, deliveryFee: number, mode: OrderMode): AppliedOrderOffer | null {
+/** A cart line as quantity offers see it: the unit's own price (after item offers, without add-ons). */
+export interface OfferLine {
+  item_id: string;
+  section_id: string;
+  kind?: 'item' | 'meal';
+  unit: number;
+  qty: number;
+}
+
+export function inOfferSet(offer: Pick<OrderOffer, 'target_sections' | 'target_items'>, line: Pick<OfferLine, 'item_id' | 'section_id' | 'kind'>): boolean {
+  const sections = offer.target_sections ?? [];
+  const items = offer.target_items ?? [];
+  if (items.includes(line.item_id)) return true;
+  if (line.kind === 'meal') return false;
+  if (sections.length === 0 && items.length === 0) return true;
+  return sections.includes(line.section_id);
+}
+
+/** What a quantity offer takes off these lines. */
+export function quantityDiscount(offer: OrderOffer, lines: OfferLine[]): number {
+  const pool = lines.filter((line) => inOfferSet(offer, line));
+  const groups = offer.same_item
+    ? [...new Set(pool.map((line) => line.item_id))].map((id) => pool.filter((line) => line.item_id === id))
+    : [pool];
+  let total = 0;
+  for (const group of groups) {
+    const units = group.flatMap((line) => Array.from({ length: Math.max(0, Math.floor(line.qty)) }, () => Math.max(0, line.unit))).sort((a, b) => b - a);
+    if (offer.type === 'buy_x_get_y') {
+      const buy = Math.max(1, Number(offer.buy_qty ?? 0));
+      const get = Math.max(1, Number(offer.get_qty ?? 0));
+      for (let start = 0; start + buy + get <= units.length; start += buy + get) {
+        const chunk = units.slice(start, start + buy + get);
+        total += chunk.slice(buy).reduce((sum, unit) => sum + unit, 0);
+      }
+    } else if (offer.type === 'bundle_price') {
+      const size = Math.max(2, Number(offer.bundle_qty ?? 0));
+      const price = Math.max(0, Number(offer.bundle_price ?? 0));
+      for (let start = 0; start + size <= units.length; start += size) {
+        const sum = units.slice(start, start + size).reduce((acc, unit) => acc + unit, 0);
+        if (sum > price) total += sum - price;
+      }
+    }
+  }
+  return round2(total);
+}
+
+/** How many more units of the set reach the next group, or null when it does not apply. */
+export function unitsToNext(offer: OrderOffer, lines: OfferLine[]): number | null {
+  const pool = lines.filter((line) => inOfferSet(offer, line));
+  const size = offer.type === 'buy_x_get_y' ? Math.max(1, Number(offer.buy_qty ?? 0)) + Math.max(1, Number(offer.get_qty ?? 0)) : Math.max(2, Number(offer.bundle_qty ?? 0));
+  if (offer.same_item) {
+    // the item closest to its next group
+    let best: number | null = null;
+    for (const id of new Set(pool.map((line) => line.item_id))) {
+      const count = pool.filter((line) => line.item_id === id).reduce((sum, line) => sum + line.qty, 0);
+      const need = size - (count % size);
+      if (need < size && (best === null || need < best)) best = need;
+    }
+    return best;
+  }
+  const count = pool.reduce((sum, line) => sum + line.qty, 0);
+  if (count === 0) return null;
+  const need = size - (count % size);
+  return need < size ? need : null;
+}
+
+function worthOf(offer: OrderOffer, subtotal: number, deliveryFee: number, mode: OrderMode, lines: OfferLine[] = []): AppliedOrderOffer | null {
+  if (offer.type === 'buy_x_get_y' || offer.type === 'bundle_price') {
+    const discount = Math.min(subtotal, quantityDiscount(offer, lines));
+    return discount > 0 ? { offer, discount, waived: 0, gift_value: 0, worth: discount } : null;
+  }
   if (offer.type === 'free_delivery') {
     if (mode !== 'delivery' || !(deliveryFee > 0)) return null;
     return { offer, discount: 0, waived: round2(deliveryFee), gift_value: 0, worth: round2(deliveryFee) };
@@ -77,22 +164,26 @@ export interface OrderOfferResult {
   applied: AppliedOrderOffer | null;
   /** the closest offer not reached yet that is worth more than the applied one */
   next: { offer: OrderOffer; remaining: number } | null;
+  /** a quantity offer a few more units away: "add 1 more and get it free" */
+  nextUnits: { offer: OrderOffer; units: number } | null;
 }
 
 export function evaluateOrderOffers(
   offers: OrderOffer[],
-  input: { subtotal: number; mode: OrderMode; deliveryFee: number },
+  input: { subtotal: number; mode: OrderMode; deliveryFee: number; lines?: OfferLine[] },
   clock: ShopClock
 ): OrderOfferResult {
   const live = liveOrderOffers(offers, input.mode, clock);
+  const lines = input.lines ?? [];
   let applied: AppliedOrderOffer | null = null;
   for (const offer of live) {
     if (input.subtotal + 0.0001 < offer.min_subtotal) continue;
-    const worth = worthOf(offer, input.subtotal, input.deliveryFee, input.mode);
+    const worth = worthOf(offer, input.subtotal, input.deliveryFee, input.mode, lines);
     if (worth && (!applied || worth.worth > applied.worth)) applied = worth;
   }
   let next: OrderOfferResult['next'] = null;
   for (const offer of live) {
+    if (QUANTITY_TYPES.includes(offer.type)) continue;
     if (input.subtotal + 0.0001 >= offer.min_subtotal) continue;
     // what it would be worth once reached, to say only what is better than now
     const worth = worthOf(offer, offer.min_subtotal, input.deliveryFee, input.mode);
@@ -100,5 +191,12 @@ export function evaluateOrderOffers(
     const remaining = round2(offer.min_subtotal - input.subtotal);
     if (!next || remaining < next.remaining) next = { offer, remaining };
   }
-  return { applied, next };
+  let nextUnits: OrderOfferResult['nextUnits'] = null;
+  for (const offer of live) {
+    if (!QUANTITY_TYPES.includes(offer.type) || input.subtotal + 0.0001 < offer.min_subtotal) continue;
+    const units = unitsToNext(offer, lines);
+    if (units === null) continue;
+    if (!nextUnits || units < nextUnits.units) nextUnits = { offer, units };
+  }
+  return { applied, next, nextUnits };
 }

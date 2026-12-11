@@ -27,7 +27,7 @@ import {
 import type { MenuItem, MenuOptionGroup, PublicMenu } from '@/lib/types';
 import { pickRange } from '@/lib/addon-picks';
 import { bestOffer, offerBadge, shopClock, type AppliedOffer } from '@/lib/offers';
-import { evaluateOrderOffers, liveOrderOffers, type OrderOffer } from '@/lib/order-offers';
+import { QUANTITY_TYPES, evaluateOrderOffers, inOfferSet, liveOrderOffers, type OrderOffer } from '@/lib/order-offers';
 import { placeOrderAction, type OrderState } from './order-actions';
 
 
@@ -186,6 +186,18 @@ export function MenuOrder({
     return map;
   }, [items, menu.offers, clock]);
   const priceOf = (item: MenuItem) => deals.get(item.id)?.price ?? item.price;
+  // items in a live quantity offer ("buy 2 get 1"), for a tag on their cards
+  const quantityDeals = useMemo(() => {
+    const map = new Map<string, OrderOffer>();
+    const live = (menu.order_offers ?? []).filter(
+      (offer) => QUANTITY_TYPES.includes(offer.type) && offer.modes.some((way) => liveOrderOffers([offer], way, clock).length > 0)
+    );
+    for (const item of items) {
+      const offer = live.find((entry) => inOfferSet(entry, { item_id: item.id, section_id: item.section_id, kind: item.kind }));
+      if (offer) map.set(item.id, offer);
+    }
+    return map;
+  }, [items, menu.order_offers, clock]);
 
   // A saved cart can hold an item the shop has since marked sold out (it is no
   // longer on the menu) or an option it removed: take those out and say so.
@@ -215,7 +227,12 @@ export function MenuOrder({
   const subtotal = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
   const baseFee = mode === 'delivery' ? deliveryFee : 0;
   // the order offer the server will apply, and the next one the guest is close to
-  const orderOffer = evaluateOrderOffers(menu.order_offers ?? [], { subtotal, mode, deliveryFee: baseFee }, clock);
+  // each cart unit as quantity offers count it: its own price after item offers, without add-ons
+  const offerLines = lines.flatMap(([key, line]) => {
+    const item = byId.get(key.split('|')[0]);
+    return item ? [{ item_id: item.id, section_id: item.section_id, kind: item.kind, unit: priceOf(item), qty: line.qty }] : [];
+  });
+  const orderOffer = evaluateOrderOffers(menu.order_offers ?? [], { subtotal, mode, deliveryFee: baseFee, lines: offerLines }, clock);
   const orderDiscount = orderOffer.applied?.discount ?? 0;
   const fee = Math.max(0, baseFee - (orderOffer.applied?.waived ?? 0));
   const extra = orderCharges(subtotal - orderDiscount, mode, charges);
@@ -414,8 +431,19 @@ export function MenuOrder({
 
   // what an order offer does, in the guest's words
   const giftName = (offer: OrderOffer) => (locale === 'en' && offer.gift_name_en ? offer.gift_name_en : offer.gift_name_ar) ?? '';
-  const offerEffect = (offer: OrderOffer) =>
-    offer.type === 'free_delivery'
+  const setLabel = (offer: OrderOffer) => {
+    const names = [
+      ...(offer.target_sections ?? []).map((id) => menu.sections.find((section) => section.id === id)).filter(Boolean).map((section) => sectionName(section!)),
+      ...(offer.target_items ?? []).map((id) => byId.get(id)).filter(Boolean).map((item) => name(item!)),
+    ];
+    return names.length ? t('fromSet', { names: names.slice(0, 3).join('، ') }) : '';
+  };
+  const offerEffect = (offer: OrderOffer): string =>
+    offer.type === 'buy_x_get_y'
+      ? `${t(offer.same_item ? 'effectBuyGetSame' : 'effectBuyGet', { buy: Number(offer.buy_qty ?? 1), get: Number(offer.get_qty ?? 1) })}${setLabel(offer)}`
+      : offer.type === 'bundle_price'
+        ? `${t('effectBundle', { n: Number(offer.bundle_qty ?? 2), price: money(Number(offer.bundle_price ?? 0)) })}${setLabel(offer)}`
+        : offer.type === 'free_delivery'
       ? t('effectFreeDelivery')
       : offer.type === 'gift'
         ? t('effectGift', { item: giftName(offer) })
@@ -427,7 +455,7 @@ export function MenuOrder({
   const offerLine = (offer: OrderOffer) =>
     offer.min_subtotal > 0 ? t('offerOver', { effect: offerEffect(offer), amount: money(offer.min_subtotal) }) : offerEffect(offer);
   const orderOfferBanner =
-    count > 0 && (orderOffer.applied || orderOffer.next) ? (
+    count > 0 && (orderOffer.applied || orderOffer.next || orderOffer.nextUnits) ? (
       <div className="space-y-2" data-testid="order-offer-banner">
         {orderOffer.applied ? (
           <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800" data-testid="order-offer-applied">
@@ -435,6 +463,18 @@ export function MenuOrder({
               name: locale === 'en' && orderOffer.applied.offer.name_en ? orderOffer.applied.offer.name_en : orderOffer.applied.offer.name_ar,
               effect: offerEffect(orderOffer.applied.offer),
             })}
+          </p>
+        ) : null}
+        {orderOffer.nextUnits ? (
+          <p className="rounded-xl border border-dashed px-3 py-2 text-xs font-bold" style={{ borderColor: brand }} data-testid="order-offer-units">
+            {orderOffer.nextUnits.offer.type === 'buy_x_get_y'
+              ? t('unitsBuyGet', { n: orderOffer.nextUnits.units, get: Number(orderOffer.nextUnits.offer.get_qty ?? 1), set: setLabel(orderOffer.nextUnits.offer) })
+              : t('unitsBundle', {
+                  n: orderOffer.nextUnits.units,
+                  size: Number(orderOffer.nextUnits.offer.bundle_qty ?? 2),
+                  price: money(Number(orderOffer.nextUnits.offer.bundle_price ?? 0)),
+                  set: setLabel(orderOffer.nextUnits.offer),
+                })}
           </p>
         ) : null}
         {orderOffer.next ? (
@@ -1066,9 +1106,17 @@ export function MenuOrder({
   const itemExtras = (item: MenuItem, center = false) => {
     const badge = badgeLabel(item.badge);
     const meal = item.kind === 'meal';
-    if (!meal && !badge && !(showCalories && item.calories) && !(showPrepTime && item.prep_minutes)) return null;
+    const deal = quantityDeals.get(item.id);
+    if (!meal && !deal && !badge && !(showCalories && item.calories) && !(showPrepTime && item.prep_minutes)) return null;
     return (
       <div className={`mb-1 flex flex-wrap items-center gap-1.5 ${center ? 'justify-center' : ''}`}>
+        {deal ? (
+          <span className="rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white" data-testid="quantity-tag">
+            {deal.type === 'buy_x_get_y'
+              ? t('tagBuyGet', { buy: Number(deal.buy_qty ?? 1), get: Number(deal.get_qty ?? 1) })
+              : t('tagBundle', { n: Number(deal.bundle_qty ?? 2), price: money(Number(deal.bundle_price ?? 0)) })}
+          </span>
+        ) : null}
         {meal ? (
           <span className="rounded-md px-2 py-0.5 text-[10px] font-extrabold" style={{ backgroundColor: brand, color: onBrandText }} data-testid="meal-tag">
             {t('mealTag')}

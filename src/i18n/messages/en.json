@@ -1900,7 +1900,15 @@
     "orderDiscountLine": "{name} discount",
     "giftLine": "Gift: {item}",
     "free": "Free",
-    "giftFrom": "Gift from {offer}"
+    "giftFrom": "Gift from {offer}",
+    "effectBuyGet": "buy {buy}, get {get} free",
+    "effectBuyGetSame": "buy {buy}, get {get} of the same free",
+    "effectBundle": "any {n} for {price}",
+    "fromSet": " from {names}",
+    "unitsBuyGet": "Add {n} more{set} and get {get} free",
+    "unitsBundle": "Add {n} more{set} and get any {size} for {price}",
+    "tagBuyGet": "Buy {buy} get {get}",
+    "tagBundle": "Any {n} for {price}"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2522,7 +2530,9 @@
       "type": "Pick the kind of offer.",
       "min": "That amount is not valid.",
       "gift": "Pick the gift item.",
-      "modes": "Tick at least one kind of order."
+      "modes": "Tick at least one kind of order.",
+      "buyGet": "Write how many to buy and get free (1 to 20).",
+      "bundle": "Write the count (2 to 20) and the price."
     },
     "pickType": "Pick the kind of offer:",
     "types": {
@@ -2544,6 +2554,16 @@
         "title": "Gift with the order",
         "example": "e.g. a free dessert over 250",
         "defaultName": "A gift with your order"
+      },
+      "buy_x_get_y": {
+        "title": "Buy X get Y",
+        "example": "e.g. buy 2, the 3rd is free",
+        "defaultName": "Buy 2, get the 3rd free"
+      },
+      "bundle_price": {
+        "title": "Any N for a price",
+        "example": "e.g. any 3 drinks for 40",
+        "defaultName": "Any 3 for a special price"
       }
     },
     "nameShown": "Guests see this name in the cart and on the receipt.",
@@ -2562,14 +2582,31 @@
       "pickup": "Pickup",
       "delivery": "Delivery"
     },
-    "oneOrderOffer": "If several order offers fit, only one applies: the best for the guest. Item discounts come first.",
+    "oneOrderOffer": "One of these (order or quantity offers) applies to an order: the best for the guest. Item discounts come first.",
     "overAmount": "on orders over {amount}",
     "anyOrder": "on any order",
     "giftOf": "{item} free",
     "discountOf": "{amount} off",
     "upTo": "(up to {max})",
     "deliveryOffWarn": "Delivery is off in order settings, so this offer will not show until you turn it on.",
-    "giftGoneWarn": "The gift item is sold out or deleted, so the offer is paused until it is back."
+    "giftGoneWarn": "The gift item is sold out or deleted, so the offer is paused until it is back.",
+    "buyLabel": "Buy",
+    "getLabel": "get",
+    "freeLabel": "free",
+    "matchSame": "Of the same item",
+    "matchSameHint": "e.g. 2 lattes and the 3rd latte free. Each item counts on its own.",
+    "matchAny": "Of any items in the set",
+    "matchAnyHint": "e.g. any 3 drinks, the cheapest is free.",
+    "bundleAny": "Any",
+    "bundleFor": "for",
+    "bundleHint": "If the items cost less than this price together, the guest pays their normal price.",
+    "setTitle": "On which items",
+    "setHint": "Tick whole sections or single items. Nothing ticked means the whole menu (meals aside).",
+    "wholeSectionOf": "All of {name}",
+    "wholeMenu": "Whole menu",
+    "buyGet": "Buy {buy}, get {get} free",
+    "buyGetSame": "Buy {buy}, get {get} of the same free",
+    "bundleText": "Any {n} for {price}"
   },
   "meals": {
     "title": "Meals",

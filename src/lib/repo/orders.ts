@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { all, mutate, newId, one, run, selectOne, withTransaction } from '../db';
+import { all, mutate, newId, one, run, selectAll, selectOne, withTransaction } from '../db';
 import type { MenuOptionGroup, Order, OrderItem, OrderMode, OrderStatus } from '../types';
 import { libraryGroupsForItems } from './addons';
 import { pickRange } from '../addon-picks';
@@ -447,7 +447,29 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         [orderId]
       );
       const itemsTotal = money2(Number(sum?.subtotal ?? 0));
-      const { applied } = evaluateOrderOffers(orderOffers, { subtotal: itemsTotal, mode: input.mode, deliveryFee: baseFee }, offerClock);
+      // each line's unit as quantity offers count it: its own price, without its add-ons
+      const offerLines = (
+        await selectAll<{ item_id: string; qty: number; unit_price: number; extras: number; section_id: string | null; kind: string | null }>(
+          tx,
+          `select oi.item_id, oi.qty, oi.unit_price,
+                  coalesce((select sum(price_delta) from order_item_options where order_item_id = oi.id), 0) as extras,
+                  mi.section_id, mi.kind
+             from order_items oi left join menu_items mi on mi.id = oi.item_id
+            where oi.order_id = ? and oi.is_gift = 0`,
+          [orderId]
+        )
+      ).map((row) => ({
+        item_id: String(row.item_id),
+        section_id: String(row.section_id ?? ''),
+        kind: row.kind === 'meal' ? ('meal' as const) : ('item' as const),
+        unit: money2(Number(row.unit_price) - Number(row.extras ?? 0)),
+        qty: Number(row.qty),
+      }));
+      const { applied } = evaluateOrderOffers(
+        orderOffers,
+        { subtotal: itemsTotal, mode: input.mode, deliveryFee: baseFee, lines: offerLines },
+        offerClock
+      );
       await mutate(tx, 'delete from order_items where order_id = ? and is_gift = 1', [orderId]);
       if (applied?.offer.type === 'gift' && applied.offer.gift_item_id) {
         await mutate(
