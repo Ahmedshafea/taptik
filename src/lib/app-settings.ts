@@ -19,6 +19,12 @@ export interface MenuSettings {
   serviceRate: number;
   /** true: the menu prices already include VAT and service, so nothing is added. */
   chargesIncluded: boolean;
+  /**
+   * Table orders: order and quantity offers count on the whole table bill when it
+   * is paid (true), or on each order as it is sent (false). Delivery and pickup
+   * orders always count on their own order.
+   */
+  offersOnBill: boolean;
   /** Usual wait shown under the name, e.g. 15-20 minutes; 0 hides it. */
   prepMin: number;
   prepMax: number;
@@ -83,6 +89,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     taxRate: 0,
     serviceRate: 0,
     chargesIncluded: false,
+    offersOnBill: false,
     prepMin: 0,
     prepMax: 0,
     opensAt: '',

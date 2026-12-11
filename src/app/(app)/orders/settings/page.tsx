@@ -84,6 +84,18 @@ export default async function OrderSettingsPage({ searchParams }: { searchParams
               <span className="hint-text">{t('chargesModeHint')}</span>
             </label>
           </div>
+            <fieldset className="space-y-1.5 md:col-span-2" data-testid="offers-on">
+              <legend className="text-sm font-medium">{t('offersOnTitle')}</legend>
+              {(['order', 'bill'] as const).map((value) => (
+                <label key={value} className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                  <input type="radio" name="offersOn" value={value} defaultChecked={(value === 'bill') === Boolean(menu.offersOnBill)} className="mt-1" />
+                  <span>
+                    <span className="block font-semibold">{t(value === 'bill' ? 'offersOnBill' : 'offersOnOrder')}</span>
+                    <span className="text-xs text-muted-foreground">{t(value === 'bill' ? 'offersOnBillHint' : 'offersOnOrderHint')}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
             <div className="flex justify-end md:col-span-2">
               <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{t('save')}</button>
             </div>

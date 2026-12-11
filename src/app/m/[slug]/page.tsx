@@ -104,6 +104,7 @@ export default async function PublicMenuPage({
           bookHref={canBook ? `/m/${encodeURIComponent(slug)}/book` : null}
           deliveryEnabled={canOrder && menuSettings.deliveryEnabled}
           deliveryFee={menuSettings.deliveryFee}
+          offersOnBill={menuSettings.offersOnBill}
           deliveryMin={menuSettings.deliveryMin}
           deliveryArea={menuSettings.deliveryArea}
           charges={{ taxRate: menuSettings.taxRate, serviceRate: menuSettings.serviceRate, included: menuSettings.chargesIncluded }}

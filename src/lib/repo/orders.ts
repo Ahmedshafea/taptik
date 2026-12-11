@@ -465,8 +465,9 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         unit: money2(Number(row.unit_price) - Number(row.extras ?? 0)),
         qty: Number(row.qty),
       }));
+      // a shop that counts offers on the table bill gives table orders none here: the bill gets it when paid
       const { applied } = evaluateOrderOffers(
-        orderOffers,
+        input.mode === 'dine_in' && settings.menu.offersOnBill ? [] : orderOffers,
         { subtotal: itemsTotal, mode: input.mode, deliveryFee: baseFee, lines: offerLines },
         offerClock
       );

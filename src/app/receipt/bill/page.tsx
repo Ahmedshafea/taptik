@@ -66,6 +66,15 @@ export default async function TableBillReceiptPage({
           {bill.tax > 0 ? <p className="flex justify-between"><span>{tBills('tax')}</span><span>{money(bill.tax)}</span></p> : null}
         </div>
       ) : null}
+      {bill.offer && bill.offer.discount > 0 ? (
+        <p className="mt-1 flex justify-between text-[11px]" data-testid="bill-receipt-offer">
+          <span>{tBills('offerDiscount', { name: bill.offer.name })}</span>
+          <span>-{money(bill.offer.discount)}</span>
+        </p>
+      ) : null}
+      {bill.offer?.gift_name ? (
+        <p className="mt-1 text-[11px]">{tBills('offerGiftReceipt', { item: bill.offer.gift_name, name: bill.offer.name })}</p>
+      ) : null}
       <p className="mt-2 flex items-center justify-between border-t border-black/30 pt-2 text-xs font-bold">
         <span>{t('total')}</span>
         <span>{money(bill.total)}</span>

@@ -51,6 +51,7 @@ export function MenuOrder({
   bookHref = null,
   deliveryEnabled = false,
   deliveryFee = 0,
+  offersOnBill = false,
   deliveryMin = 0,
   deliveryArea = '',
   charges = { taxRate: 0, serviceRate: 0, included: false },
@@ -74,6 +75,8 @@ export function MenuOrder({
   bookHref?: string | null;
   deliveryEnabled?: boolean;
   deliveryFee?: number;
+  /** order and quantity offers on table orders count on the whole bill when it is paid */
+  offersOnBill?: boolean;
   /** Smallest order before the fee for delivery; 0 = none. */
   deliveryMin?: number;
   /** Where the shop delivers, in the owner's words. */
@@ -232,7 +235,9 @@ export function MenuOrder({
     const item = byId.get(key.split('|')[0]);
     return item ? [{ item_id: item.id, section_id: item.section_id, kind: item.kind, unit: priceOf(item), qty: line.qty }] : [];
   });
-  const orderOffer = evaluateOrderOffers(menu.order_offers ?? [], { subtotal, mode, deliveryFee: baseFee, lines: offerLines }, clock);
+  // a shop that counts offers on the table bill: a table order gets them when the bill is paid
+  const offersWaitForBill = offersOnBill && mode === 'dine_in';
+  const orderOffer = evaluateOrderOffers(offersWaitForBill ? [] : menu.order_offers ?? [], { subtotal, mode, deliveryFee: baseFee, lines: offerLines }, clock);
   const orderDiscount = orderOffer.applied?.discount ?? 0;
   const fee = Math.max(0, baseFee - (orderOffer.applied?.waived ?? 0));
   const extra = orderCharges(subtotal - orderDiscount, mode, charges);
@@ -491,8 +496,16 @@ export function MenuOrder({
       </div>
     ) : null;
 
+  const billOfferNote =
+    offersWaitForBill && count > 0 && (menu.order_offers ?? []).some((offer) => offer.modes.includes('dine_in') && liveOrderOffers([offer], 'dine_in', clock).length > 0) ? (
+      <p className="rounded-xl border border-dashed px-3 py-2 text-xs font-bold" style={{ borderColor: brand }} data-testid="offers-on-bill-note">
+        {t('offersOnBillNote')}
+      </p>
+    ) : null;
+
   const cartSummary = (
     <div className="space-y-3">
+      {billOfferNote}
       {orderOfferBanner}
       <div className="flex items-center justify-between text-base font-extrabold">
         <span>{t('subtotal')}</span>

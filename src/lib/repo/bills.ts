@@ -1,7 +1,13 @@
-import { all, mutate, one, selectOne, withTransaction } from '../db';
+import { all, mutate, newId, one, selectOne, withTransaction } from '../db';
 import type { Order } from '../types';
+import { getAppSettings } from './alerts';
+import { orderCharges } from '../charges';
+import { shopClock } from '../offers';
+import { evaluateOrderOffers, type OfferLine, type OrderOffer } from '../order-offers';
+import { merchantTimeZone } from '../timezone';
 import { RepoError, ts } from './core';
 import { attachItems } from './orders';
+import { activeOrderOffers } from './order-offers';
 
 /**
  * A table's bill: its dine-in orders that are not paid or cancelled. Orders older
@@ -30,6 +36,53 @@ export interface TableBill {
   in_kitchen: number;
   /** the guests asked for the bill and nobody closed the request yet */
   bill_requested: boolean;
+  /** a shop that counts offers on the whole bill: the one it gets now */
+  offer: { name: string; discount: number; gift_name: string | null; gift_item_id: string | null } | null;
+}
+
+/**
+ * What a shop that counts order and quantity offers on the table bill needs to
+ * work out a bill's offer: its offers, its clock and each item's section. Null
+ * when the shop counts them on each order.
+ */
+interface BillOfferContext {
+  offers: OrderOffer[];
+  clock: ReturnType<typeof shopClock>;
+  items: Map<string, { section_id: string; kind: 'item' | 'meal' }>;
+}
+
+async function billOfferContext(merchantId: string): Promise<BillOfferContext | null> {
+  const settings = await getAppSettings(merchantId);
+  if (!settings.menu.offersOnBill) return null;
+  const [offers, zone, items] = await Promise.all([
+    activeOrderOffers(merchantId),
+    one<{ timezone: string | null; country: string | null }>('select timezone, country from merchants where id = ?', [merchantId]),
+    all<{ id: string; section_id: string; kind: string }>('select id, section_id, kind from menu_items where merchant_id = ?', [merchantId]),
+  ]);
+  if (offers.length === 0) return null;
+  return {
+    offers,
+    clock: shopClock(merchantTimeZone(zone)),
+    items: new Map(items.map((item) => [item.id, { section_id: item.section_id, kind: item.kind === 'meal' ? 'meal' : 'item' }])),
+  };
+}
+
+/** The best order or quantity offer on these orders taken together, and the bill's charges after it. */
+function offerOnOrders(orders: Order[], context: BillOfferContext) {
+  const lines: OfferLine[] = [];
+  let subtotal = 0;
+  for (const order of orders) {
+    for (const item of order.items) {
+      if (item.is_gift) continue;
+      subtotal += item.unit_price * item.qty;
+      const info = item.item_id ? context.items.get(item.item_id) : undefined;
+      const extras = (item.options ?? []).reduce((sum, option) => sum + Number(option.price_delta ?? 0), 0);
+      lines.push({ item_id: item.item_id ?? '', section_id: info?.section_id ?? '', kind: info?.kind ?? 'item', unit: round2(item.unit_price - extras), qty: item.qty });
+    }
+  }
+  subtotal = round2(subtotal);
+  const { applied } = evaluateOrderOffers(context.offers, { subtotal, mode: 'dine_in', deliveryFee: 0, lines }, context.clock);
+  return { applied, subtotal };
 }
 
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -52,6 +105,7 @@ export async function listTableBills(merchantId: string, branchId?: string | nul
     params
   );
   const orders = await attachItems(rows);
+  const offerContext = await billOfferContext(merchantId);
 
   const callParams: string[] = [merchantId, new Date(Date.now() - 3_600_000).toISOString()];
   if (branchId) callParams.push(branchId);
@@ -81,6 +135,7 @@ export async function listTableBills(merchantId: string, branchId?: string | nul
         opened_at: order.created_at,
         in_kitchen: 0,
         bill_requested: requested.has(key),
+        offer: null,
       };
       bills.set(key, bill);
     }
@@ -94,6 +149,25 @@ export async function listTableBills(merchantId: string, branchId?: string | nul
   }
   for (const bill of bills.values()) {
     if (bill.service === 0 && bill.tax === 0) bill.included = false;
+    if (!offerContext) continue;
+    // the whole table's offer, with VAT and service worked out again on the price after it
+    const { applied, subtotal } = offerOnOrders(bill.orders, offerContext);
+    if (!applied) continue;
+    const first = bill.orders[0]!;
+    const charges = orderCharges(round2(subtotal - applied.discount), 'dine_in', {
+      taxRate: first.tax_rate,
+      serviceRate: first.service_rate,
+      included: first.charges_included,
+    });
+    bill.offer = {
+      name: applied.offer.name_ar,
+      discount: applied.discount,
+      gift_name: applied.offer.type === 'gift' ? applied.offer.gift_name_ar ?? null : null,
+      gift_item_id: applied.offer.type === 'gift' ? applied.offer.gift_item_id : null,
+    };
+    bill.service = charges.service;
+    bill.tax = charges.tax;
+    bill.total = round2(subtotal - applied.discount + charges.added);
   }
   return [...bills.values()];
 }
@@ -124,6 +198,35 @@ export async function closeTableBill(
   const ids = [...new Set(input.orderIds.filter(Boolean))].slice(0, 100);
   if (ids.length === 0) return 0;
 
+  // a shop that counts offers on the table bill: the offer on exactly these orders,
+  // split over them by their share of the items, so each order's total adds up to what was paid
+  const offerContext = await billOfferContext(merchantId);
+  const shares: { id: string; discount: number; total: number; service: number; tax: number }[] = [];
+  let gift: { item_id: string; name: string; offer: string; value: number; order_id: string } | null = null;
+  let offerName: string | null = null;
+  if (offerContext) {
+    const rows = await all<Record<string, unknown>>(
+      `select o.* from orders o where o.merchant_id = ? and o.paid_at is null and o.id in (${ids.map(() => '?').join(',')}) order by o.created_at asc`,
+      [merchantId, ...ids]
+    );
+    const orders = await attachItems(rows);
+    const { applied, subtotal } = offerOnOrders(orders, offerContext);
+    if (applied && orders.length) {
+      offerName = applied.offer.name_ar;
+      let left = applied.discount;
+      orders.forEach((order, index) => {
+        const own = round2(order.items.filter((item) => !item.is_gift).reduce((sum, item) => sum + item.unit_price * item.qty, 0));
+        const share = index === orders.length - 1 ? round2(left) : subtotal > 0 ? round2((applied.discount * own) / subtotal) : 0;
+        left = round2(left - share);
+        const charges = orderCharges(round2(own - share), 'dine_in', { taxRate: order.tax_rate, serviceRate: order.service_rate, included: order.charges_included });
+        shares.push({ id: order.id, discount: share, total: round2(own - share + charges.added + Number(order.delivery_fee ?? 0)), service: charges.service, tax: charges.tax });
+      });
+      if (applied.offer.type === 'gift' && applied.offer.gift_item_id) {
+        gift = { item_id: applied.offer.gift_item_id, name: applied.offer.gift_name_ar ?? applied.offer.name_ar, offer: applied.offer.name_ar, value: applied.gift_value, order_id: orders[orders.length - 1]!.id };
+      }
+    }
+  }
+
   return withTransaction(async (tx) => {
     const time = ts();
     const closed = await selectOne<{ n: number }>(
@@ -137,6 +240,24 @@ export async function closeTableBill(
        select count(*)::int as n from paid`,
       [time, input.staffId, input.method, time, merchantId, input.branchId, input.tableLabel, ...ids]
     );
+    if (Number(closed?.n ?? 0) > 0) {
+      for (const share of shares) {
+        await mutate(
+          tx,
+          `update orders set order_discount = ?, order_offer_name = ?, service_amount = ?, tax_amount = ?, total = ?, updated_at = ?
+            where id = ? and merchant_id = ? and paid_at = ?`,
+          [share.discount, share.discount > 0 || gift ? offerName : null, share.service, share.tax, share.total, time, share.id, merchantId, time]
+        );
+      }
+      if (gift) {
+        await mutate(
+          tx,
+          `insert into order_items (id, merchant_id, order_id, item_id, name_ar, unit_price, qty, added_later, original_price, discount, offer_name, is_gift)
+           values (?, ?, ?, ?, ?, 0, 1, 1, ?, ?, ?, 1)`,
+          [newId(), merchantId, gift.order_id, gift.item_id, gift.name, gift.value, gift.value, gift.offer]
+        );
+      }
+    }
     // the guests' "bring the bill" request is answered
     await mutate(
       tx,

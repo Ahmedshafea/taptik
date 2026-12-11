@@ -1908,7 +1908,8 @@
     "unitsBuyGet": "Add {n} more{set} and get {get} free",
     "unitsBundle": "Add {n} more{set} and get any {size} for {price}",
     "tagBuyGet": "Buy {buy} get {get}",
-    "tagBundle": "Any {n} for {price}"
+    "tagBundle": "Any {n} for {price}",
+    "offersOnBillNote": "Order offers count on the whole table bill when you pay."
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2079,7 +2080,12 @@
     "orderSettingsSubtitle": "How guests order (at the table or delivery), VAT and service, and how the cashier screen alerts, numbers and prints.",
     "dashboardThemes": "Dashboard colours",
     "dashboardThemesHint": "Colours the dashboard you and your team work in; the classic menu design takes them too.",
-    "cashierScreenTitle": "Cashier screen"
+    "cashierScreenTitle": "Cashier screen",
+    "offersOnTitle": "Order and quantity offers on table orders",
+    "offersOnOrder": "On each order",
+    "offersOnOrderHint": "Guests see the offer in the cart as they order. Two orders at a table count on their own.",
+    "offersOnBill": "On the whole table bill",
+    "offersOnBillHint": "The offer counts on all the table ordered and shows at the cashier and on the receipt when paying. Pickup and delivery still count per order."
   },
   "cashierSettings": {
     "title": "Order settings",
@@ -2336,7 +2342,10 @@
     "msgAlreadyClosed": "Table {table} bill was already closed.",
     "msgInvalid": "The bill could not be closed. Reload the page and try again.",
     "backToOrders": "Orders board",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "offerDiscount": "{name} discount",
+    "offerGift": "Table gift: {item} ({name}). Serve it with the bill.",
+    "offerGiftReceipt": "Gift: {item} ({name})"
   },
   "floor": {
     "title": "Floor now",

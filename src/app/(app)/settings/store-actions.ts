@@ -82,6 +82,7 @@ export async function saveOrderSettingsAction(formData: FormData): Promise<void>
       taxRate: cleanRate(formData.get('taxRate')),
       serviceRate: cleanRate(formData.get('serviceRate')),
       chargesIncluded: String(formData.get('chargesIncluded') ?? '') === 'included',
+      offersOnBill: String(formData.get('offersOn') ?? '') === 'bill',
     },
   });
   revalidatePath('/', 'layout');

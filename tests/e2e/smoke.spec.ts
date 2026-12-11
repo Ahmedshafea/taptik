@@ -1201,3 +1201,84 @@ test.describe('quantity offers', () => {
     }
   });
 });
+
+test.describe('offers on the table bill', () => {
+  test('two orders at a table reach the discount together, and paying splits it over them', async ({ page, browser }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id);
+    const saved = await withDb(async (db) => (await db.query<{ app_settings: string }>('select app_settings from merchants where id = $1', [merchantId])).rows[0]!.app_settings);
+    const offerName = `خصم الفاتورة ${Date.now().toString(36)}`;
+    await withDb(async (db) => {
+      await db.query(`delete from rate_limits where key like 'order:%'`);
+      await db.query(`update orders set status = 'served', paid_at = coalesce(paid_at, now()::text) where merchant_id = $1 and table_label = '7' and paid_at is null`, [merchantId]);
+    });
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      // the shop counts offers on the table bill
+      await page.goto('/orders/settings');
+      await page.getByTestId('offers-on').locator('input[value=bill]').check();
+      await page.locator('input[name=taxRate]').fill('0');
+      await page.locator('input[name=serviceRate]').fill('0');
+      await Promise.all([page.waitForURL(/\/orders\/settings\?saved=1/), page.locator('[data-testid=orders-settings] button[type=submit]').click()]);
+      await page.goto('/menu/offers?new=order_discount');
+      const form = page.getByTestId('order-offer-form-order_discount');
+      await form.locator('input[name=name]').fill(offerName);
+      await form.locator('input[name=min_subtotal]').fill('40');
+      await form.locator('input[name=value]').fill('10');
+      const before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before && url.search.includes('saved=1')), form.getByRole('button', { name: 'اعمل العرض' }).click()]);
+
+      const order = async (item: string) => {
+        const guest = await browser.newPage();
+        await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+        await guest.getByText(item, { exact: true }).first().click();
+        await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+        await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+        // no nudge on a table order: the cart says the offer counts on the bill
+        await expect(guest.locator('[data-testid=offers-on-bill-note]:visible')).toBeVisible();
+        await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+        const name = guest.locator('input[name=customer_name]');
+        if (await name.isVisible().catch(() => false)) await name.fill('ضيف الفاتورة');
+        await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+        await guest.close();
+        // the kitchen starts it, so the next one is a new order
+        await withDb((db) => db.query(`update orders set status = 'preparing' where merchant_id = $1 and table_label = '7' and status = 'new'`, [merchantId]));
+      };
+      await order('لاتيه');
+      await order('كلوب ساندوتش');
+      const sent = await withDb(async (db) =>
+        (await db.query<{ id: string; total: number; order_discount: number }>(
+          `select id, total::float as total, order_discount::float as order_discount from orders where merchant_id = $1 and table_label = '7' and paid_at is null order by created_at`,
+          [merchantId]
+        )).rows
+      );
+      expect(sent.length).toBe(2);
+      expect(sent.every((row) => row.order_discount === 0)).toBe(true);
+      const items = sent.reduce((sum, row) => sum + row.total, 0);
+
+      // the bill: 10% of both orders together
+      await page.goto('/orders/tables');
+      const bill = page.locator('[data-table="7"]');
+      await expect(bill.getByTestId('bill-offer')).toContainText(offerName);
+      const discount = Math.round(items * 10) / 100;
+      await expect(bill.getByTestId('bill-total')).toContainText(String(Math.round((items - discount) * 100) / 100));
+      await bill.getByTestId('pay-cash').click();
+      await expect(page.locator('[data-table="7"]')).toHaveCount(0);
+
+      const paid = await withDb(async (db) =>
+        (await db.query<{ total: number; order_discount: number; order_offer_name: string | null }>(
+          `select total::float as total, order_discount::float as order_discount, order_offer_name from orders where id = any($1)`,
+          [sent.map((row) => row.id)]
+        )).rows
+      );
+      expect(Math.round(paid.reduce((sum, row) => sum + row.order_discount, 0) * 100) / 100).toBe(discount);
+      expect(Math.round(paid.reduce((sum, row) => sum + row.total, 0) * 100) / 100).toBe(Math.round((items - discount) * 100) / 100);
+      expect(paid.every((row) => row.order_offer_name === offerName)).toBe(true);
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from order_offers where merchant_id = $1 and name_ar = $2', [merchantId, offerName]);
+        await db.query(`update orders set status = 'served' where merchant_id = $1 and table_label = '7' and status not in ('served', 'cancelled')`, [merchantId]);
+        await db.query('update merchants set app_settings = $1 where id = $2', [saved, merchantId]);
+      });
+    }
+  });
+});

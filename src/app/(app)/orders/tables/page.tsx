@@ -129,6 +129,17 @@ export default async function TableBillsPage() {
                       ) : null}
                     </>
                   ) : null}
+                  {bill.offer && bill.offer.discount > 0 ? (
+                    <div className="flex justify-between font-semibold text-emerald-700" data-testid="bill-offer">
+                      <dt>{t('offerDiscount', { name: bill.offer.name })}</dt>
+                      <dd className="num">-{money(bill.offer.discount)}</dd>
+                    </div>
+                  ) : null}
+                  {bill.offer?.gift_name ? (
+                    <p className="rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-800" data-testid="bill-gift">
+                      {t('offerGift', { item: bill.offer.gift_name, name: bill.offer.name })}
+                    </p>
+                  ) : null}
                   <div className="flex justify-between pt-1 text-base font-extrabold" data-testid="bill-total">
                     <dt>{t('total')}</dt>
                     <dd className="num">{money(bill.total)}</dd>
