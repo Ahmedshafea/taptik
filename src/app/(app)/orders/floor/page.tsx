@@ -127,7 +127,7 @@ export default async function FloorPage({ searchParams }: { searchParams: Promis
           <p className="text-sm font-medium">{t('noTables')}</p>
           <p className="mt-1 text-xs text-muted-foreground">{t('noTablesHint')}</p>
           {staff.role === 'owner' ? (
-            <Link href="/settings/menu#tables" className="mt-3 inline-block rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">
+            <Link href="/menu/qr#tables" className="mt-3 inline-block rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">
               {t('noTablesCta')}
             </Link>
           ) : null}

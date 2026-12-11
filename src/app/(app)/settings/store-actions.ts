@@ -17,7 +17,7 @@ export async function setThemeAction(formData: FormData): Promise<void> {
   const theme = String(formData.get('theme') ?? '');
   if (isThemeId(theme)) await setMerchantTheme(merchant.id, theme);
   revalidatePath('/', 'layout');
-  redirect('/settings/menu?saved=1');
+  redirect('/settings?saved=1#theme');
 }
 
 function clockOrEmpty(value: FormDataEntryValue | null): string {
@@ -35,6 +35,7 @@ function prepRange(formData: FormData): { prepMin: number; prepMax: number } {
   return { prepMin: low, prepMax: Math.max(low, max) };
 }
 
+/** The menu page's details: welcome, hours, prep time, the offer and how prices show. */
 export async function saveMenuSettingsAction(formData: FormData): Promise<void> {
   const { merchant } = await requireRole(['owner']);
   const current = await getAppSettings(merchant.id);
@@ -42,10 +43,36 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
   await saveAppSettings(merchant.id, {
     ...current,
     menu: {
+      // ordering, delivery and charges are saved from the orders settings page
+      ...current.menu,
       welcome: String(formData.get('welcome') ?? '').trim().slice(0, 200),
       currencyDisplay,
       showCalories: flag(formData, 'showCalories'),
       showPrepTime: flag(formData, 'showPrepTime'),
+      ...prepRange(formData),
+      opensAt: clockOrEmpty(formData.get('opensAt')),
+      closesAt: clockOrEmpty(formData.get('closesAt')),
+      promoTitle: String(formData.get('promoTitle') ?? '').trim().slice(0, 60),
+      promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
+      promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
+    },
+  });
+  revalidatePath('/', 'layout');
+  redirect('/menu/details?saved=1');
+}
+
+/**
+ * How guests order: ordering on or off, calling the waiter, delivery and its
+ * fee, and VAT and service; plus how the cashier screen numbers and prints.
+ * Both forms live on the orders settings page and each saves only its part.
+ */
+export async function saveOrderSettingsAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const current = await getAppSettings(merchant.id);
+  await saveAppSettings(merchant.id, {
+    ...current,
+    menu: {
+      ...current.menu,
       ordersEnabled: flag(formData, 'ordersEnabled'),
       waiterCall: flag(formData, 'waiterCall'),
       deliveryEnabled: flag(formData, 'deliveryEnabled'),
@@ -55,18 +82,10 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       taxRate: cleanRate(formData.get('taxRate')),
       serviceRate: cleanRate(formData.get('serviceRate')),
       chargesIncluded: String(formData.get('chargesIncluded') ?? '') === 'included',
-      ...prepRange(formData),
-      opensAt: clockOrEmpty(formData.get('opensAt')),
-      closesAt: clockOrEmpty(formData.get('closesAt')),
-      promoTitle: String(formData.get('promoTitle') ?? '').trim().slice(0, 60),
-      promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
-      promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
-      template: current.menu.template,
-      coverUrl: current.menu.coverUrl,
     },
   });
   revalidatePath('/', 'layout');
-  redirect('/settings/menu?saved=1');
+  redirect('/orders/settings?saved=1');
 }
 
 /**
@@ -97,7 +116,7 @@ export async function saveBookingSettingsAction(formData: FormData): Promise<voi
     },
   });
   revalidatePath('/', 'layout');
-  redirect('/settings/menu?saved=1#bookings');
+  redirect('/bookings/settings?saved=1');
 }
 
 export async function saveCashierSettingsAction(formData: FormData): Promise<void> {
@@ -118,7 +137,7 @@ export async function saveCashierSettingsAction(formData: FormData): Promise<voi
     },
   });
   revalidatePath('/', 'layout');
-  redirect('/settings/cashier?saved=1');
+  redirect('/orders/settings?saved=1#cashier');
 }
 
 export async function saveTablesAction(formData: FormData): Promise<void> {
@@ -134,12 +153,12 @@ export async function saveTablesAction(formData: FormData): Promise<void> {
     try {
       await saveBranchTables(merchant.id, branchId, labels);
     } catch (error) {
-      if (error instanceof RepoError && error.code === 'plan_table_limit') redirect('/settings/menu?tablesError=limit');
+      if (error instanceof RepoError && error.code === 'plan_table_limit') redirect('/menu/qr?tablesError=limit#tables');
       throw error;
     }
   }
   revalidatePath('/', 'layout');
-  redirect('/settings/menu?saved=1');
+  redirect('/menu/qr?saved=1#tables');
 }
 
 /** Owner picks an English menu link for a branch, e.g. /m/saber-cafe. */
@@ -148,14 +167,14 @@ export async function saveMenuSlugAction(formData: FormData): Promise<void> {
   const branchId = String(formData.get('branchId') ?? '');
   const slug = cleanMenuSlug(String(formData.get('slug') ?? ''));
   const branch = (await listBranches(merchant.id)).find((entry) => entry.id === branchId);
-  if (!branch) redirect('/settings/menu');
-  if (!isMenuSlug(slug)) redirect('/settings/menu?slugError=invalid#menu-link');
+  if (!branch) redirect('/menu/qr');
+  if (!isMenuSlug(slug)) redirect('/menu/qr?slugError=invalid#menu-link');
   if (slug !== branch.menu_slug) {
-    if (!(await isMenuSlugFree(slug, branchId, merchant.id))) redirect('/settings/menu?slugError=taken#menu-link');
+    if (!(await isMenuSlugFree(slug, branchId, merchant.id))) redirect('/menu/qr?slugError=taken#menu-link');
     await setBranchMenuSlug(merchant.id, branchId, slug);
   }
   revalidatePath('/', 'layout');
-  redirect('/settings/menu?saved=1#menu-link');
+  redirect('/menu/qr?saved=1#menu-link');
 }
 
 /** One click on a template card makes it the shop's public menu design. */
@@ -167,7 +186,7 @@ export async function setMenuTemplateAction(formData: FormData): Promise<void> {
     await saveAppSettings(merchant.id, { ...current, menu: { ...current.menu, template: id } });
   }
   revalidatePath('/', 'layout');
-  redirect('/settings/menu?saved=1#templates');
+  redirect('/menu/design?saved=1#templates');
 }
 
 /** Header picture for the menu: upload a new one, or remove it. */
@@ -183,12 +202,12 @@ export async function saveCoverAction(formData: FormData): Promise<void> {
       coverUrl = await saveLogo(file, 'cover', MAX_COVER_BYTES);
     } catch (error) {
       const code = (error as Error).message;
-      if (code === 'logo_type' || code === 'logo_too_large') redirect(`/settings/menu?coverError=${code === 'logo_type' ? 'type' : 'size'}#cover`);
+      if (code === 'logo_type' || code === 'logo_too_large') redirect(`/menu/design?coverError=${code === 'logo_type' ? 'type' : 'size'}#cover`);
       throw error;
     }
   }
   await saveAppSettings(merchant.id, { ...current, menu: { ...current.menu, coverUrl } });
   if (current.menu.coverUrl && current.menu.coverUrl !== coverUrl) await releaseMedia(current.menu.coverUrl);
   revalidatePath('/', 'layout');
-  redirect('/settings/menu?saved=1#cover');
+  redirect('/menu/design?saved=1#cover');
 }

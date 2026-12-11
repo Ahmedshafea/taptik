@@ -6,6 +6,9 @@ import { lockKeys } from '@/lib/billing/lock-copy';
 import { listBranchTables, listBranches, menuUrlFor } from '@/lib/repo';
 import { CopyButton } from '@/components/copy-button';
 import { setTableCountAction } from './actions';
+import { saveMenuSlugAction, saveTablesAction } from '../../settings/store-actions';
+import { isLegacySlug } from '@/lib/slug';
+import { MenuTabs } from '../tabs';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,9 +17,12 @@ function qrSrc(url: string, size: number, download?: string) {
 }
 
 /** Menu QR and one QR per table, per branch, ready to download or print. */
-export default async function MenuQrPage({ searchParams }: { searchParams: Promise<{ saved?: string; tablesError?: string }> }) {
-  const { merchant } = await requireRole(['owner', 'manager']);
+export default async function MenuQrPage({ searchParams }: { searchParams: Promise<{ saved?: string; tablesError?: string; slugError?: string }> }) {
+  const { merchant, staff } = await requireRole(['owner', 'manager']);
+  const isOwner = staff.role === 'owner';
   const query = await searchParams;
+  const tS = await getTranslations('menuSettings');
+  const slugError = query.slugError === 'taken' ? 'taken' : query.slugError === 'invalid' ? 'invalid' : null;
   const t = await getTranslations('menu');
   // the locked-table note says exactly what the orders screen says
   const tPlanLock = await getTranslations('planLock');
@@ -33,13 +39,15 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
       tables: branch.menu_slug ? await listBranchTables(merchant.id, branch.id) : [],
     }))
   );
+  // the owner can rename the tables (the QR cards above use these names)
+  const branchTables = isOwner && canOrder ? await Promise.all(branches.map(async (branch) => ({ branch, tables: await listBranchTables(merchant.id, branch.id) }))) : [];
   const button = 'inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-accent';
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="page-title">{t('qrCodes')}</h1>
+          <h1 className="page-title">{t('linksTitle')}</h1>
           <p className="page-subtitle">{t('qrPageHint')}</p>
         </div>
         {canOrder && rows.some((row) => row.tables.length > 0) ? (
@@ -49,10 +57,48 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
           </a>
         ) : null}
       </div>
+      <MenuTabs isOwner={isOwner} />
       {query.saved ? <p className="text-sm text-primary">{t('saved')}</p> : null}
       {query.tablesError ? <p className="error-text">{query.tablesError === 'limit' ? (await getTranslations('errors'))('plan_table_limit') : t('tableCountError')}</p> : null}
 
       {branches.length === 0 ? <p className="text-sm text-muted-foreground">{t('noBranches')}</p> : null}
+
+      {isOwner && branches.length > 0 ? (
+        <>
+          <section id="menu-link" className="rounded-xl border bg-card p-4">
+            <h2 className="text-base font-semibold">{tS('menuLink')}</h2>
+            <p className="hint-text mt-1">{tS('menuLinkHint')}</p>
+            {slugError ? <p className="error-text mt-2">{tS(slugError === 'taken' ? 'slugTaken' : 'slugInvalid')}</p> : null}
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              {branches.map((branch) => (
+                <form key={branch.id} action={saveMenuSlugAction} className="rounded-lg border p-3">
+                  <input type="hidden" name="branchId" value={branch.id} />
+                  <p className="text-sm font-medium">{branch.name}</p>
+                  {isLegacySlug(branch.menu_slug) ? <p className="mt-1 text-xs text-amber-700">{tS('menuLinkArabic')}</p> : null}
+                  <div className="mt-2 flex items-stretch overflow-hidden rounded-md border" dir="ltr">
+                    <span className="flex items-center bg-muted px-2 text-xs text-muted-foreground">/m/</span>
+                    <input
+                      name="slug"
+                      required
+                      minLength={3}
+                      maxLength={40}
+                      pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]"
+                      defaultValue={isLegacySlug(branch.menu_slug) ? '' : branch.menu_slug ?? ''}
+                      placeholder="saber-cafe"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className="h-9 min-w-0 flex-1 bg-background px-2 text-sm outline-none"
+                    />
+                  </div>
+                  <div className="mt-2 flex justify-end">
+                    <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{tS('save')}</button>
+                  </div>
+                </form>
+              ))}
+            </div>
+          </section>
+        </>
+      ) : null}
 
       {rows.map(({ branch, url, tables }) => {
         const live = branch.is_active && Boolean(branch.menu_slug);
@@ -165,6 +211,33 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
           </section>
         );
       })}
+
+      {isOwner && branchTables.length > 0 ? (
+        <>
+          <section id="tables" className="rounded-xl border bg-card p-4">
+            <h2 className="text-base font-semibold">{tS('tables')}</h2>
+            <p className="hint-text mt-1">{tS('tablesHint')}</p>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              {branchTables.map(({ branch, tables }) => (
+                <form key={branch.id} action={saveTablesAction} className="rounded-lg border p-3">
+                  <input type="hidden" name="branchId" value={branch.id} />
+                  <p className="text-sm font-medium">{branch.name}</p>
+                  <textarea
+                    name="tables"
+                    rows={3}
+                    defaultValue={tables.map((table) => table.label).join('، ')}
+                    placeholder={tS('tablesPlaceholder')}
+                    className="input mt-2 w-full"
+                  />
+                  <div className="mt-2 flex justify-end">
+                    <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{tS('save')}</button>
+                  </div>
+                </form>
+              ))}
+            </div>
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }

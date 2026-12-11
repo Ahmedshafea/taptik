@@ -11,7 +11,7 @@ export default async function MenuItemsPage({
 }: {
   searchParams: Promise<{ section?: string }>;
 }) {
-  const { merchant } = await requireRole(['owner', 'manager']);
+  const { merchant, staff } = await requireRole(['owner', 'manager']);
   const sp = await searchParams;
   const t = await getTranslations('menu');
 
@@ -28,7 +28,7 @@ export default async function MenuItemsPage({
         <p className="text-xs text-muted-foreground">{t('itemsSummary', { n: total })}</p>
       </div>
 
-      <MenuTabs />
+      <MenuTabs isOwner={staff.role === 'owner'} />
 
       {sections.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">

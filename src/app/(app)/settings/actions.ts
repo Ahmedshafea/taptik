@@ -8,15 +8,6 @@ import { isValidPhone } from '@/lib/phone';
 
 export type SettingsState = { ok?: boolean; error?: string | null };
 
-/** One save for the whole settings page: merchant details and menu look together. */
-export async function saveSettingsAction(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
-  const merchantResult = await updateMerchantAction(_prev, formData);
-  if (merchantResult.error) return merchantResult;
-  const appearanceResult = await updateAppearanceAction(_prev, formData);
-  if (appearanceResult.error) return appearanceResult;
-  return { ok: true };
-}
-
 export async function updateMerchantAction(_prev: SettingsState, formData: FormData): Promise<SettingsState> {
   const { merchant } = await requireRole(['owner']);
 
@@ -57,7 +48,6 @@ export async function updateAppearanceAction(_prev: SettingsState, formData: For
   if (color && !isBrandColor(color)) return { error: 'settings.brandColorInvalid' };
 
   await updateMenuAppearance(merchant.id, { menu_theme: theme, brand_color: color });
-  revalidatePath('/settings');
-  revalidatePath('/menu');
+  revalidatePath('/', 'layout');
   return { ok: true };
 }

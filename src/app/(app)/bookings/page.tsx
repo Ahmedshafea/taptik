@@ -88,6 +88,11 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
           >
             {t('next')}
           </Link>
+          {staff.role === 'owner' ? (
+            <Link href="/bookings/settings" className="rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-muted" data-testid="booking-settings-link">
+              {t('settingsLink')}
+            </Link>
+          ) : null}
           {day !== today ? (
             <Link href="/bookings" className="rounded-lg border px-2.5 py-1.5 text-xs font-semibold hover:bg-muted">
               {t('today')}

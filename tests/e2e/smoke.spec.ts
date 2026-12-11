@@ -659,3 +659,61 @@ test.describe('platform payments and shop clean-up', () => {
     await withDb((db) => db.query('delete from payments where special_reference = $1', [`e2e-paid-${tag}`]));
   });
 });
+
+test.describe('dashboard layout', () => {
+  test('each settings page saves only its own part, and the old addresses lead to the new pages', async ({ page }) => {
+    const before = await withDb(async (db) =>
+      (await db.query<{ app_settings: string | null }>('select app_settings from merchants where id = (select merchant_id from staff where email = $1 limit 1)', [DEMO.owner])).rows[0]!
+    );
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+
+      // ordering: VAT 14, service 12
+      await page.goto('/orders/settings');
+      await page.locator('input[name=taxRate]').fill('14');
+      await page.locator('input[name=serviceRate]').fill('12');
+      await Promise.all([page.waitForURL(/\/orders\/settings\?saved=1/), page.locator('[data-testid=orders-settings] button[type=submit]').click()]);
+
+      // the menu details are saved from their own page and leave ordering alone
+      await page.goto('/menu/details');
+      await page.locator('input[name=welcome]').fill('أهلاً بيك في الواحة');
+      await Promise.all([page.waitForURL(/\/menu\/details\?saved=1/), page.getByTestId('menu-details-form').locator('button[type=submit]').click()]);
+      await expect(page.locator('input[name=welcome]')).toHaveValue('أهلاً بيك في الواحة');
+      await page.goto('/orders/settings');
+      await expect(page.locator('input[name=taxRate]')).toHaveValue('14');
+      await expect(page.locator('input[name=serviceRate]')).toHaveValue('12');
+
+      // and ordering leaves the menu details alone
+      await page.locator('input[name=serviceRate]').fill('10');
+      await Promise.all([page.waitForURL(/\/orders\/settings\?saved=1/), page.locator('[data-testid=orders-settings] button[type=submit]').click()]);
+      await page.goto('/menu/details');
+      await expect(page.locator('input[name=welcome]')).toHaveValue('أهلاً بيك في الواحة');
+
+      // the menu colour lives with the menu look
+      await page.goto('/menu/design');
+      await expect(page.getByTestId('menu-color-form')).toBeVisible();
+      await expect(page.getByTestId('menu-tabs')).toContainText('شكل المنيو');
+
+      // old addresses
+      await page.goto('/settings/menu');
+      await expect(page).toHaveURL(/\/menu\/design/);
+      await page.goto('/settings/cashier');
+      await expect(page).toHaveURL(/\/orders\/settings/);
+    } finally {
+      await withDb((db) =>
+        db.query('update merchants set app_settings = $1 where id = (select merchant_id from staff where email = $2 limit 1)', [before.app_settings, DEMO.owner])
+      );
+    }
+  });
+
+  test('a manager sees the menu and its links but not the owner-only look and details', async ({ page }) => {
+    await signIn(page, DEMO.manager, DEMO.password);
+    await page.goto('/menu');
+    const tabs = page.getByTestId('menu-tabs');
+    await expect(tabs).toContainText('الأصناف');
+    await expect(tabs).toContainText('الروابط');
+    await expect(tabs).not.toContainText('شكل المنيو');
+    await page.goto('/menu/design');
+    await expect(page).not.toHaveURL(/\/menu\/design/);
+  });
+});

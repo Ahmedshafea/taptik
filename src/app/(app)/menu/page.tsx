@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Download, FileSpreadsheet, Plus, QrCode } from 'lucide-react';
+import { Download, FileSpreadsheet, Plus } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { listBranches, listMenu, menuUrlFor } from '@/lib/repo';
 import { AddSectionForm, MenuEditor } from './menu-editor';
@@ -9,7 +9,7 @@ import { MenuTabs } from './tabs';
 export const dynamic = 'force-dynamic';
 
 export default async function MenuPage() {
-  const { merchant } = await requireRole(['owner', 'manager']);
+  const { merchant, staff } = await requireRole(['owner', 'manager']);
   const t = await getTranslations('menu');
 
   const [sections, branches] = await Promise.all([listMenu(merchant.id), listBranches(merchant.id)]);
@@ -29,7 +29,7 @@ export default async function MenuPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <MenuTabs />
+        <MenuTabs isOwner={staff.role === 'owner'} />
         <div className="flex items-center gap-2">
           <Link
             href="/menu/import"
@@ -47,13 +47,6 @@ export default async function MenuPage() {
             <Download className="h-4 w-4" />
             {t('exportCsv')}
           </a>
-          <Link
-            href="/menu/qr"
-            className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted"
-          >
-            <QrCode className="h-4 w-4" />
-            {t('qrCodes')}
-          </Link>
           <Link
             href="/menu/items"
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"

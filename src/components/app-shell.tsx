@@ -41,7 +41,9 @@ export default async function AppShell({
     { href: '/log', label: t('log'), icon: 'log', roles: ['owner', 'manager'] },
     { href: '/menu', label: t('menuFull'), icon: 'menu', roles: ['owner', 'manager'] },
     { href: '/menu/items', label: t('items'), icon: 'items', roles: ['owner', 'manager'] },
-    { href: '/menu/qr', label: t('qrCodes'), icon: 'links', roles: ['owner', 'manager'] },
+    { href: '/menu/design', label: t('menuDesign'), icon: 'menu', roles: ['owner'] },
+    { href: '/menu/details', label: t('menuDetails'), icon: 'menu', roles: ['owner'] },
+    { href: '/menu/qr', label: t('menuLinks'), icon: 'links', roles: ['owner', 'manager'] },
     { href: '/branches', label: t('branches'), icon: 'branches', roles: ['owner', 'manager'] },
     { href: '/staff', label: t('staff'), icon: 'staff', roles: ['owner', 'manager'] },
     { href: '/programs', label: t('programs'), icon: 'programs', roles: ['owner', 'manager'] },
@@ -51,8 +53,7 @@ export default async function AppShell({
     { href: '/digest', label: t('digest'), icon: 'digest', roles: ['owner', 'manager'] },
     { href: '/billing', label: t('billing'), icon: 'billing', roles: ['owner'] },
     { href: '/settings', label: t('settings'), icon: 'settings', roles: ['owner'] },
-    { href: '/settings/menu', label: t('menuSettings'), icon: 'menu', roles: ['owner'] },
-    { href: '/settings/cashier', label: t('cashierSettings'), icon: 'cashier', roles: ['owner'] },
+    { href: '/orders/settings', label: t('orderSettings'), icon: 'settings', roles: ['owner'] },
   ];
 
   // wallet messages make sense only once Google Wallet is set up on the platform
@@ -68,8 +69,8 @@ export default async function AppShell({
   const sections: NavSection[] = (
     [
       { key: 'home', label: t('dashboard'), icon: 'dashboard', href: '/dashboard', hrefs: ['/dashboard'] },
-      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/orders/floor', '/orders/tables', '/bookings'] },
-      { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/qr'] },
+      { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/orders/floor', '/orders/tables', '/bookings', '/orders/settings'] },
+      { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/design', '/menu/details', '/menu/qr'] },
       { key: 'branches', label: t('branches'), icon: 'branches', href: '/branches', hrefs: ['/branches'] },
       { key: 'team', label: t('staff'), icon: 'staff', href: '/staff', hrefs: ['/staff'] },
       {
@@ -84,7 +85,7 @@ export default async function AppShell({
         label: t('settings'),
         icon: 'settings',
         href: '/settings',
-        hrefs: ['/settings', '/settings/menu', '/settings/cashier', '/billing', '/alerts', '/messages', '/digest'],
+        hrefs: ['/settings', '/billing', '/alerts', '/messages', '/digest'],
       },
     ] as const
   )

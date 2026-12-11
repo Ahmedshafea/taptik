@@ -27,6 +27,6 @@ export async function setTableCountAction(formData: FormData): Promise<void> {
     throw error;
   }
   revalidatePath('/menu/qr');
-  revalidatePath('/settings/menu');
+  revalidatePath('/menu/qr');
   redirect(`/menu/qr?saved=1#branch-${branchId}`);
 }
