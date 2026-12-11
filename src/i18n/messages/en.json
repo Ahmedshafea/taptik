@@ -1996,7 +1996,8 @@
     "lineDiscount": "{offer} discount: -{amount}",
     "orderDiscount": "{name} order discount: -{amount}",
     "freeDelivery": "Free delivery ({name})",
-    "giftFrom": "Gift from {offer}"
+    "giftFrom": "Gift from {offer}",
+    "daysAgo": "{n} d"
   },
   "menuSettings": {
     "title": "Menu settings",

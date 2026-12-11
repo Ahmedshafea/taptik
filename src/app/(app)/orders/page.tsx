@@ -17,6 +17,7 @@ import type { Order, OrderStatus } from '@/lib/types';
 import { featureBlockReason } from '@/lib/billing/entitlements';
 import { PlanLocked } from '@/components/plan-locked';
 import { PrintButton } from '@/components/print-button';
+import { OrderBoard } from '@/components/order-board';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,7 +113,7 @@ export default async function OrdersPage() {
           <h1 className="page-title">{t('title')}</h1>
           <p className="page-subtitle">{t('subtitle')}</p>
         </div>
-        <div className="no-print flex items-center gap-2">
+        <div className="no-print flex flex-wrap items-center gap-2">
           <a
             href="/orders/floor"
             data-testid="floor-link"
@@ -133,7 +134,7 @@ export default async function OrdersPage() {
           <a
             href="/orders/export"
             data-testid="orders-export"
-            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
+            className="hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted md:inline-flex"
           >
             <Download className="h-3.5 w-3.5" />
             {t('exportCsv')}
@@ -143,8 +144,19 @@ export default async function OrdersPage() {
             labels={{ enable: t('enableSound'), enabled: t('soundOn') }}
             defaultEnabled={(await getAppSettings(staff.merchant_id)).cashier.sound}
           />
-          <p className="text-xs text-muted-foreground">{t('liveCount', { n: live.length })}</p>
-          <PrintButton label={t('printDay')} />
+          <p className="hidden text-xs text-muted-foreground md:block">{t('liveCount', { n: live.length })}</p>
+          <PrintButton label={t('printDay')} className="hidden items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold md:inline-flex" />
+          <ActionMenu label={t('actions')} className="rounded-lg border md:hidden">
+            <ActionMenuItem>
+              <a href="/orders/export">
+                <Download className="h-4 w-4" />
+                {t('exportCsv')}
+              </a>
+            </ActionMenuItem>
+            <ActionMenuItem>
+              <PrintButton label={t('printDay')} className="flex w-full items-center gap-2" />
+            </ActionMenuItem>
+          </ActionMenu>
         </div>
       </div>
 
@@ -161,15 +173,16 @@ export default async function OrdersPage() {
           <p className="mt-1 text-xs text-muted-foreground">{t('emptyHint')}</p>
         </div>
       ) : (
-        <div className="grid items-start gap-3 md:grid-cols-3">
-          {(['new', 'preparing', 'ready'] as OrderStatus[]).map((status) => {
+        <OrderBoard
+          columns={(['new', 'preparing', 'ready'] as OrderStatus[]).map((status) => {
             const column = live.filter((order) => order.status === status);
-            return (
-              <section key={status} className="space-y-2">
-                <h2 className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-1.5 text-xs font-semibold">
-                  <span>{t(`status.${status}` as never)}</span>
-                  <span className="num">{column.length}</span>
-                </h2>
+            return {
+              status,
+              label: t(`status.${status}` as never),
+              count: column.length,
+              urgent: status === 'new',
+              content: (
+              <>
                 {column.length === 0 ? <p className="px-2 text-[11px] text-muted-foreground">{t('columnEmpty')}</p> : null}
                 {column.map((order) => {
             const next = advance(order);
@@ -183,7 +196,7 @@ export default async function OrdersPage() {
                       <Elapsed
                         since={order.created_at}
                         warnAfter={10}
-                        labels={{ now: t('justNow'), minutes: t('minutesAgo'), late: t('late'), hours: t('hoursAgo') }}
+                        labels={{ now: t('justNow'), minutes: t('minutesAgo'), late: t('late'), hours: t('hoursAgo'), days: t('daysAgo') }}
                       />
                     </p>
                     {order.branch_name ? (
@@ -215,7 +228,7 @@ export default async function OrdersPage() {
                     </p>
                   </div>
                   <span className="flex flex-col items-end gap-1">
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[order.status]}`}>
+                    <span className={`hidden rounded-full px-2.5 py-1 text-[11px] font-bold md:inline ${STATUS_STYLE[order.status]}`}>
                       {statusLabel(order)}
                     </span>
                     {order.paid_at ? (
@@ -255,7 +268,7 @@ export default async function OrdersPage() {
                           </span>
                         ) : null}
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className={`text-xs text-muted-foreground ${order.items.length === 1 ? 'max-md:hidden' : ''}`}>
                         {formatMoney(item.unit_price * item.qty, order.currency ?? merchant.currency, locale)}
                       </span>
                     </li>
@@ -300,17 +313,17 @@ export default async function OrdersPage() {
                 ) : null}
                 {order.note ? <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">{t('note')}: {order.note}</p> : null}
 
-                <div className="no-print mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-                  <span className="flex items-center gap-1 text-sm font-bold">
+                <div className="no-print mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+                  <span className="flex shrink-0 items-center gap-1 text-sm font-bold">
                     <Banknote className="h-4 w-4 text-muted-foreground" />
                     <span>{money(order.total)}</span>
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2 max-md:flex-1">
                     {next ? (
-                      <form action={setOrderStatusAction}>
+                      <form action={setOrderStatusAction} className="max-md:flex-1">
                         <input type="hidden" name="id" value={order.id} />
                         <input type="hidden" name="status" value={next.status} />
-                        <button className="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
+                        <button className="rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground max-md:w-full md:py-2">
                           {next.label}
                         </button>
                       </form>
@@ -321,12 +334,20 @@ export default async function OrdersPage() {
                         target="_blank"
                         rel="noreferrer"
                         aria-label={t('print')}
-                        className="grid h-9 w-9 place-items-center rounded-lg border"
+                        className="hidden h-9 w-9 place-items-center rounded-lg border md:grid"
                       >
                         <Printer className="h-4 w-4" />
                       </a>
                     ) : null}
-                    <ActionMenu label={t('actions')}>
+                    <ActionMenu label={t('actions')} className="shrink-0 rounded-lg border">
+                      {settings.cashier.printing !== 'none' ? (
+                        <ActionMenuItem className="md:hidden">
+                          <a href={`/receipt/${order.id}?auto=1`} target="_blank" rel="noreferrer">
+                            <Printer className="h-4 w-4" />
+                            {t('print')}
+                          </a>
+                        </ActionMenuItem>
+                      ) : null}
                       <ActionMenuItem className="text-destructive">
                         <form action={setOrderStatusAction}>
                           <input type="hidden" name="id" value={order.id} />
@@ -342,10 +363,11 @@ export default async function OrdersPage() {
               </article>
                 );
               })}
-              </section>
-            );
+              </>
+              ),
+            };
           })}
-        </div>
+        />
       )}
 
       <section>

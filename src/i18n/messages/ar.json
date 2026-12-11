@@ -1996,7 +1996,8 @@
     "lineDiscount": "خصم {offer}: -{amount}",
     "orderDiscount": "خصم {name} على الطلب: -{amount}",
     "freeDelivery": "التوصيل مجاني ({name})",
-    "giftFrom": "هدية من عرض {offer}"
+    "giftFrom": "هدية من عرض {offer}",
+    "daysAgo": "{n} يوم"
   },
   "menuSettings": {
     "title": "إعدادات المنيو",

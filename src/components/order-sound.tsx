@@ -29,12 +29,13 @@ export function OrderSound({
     <button
       type="button"
       onClick={() => setEnabled(true)}
+      title={enabled ? labels.enabled : labels.enable}
       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
         enabled ? 'border-emerald-500/40 text-emerald-700' : 'border-border text-muted-foreground hover:bg-muted'
       }`}
     >
       {enabled ? <Volume2 className="h-3.5 w-3.5" /> : <BellRing className="h-3.5 w-3.5" />}
-      {enabled ? labels.enabled : labels.enable}
+      <span className="max-sm:sr-only">{enabled ? labels.enabled : labels.enable}</span>
     </button>
   );
 }
