@@ -183,6 +183,11 @@ export default async function OrderStatusPage({
               <span className="min-w-0 flex-1">
                 {locale === 'en' && item.name_en ? item.name_en : item.name_ar}
                 <span className="ms-1 text-xs" style={{ color: theme.menu.muted }}>× {item.qty}</span>
+                {item.components ? (
+                  <span className="mt-0.5 block text-[11px]" style={{ color: theme.menu.muted }}>
+                    {item.components}
+                  </span>
+                ) : null}
                 {item.options && item.options.length > 0 ? (
                   <span className="mt-0.5 block text-[11px]" style={{ color: theme.menu.muted }}>
                     {item.options.map((option) => option.option_name).join(' · ')}

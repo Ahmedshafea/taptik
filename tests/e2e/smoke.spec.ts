@@ -903,3 +903,92 @@ test.describe('offers and discounts', () => {
     }
   });
 });
+
+test.describe('meals', () => {
+  test('a meal of fixed items and a drink choice shows what it saves, and the kitchen sees what is in it', async ({ page, browser }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id);
+    const ids = await withDb(async (db) =>
+      Object.fromEntries(
+        (await db.query<{ id: string; name_ar: string }>(
+          `select id, name_ar from menu_items where merchant_id = $1 and name_ar in ('كلوب ساندوتش', 'بطاطس بالجبنة', 'ليمون بالنعناع', 'موهيتو')`,
+          [merchantId]
+        )).rows.map((row) => [row.name_ar, row.id])
+      )
+    );
+    const sectionId = await withDb(async (db) => (await db.query<{ section_id: string }>('select section_id from menu_items where id = $1', [ids['كلوب ساندوتش']])).rows[0]!.section_id);
+    const savedSettings = await withDb(async (db) => (await db.query<{ app_settings: string }>('select app_settings from merchants where id = $1', [merchantId])).rows[0]!.app_settings);
+    const settings = JSON.parse(savedSettings || '{}');
+    settings.menu = { ...(settings.menu ?? {}), ordersEnabled: true, taxRate: 0, serviceRate: 0 };
+    await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
+    const mealName = `وجبة اختبار ${Date.now().toString(36)}`;
+
+    // every save reloads the page on a new address; wait for that one, not one already showing
+    const saved = async (click: Promise<void>) => {
+      const before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before && url.search.includes('saved=1')), click]);
+    };
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/meals');
+      const form = page.getByTestId('meal-new');
+      if ((await form.getAttribute('open')) === null) await form.locator('summary').click();
+      await form.locator('input[name=name]').fill(mealName);
+      await form.locator('input[name=price]').fill('60');
+      await form.locator('select[name=section_id]').selectOption(sectionId);
+      await form.locator(`input[name=item_ids][value="${ids['كلوب ساندوتش']}"]`).check();
+      await form.locator(`input[name=item_ids][value="${ids['بطاطس بالجبنة']}"]`).check();
+      await saved(form.getByRole('button', { name: 'اعمل الوجبة' }).click());
+      const card = page.getByTestId('meal-card').filter({ hasText: mealName });
+      await expect(card.getByTestId('meal-fixed')).toHaveCount(2);
+
+      // a required drink choice: lemon mint at no extra, mojito +5
+      await card.locator('input[name=name][placeholder*="اختار مشروب"]').fill('اختار مشروب');
+      await saved(card.getByRole('button', { name: 'ضيف اختيار' }).click());
+      const choice = () => page.getByTestId('meal-card').filter({ hasText: mealName }).getByTestId('meal-choice');
+      await choice().locator('select[name=item_id]').selectOption(ids['ليمون بالنعناع']);
+      await saved(choice().getByRole('button', { name: 'ضيف' }).click());
+      await choice().locator('select[name=item_id]').selectOption(ids['موهيتو']);
+      await choice().locator('input[name=price]').fill('5');
+      await saved(choice().getByRole('button', { name: 'ضيف' }).click());
+      await expect(choice().getByTestId('meal-choice-option')).toHaveCount(2);
+      await expect(choice().getByTestId('meal-choice-option').nth(1)).toContainText('موهيتو');
+      // 32 + 22 + the cheapest drink (14) = 68 against 60
+      await expect(page.getByTestId('meal-card').filter({ hasText: mealName })).toContainText('8');
+
+      // the guest: the meals row, the contents and the saving, then a mojito meal
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await expect(guest.getByTestId('meals-row')).toContainText(mealName);
+      await expect(guest.getByTestId('meals-row')).toContainText('كلوب ساندوتش');
+      await guest.getByTestId('meals-row').getByText(mealName).click();
+      const drinks = guest.getByTestId('sheet-group').filter({ hasText: 'اختار مشروب' });
+      await drinks.getByTestId('sheet-option').filter({ hasText: 'موهيتو' }).click();
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      const name = guest.locator('input[name=customer_name]');
+      if (await name.isVisible().catch(() => false)) await name.fill('ضيف الوجبة');
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      await guest.close();
+
+      const line = await withDb(async (db) =>
+        (await db.query<{ unit_price: number; components: string; discount: number }>(
+          `select i.unit_price::float as unit_price, i.components, i.discount::float as discount from order_items i join orders o on o.id = i.order_id
+            where o.merchant_id = $1 and i.name_ar = $2 order by o.created_at desc limit 1`,
+          [merchantId, mealName]
+        )).rows[0]!
+      );
+      expect(line.unit_price).toBe(65);
+      expect(line.discount).toBe(0);
+      expect(line.components).toBe('كلوب ساندوتش ×1 · بطاطس بالجبنة ×1');
+      await page.goto('/orders');
+      await expect(page.getByTestId('order-components').first()).toContainText('كلوب ساندوتش');
+    } finally {
+      await withDb(async (db) => {
+        await db.query(`delete from menu_items where merchant_id = $1 and name_ar = $2`, [merchantId, mealName]);
+        await db.query(`update orders set status = 'served' where merchant_id = $1 and table_label = '7' and status not in ('served', 'cancelled')`, [merchantId]);
+        await db.query('update merchants set app_settings = $1 where id = $2', [savedSettings, merchantId]);
+      });
+    }
+  });
+});

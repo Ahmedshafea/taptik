@@ -27,3 +27,4 @@ export * from './repo/bookings';
 export * from './repo/bills';
 export * from './repo/addons';
 export * from './repo/offers';
+export * from './repo/meals';

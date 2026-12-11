@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { libraryGroupsForItems } from './addons';
 import { activeOffers } from './offers';
+import { mealExtras } from './meals';
 import { merchantTimeZone } from '../timezone';
 import { all, newId, one, PUBLIC_MENU_TAG, run } from '../db';
 import type { MenuItem, MenuOptionGroup, MenuSection, MenuSectionWithItems, PublicMenu } from '../types';
@@ -44,6 +45,7 @@ export function mapMenuItem(row: Record<string, unknown>): MenuItem {
     prep_minutes: row.prep_minutes === null || row.prep_minutes === undefined ? null : Number(row.prep_minutes),
     calories: row.calories === null || row.calories === undefined ? null : Number(row.calories),
     is_available: bool(row.is_available),
+    kind: row.kind === 'meal' ? 'meal' : 'item',
     sort_order: Number(row.sort_order ?? 0),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
@@ -385,7 +387,7 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
   ]);
   const sections = sectionRows.map(mapMenuSection);
   const items = itemRows.map(mapMenuItem);
-  const library = await libraryGroupsForItems(merchantId, items);
+  const [library, meals] = await Promise.all([libraryGroupsForItems(merchantId, items), mealExtras(merchantId, items)]);
 
   const groupsByItem = new Map<string, MenuOptionGroup[]>();
   for (const row of optionRows) {
@@ -447,6 +449,7 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
           // A group with no options yet is hidden: shown as required, it would make the item impossible to order.
           .map((item) => ({
             ...item,
+            ...(meals.get(item.id) ?? {}),
             option_groups: [
               ...(groupsByItem.get(item.id) ?? []).filter((group) => group.options.length > 0),
               ...(library.get(item.id) ?? []),

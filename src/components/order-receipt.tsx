@@ -75,6 +75,7 @@ export async function OrderReceipt({
             <tr key={item.id}>
               <td className="py-0.5 align-top">
                 {locale === 'en' && item.name_en ? item.name_en : item.name_ar}
+                {item.components ? <span className="block text-[10px]" data-testid="receipt-components">{item.components}</span> : null}
                 {item.options && item.options.length > 0 ? (
                   <span className="block text-[10px]">{item.options.map((option) => option.option_name).join(' · ')}</span>
                 ) : null}

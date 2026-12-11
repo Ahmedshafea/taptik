@@ -234,6 +234,12 @@ export interface MenuItem {
   created_at: string;
   updated_at: string;
   option_groups?: MenuOptionGroup[];
+  /** 'meal': one price for fixed items plus choices (its option groups) */
+  kind?: 'item' | 'meal';
+  /** a meal's fixed items, on the guest menu */
+  components?: { name_ar: string; name_en: string | null; qty: number }[];
+  /** what the meal saves against ordering its items one by one, when that is known */
+  save_amount?: number | null;
 }
 
 export interface MenuSectionWithItems extends MenuSection {
@@ -279,6 +285,8 @@ export interface OrderItem {
   original_price?: number | null;
   discount?: number;
   offer_name?: string | null;
+  /** a meal's contents as ordered: "Club sandwich ×1 · Fries ×1" */
+  components?: string | null;
 }
 
 export interface Order {

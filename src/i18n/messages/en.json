@@ -97,7 +97,8 @@
     "dashboardTheme": "Dashboard colours",
     "shopDetails": "Shop details",
     "addons": "Add-ons",
-    "offers": "Offers"
+    "offers": "Offers",
+    "meals": "Meals"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -1749,7 +1750,8 @@
     "linksTab": "Links & QR",
     "linksTitle": "Links and QR codes",
     "addonsTab": "Add-ons",
-    "offersTab": "Offers"
+    "offersTab": "Offers",
+    "mealsTab": "Meals"
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -1874,7 +1876,11 @@
     "pickExactly": "Pick {n}",
     "pickBetween": "Pick {min} to {max}",
     "offersTitle": "Offers",
-    "lineDiscount": "{offer} discount: -{amount}"
+    "lineDiscount": "{offer} discount: -{amount}",
+    "mealTag": "Meal",
+    "mealSave": "Save {amount}",
+    "mealsTitle": "Meals",
+    "offersAndMeals": "Offers and meals"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2487,6 +2493,54 @@
       "value": "The value must be above zero, and a percentage at most 100%.",
       "targets": "Tick the sections or items the offer is on.",
       "dates": "The end date is before the start date."
+    }
+  },
+  "meals": {
+    "title": "Meals",
+    "subtitle": "One price for fixed items (sandwich + fries) and choices (pick a drink). Shows in the section you choose and at the top of the menu.",
+    "saved": "Saved",
+    "newMeal": "New meal",
+    "name": "Meal name",
+    "namePlaceholder": "e.g. Club meal",
+    "price": "Meal price",
+    "section": "In section",
+    "description": "Description (optional)",
+    "descriptionPlaceholder": "e.g. Best value for one",
+    "descriptionHint": "Left empty, guests see the meal contents instead.",
+    "fixedPick": "Fixed items in the meal",
+    "fixedPickHint": "Tick what the meal includes. Choices (like the drink) are added after creating it.",
+    "create": "Create meal",
+    "empty": "No meals yet.",
+    "hidden": "Hidden",
+    "saves": "Saves {amount}",
+    "inSection": "In {name}",
+    "editInItems": "Name, price and picture under Items",
+    "fixed": "Always included",
+    "noFixed": "No fixed items yet.",
+    "remove": "Remove",
+    "qty": "Qty",
+    "add": "Add",
+    "choices": "Guest choices",
+    "choicesHint": "e.g. \"Pick a drink\": Pepsi or 7up; for a dearer pick add the difference.",
+    "required": "Required",
+    "optional": "Optional",
+    "noExtra": "No extra",
+    "pickItem": "Pick an item",
+    "noItem": "Menu item (or type a name)",
+    "orName": "or a name",
+    "extraPrice": "+ extra",
+    "choiceName": "Choice name, e.g. Pick a drink",
+    "addChoice": "Add choice",
+    "errors": {
+      "name": "Write the meal name.",
+      "price": "The meal price must be above zero.",
+      "choiceName": "Write the choice name.",
+      "other": "Something went wrong, try again.",
+      "meals": {
+        "nameMissing": "Pick an item or type a name.",
+        "itemMissing": "That item does not exist.",
+        "missing": "That meal does not exist."
+      }
     }
   }
 }

@@ -8,6 +8,7 @@
  * 22:00 to 02:00 runs past midnight). It takes a percentage or a fixed amount off
  * the item's own price, never off its add-ons, and never below zero. When two
  * offers cover the same item, the one that takes off more applies; they never add up.
+ * A meal is covered only by an offer that names it.
  */
 
 export interface MenuOffer {
@@ -69,7 +70,9 @@ export function offerState(offer: Pick<MenuOffer, 'starts_on' | 'ends_on' | 'dai
   return inside ? 'live' : 'later_today';
 }
 
-export function offerCovers(offer: MenuOffer, item: { id: string; section_id: string }): boolean {
+export function offerCovers(offer: MenuOffer, item: { id: string; section_id: string; kind?: 'item' | 'meal' }): boolean {
+  // a meal has its own price already: only an offer that names it takes more off
+  if (item.kind === 'meal' && offer.scope !== 'items') return false;
   if (offer.scope === 'all') return true;
   if (offer.scope === 'sections') return offer.section_ids.includes(item.section_id);
   return offer.item_ids.includes(item.id);
@@ -89,7 +92,7 @@ export interface AppliedOffer {
 }
 
 /** The offer that takes the most off this item right now, or null. */
-export function bestOffer(item: { id: string; section_id: string; price: number }, offers: MenuOffer[], clock: ShopClock): AppliedOffer | null {
+export function bestOffer(item: { id: string; section_id: string; price: number; kind?: 'item' | 'meal' }, offers: MenuOffer[], clock: ShopClock): AppliedOffer | null {
   let best: AppliedOffer | null = null;
   for (const offer of offers) {
     if (!offerCovers(offer, item) || offerState(offer, clock) !== 'live') continue;

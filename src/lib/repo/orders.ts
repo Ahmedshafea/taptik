@@ -6,6 +6,7 @@ import { pickRange } from '../addon-picks';
 import { bestOffer, shopClock } from '../offers';
 import { merchantTimeZone } from '../timezone';
 import { activeOffers } from './offers';
+import { mealContents } from './meals';
 import { decodeSlug } from '../slug';
 import { zonedDayStart } from '../day';
 import { maskPhone } from '../security';
@@ -31,6 +32,7 @@ export function mapOrderItem(row: Record<string, unknown>): OrderItem {
     original_price: row.original_price === null || row.original_price === undefined ? null : Number(row.original_price),
     discount: Number(row.discount ?? 0),
     offer_name: (row.offer_name as string) ?? null,
+    components: (row.components as string) ?? null,
   };
 }
 
@@ -208,6 +210,7 @@ export async function priceOrderLines(
     original_price: number | null;
     discount: number;
     offer_name: string | null;
+    components: string | null;
   }[]
 > {
   const wanted = items.filter((line) => line.qty > 0 && line.qty <= 50);
@@ -234,6 +237,7 @@ export async function priceOrderLines(
         original_price: null as number | null,
         discount: 0,
         offer_name: null as string | null,
+        components: null as string | null,
       };
     })
     .filter((line): line is NonNullable<typeof line> => line !== null);
@@ -245,8 +249,8 @@ export async function priceOrderLines(
   // every option group each item has: its own groups and the library groups linked to it
   // or to its section, built from the shop's own rows, so a tampered request cannot add
   // an option, change its price, or skip a required choice
-  const itemSections = await all<{ id: string; section_id: string }>(
-    `select id, section_id from menu_items where merchant_id = ? and id in (${lines.map(() => '?').join(',')})`,
+  const itemSections = await all<{ id: string; section_id: string; kind: string }>(
+    `select id, section_id, kind from menu_items where merchant_id = ? and id in (${lines.map(() => '?').join(',')})`,
     [merchantId, ...lines.map((line) => line.item_id)]
   );
   const ownRows = await all<Record<string, unknown>>(
@@ -263,6 +267,8 @@ export async function priceOrderLines(
   ]);
   const clock = shopClock(merchantTimeZone(zone));
   const sectionOf = new Map(itemSections.map((row) => [String(row.id), String(row.section_id)]));
+  const kindOf = new Map(itemSections.map((row) => [String(row.id), row.kind === 'meal' ? ('meal' as const) : ('item' as const)]));
+  const contents = await mealContents(merchantId, [...kindOf].filter(([, kind]) => kind === 'meal').map(([id]) => id));
   const library = await libraryGroupsForItems(merchantId, itemSections.map((row) => ({ id: String(row.id), section_id: String(row.section_id) })));
   const groupsFor = (itemId: string): MenuOptionGroup[] => {
     const own = new Map<string, MenuOptionGroup>();
@@ -300,7 +306,8 @@ export async function priceOrderLines(
     line.options = options;
     const extras = options.reduce((sum, option) => sum + option.price_delta, 0);
     // the offer takes off the item's own price, never its add-ons
-    const applied = bestOffer({ id: line.item_id, section_id: sectionOf.get(line.item_id) ?? '', price: line.unit_price }, offers, clock);
+    const applied = bestOffer({ id: line.item_id, section_id: sectionOf.get(line.item_id) ?? '', price: line.unit_price, kind: kindOf.get(line.item_id) }, offers, clock);
+    line.components = contents.get(line.item_id) ?? null;
     if (applied) {
       line.original_price = Math.round((line.unit_price + extras) * 100) / 100;
       line.discount = applied.discount;
@@ -320,6 +327,7 @@ export async function priceOrderLines(
     original_price: line.original_price,
     discount: line.discount,
     offer_name: line.offer_name,
+    components: line.components,
   }));
 }
 
@@ -385,8 +393,8 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         const orderItemId = newId();
         await mutate(
           tx,
-          `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty, added_later, original_price, discount, offer_name)
-           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `insert into order_items (id, merchant_id, order_id, item_id, name_ar, name_en, unit_price, qty, added_later, original_price, discount, offer_name, components)
+           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             orderItemId,
             merchantId,
@@ -400,6 +408,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
             line.original_price,
             line.discount,
             line.offer_name,
+            line.components,
           ]
         );
         for (const option of line.options) {

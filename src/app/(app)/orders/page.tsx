@@ -239,6 +239,11 @@ export default async function OrdersPage() {
                             </span>
                           ) : null}
                         </span>
+                        {item.components ? (
+                          <span className="block text-xs font-semibold text-foreground/80" data-testid="order-components">
+                            {item.components}
+                          </span>
+                        ) : null}
                         {item.options && item.options.length > 0 ? (
                           <span className="block text-xs font-semibold text-foreground/80">
                             {item.options.map((option) => option.option_name).join(' · ')}

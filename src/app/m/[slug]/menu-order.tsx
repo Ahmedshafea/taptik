@@ -271,8 +271,12 @@ export function MenuOrder({
   };
 
   const name = (item: MenuItem) => (locale === 'en' && item.name_en ? item.name_en : item.name_ar);
+  const mealLine = (item: MenuItem) =>
+    item.kind === 'meal' && item.components?.length
+      ? item.components.map((part) => `${locale === 'en' && part.name_en ? part.name_en : part.name_ar}${part.qty > 1 ? ` ×${part.qty}` : ''}`).join(' + ')
+      : null;
   const description = (item: MenuItem) =>
-    locale === 'en' ? item.description_en || item.description_ar : item.description_ar || item.description_en;
+    (locale === 'en' ? item.description_en || item.description_ar : item.description_ar || item.description_en) || mealLine(item);
   const badgeLabel = (badge: MenuItem['badge']) =>
     badge === 'featured' ? t('featured') : badge === 'new' ? t('new') : null;
   const groupName = (group: MenuOptionGroup) => (locale === 'en' && group.name_en ? group.name_en : group.name_ar);
@@ -996,9 +1000,20 @@ export function MenuOrder({
   /* ---------------- items ---------------- */
   const itemExtras = (item: MenuItem, center = false) => {
     const badge = badgeLabel(item.badge);
-    if (!badge && !(showCalories && item.calories) && !(showPrepTime && item.prep_minutes)) return null;
+    const meal = item.kind === 'meal';
+    if (!meal && !badge && !(showCalories && item.calories) && !(showPrepTime && item.prep_minutes)) return null;
     return (
       <div className={`mb-1 flex flex-wrap items-center gap-1.5 ${center ? 'justify-center' : ''}`}>
+        {meal ? (
+          <span className="rounded-md px-2 py-0.5 text-[10px] font-extrabold" style={{ backgroundColor: brand, color: onBrandText }} data-testid="meal-tag">
+            {t('mealTag')}
+          </span>
+        ) : null}
+        {meal && item.save_amount ? (
+          <span className="rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white" data-testid="meal-save">
+            {t('mealSave', { amount: money(item.save_amount) })}
+          </span>
+        ) : null}
         {badge ? (
           <span className="rounded-md px-2 py-0.5 text-[10px] font-extrabold" style={{ backgroundColor: brandSoft, color: brand }}>
             {badge}
@@ -1195,14 +1210,43 @@ export function MenuOrder({
 
   // live offers on top: each offer with the items it covers, a tap opens the item
   const liveOffers = (menu.offers ?? []).filter((offer) => [...deals.values()].some((deal) => deal.offer.id === offer.id));
+  const mealItems = items.filter((item) => item.kind === 'meal');
   const offersStrip =
-    liveOffers.length && !search ? (
+    (liveOffers.length || mealItems.length) && !search ? (
       <section className={`border border-[var(--menu-border)] bg-[var(--menu-card)] p-4 shadow-sm ${radius}`} data-testid="offers-strip">
         <h2 className={`${display} flex items-center gap-2 text-lg font-black`}>
           <span className="grid h-7 w-7 place-items-center rounded-full bg-red-600 text-sm text-white">%</span>
-          {t('offersTitle')}
+          {liveOffers.length && mealItems.length ? t('offersAndMeals') : liveOffers.length ? t('offersTitle') : t('mealsTitle')}
         </h2>
         <div className="mt-3 space-y-3">
+          {mealItems.length ? (
+            <div data-testid="meals-row">
+              {liveOffers.length ? <p className="text-sm font-extrabold">{t('mealsTitle')}</p> : null}
+              <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+                {mealItems.slice(0, 20).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => openSheet(item)}
+                    className={`flex w-44 shrink-0 flex-col overflow-hidden border border-[var(--menu-border)] bg-[var(--menu-soft)] text-start ${radius}`}
+                  >
+                    {item.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.image_url} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                    ) : null}
+                    <span className="block p-2">
+                      <span className="line-clamp-1 block text-xs font-extrabold">{name(item)}</span>
+                      {mealLine(item) ? <span className={`line-clamp-2 block text-[11px] ${skin.muted}`}>{mealLine(item)}</span> : null}
+                      <span className="mt-1 block">{priceTag(item, 'num text-sm font-black')}</span>
+                      {item.save_amount ? (
+                        <span className="mt-1 inline-block rounded bg-red-600 px-1.5 py-px text-[10px] font-black text-white">{t('mealSave', { amount: money(item.save_amount) })}</span>
+                      ) : null}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {liveOffers.map((offer) => {
             const covered = items.filter((item) => deals.get(item.id)?.offer.id === offer.id);
             return (
