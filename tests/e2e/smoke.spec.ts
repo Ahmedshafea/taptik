@@ -1781,3 +1781,32 @@ test.describe('loyalty from menu orders', () => {
     }
   });
 });
+
+test.describe('orders board fixes', () => {
+  test('cancel from the actions menu really cancels', async ({ page }) => {
+    const id = `e2e-cancel-${Date.now()}`;
+    await withDb(async (db) => {
+      const row = (await db.query<{ merchant_id: string; branch_id: string }>(
+        `select s.merchant_id, s.branch_id from staff s join users u on u.id = s.user_id where u.email = $1`,
+        [DEMO.cashier]
+      )).rows[0]!;
+      await db.query(
+        `insert into orders (id, merchant_id, branch_id, order_number, mode, customer_name, status, total, tracking_token, created_at, updated_at)
+         values ($1, $2, $3, 930001, 'pickup', 'e2e', 'preparing', 10, md5($1), now(), now())`,
+        [id, row.merchant_id, row.branch_id]
+      );
+    });
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/orders');
+      const card = page.locator(`#order-${id}`);
+      await card.locator('button[aria-haspopup="menu"]').click();
+      await card.locator('form:has(input[name="status"][value="cancelled"]) button').click();
+      await expect(card).toHaveCount(0);
+      const status = await withDb(async (db) => (await db.query<{ status: string }>('select status from orders where id = $1', [id])).rows[0]!.status);
+      expect(status).toBe('cancelled');
+    } finally {
+      await withDb((db) => db.query('delete from orders where id = $1', [id]));
+    }
+  });
+});

@@ -53,7 +53,9 @@ export function ActionMenu({
       {open ? (
         <div
           role="menu"
-          onClick={() => setOpen(false)}
+          // Closed on the next tick, not now: closing removes the menu, and a form
+          // removed before its submit runs is never sent (the cancel button did nothing).
+          onClick={() => window.setTimeout(() => setOpen(false), 0)}
           className={cn(
             'absolute z-30 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg',
             align === 'end' ? 'end-0' : 'start-0'
