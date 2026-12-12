@@ -14,7 +14,9 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "cloudflare": false
+      "*": false,
+      "**": false,
+      "main": true
     }
   }
 }
