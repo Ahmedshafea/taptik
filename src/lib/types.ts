@@ -86,6 +86,8 @@ export interface Program {
   join_enabled: boolean;
   /** Served menu orders earn on the guest's card. */
   earn_from_orders: boolean;
+  /** Months without a visit after which the balance expires; null: never. */
+  points_expire_months: number | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -141,7 +143,7 @@ export interface Transaction {
   card_id: string;
   branch_id: string | null;
   staff_id: string | null;
-  type: 'earn' | 'redeem' | 'adjust' | 'refund';
+  type: 'earn' | 'redeem' | 'adjust' | 'refund' | 'expire';
   amount: number;
   points: number;
   stamps: number;

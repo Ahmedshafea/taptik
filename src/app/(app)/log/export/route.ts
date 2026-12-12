@@ -26,7 +26,7 @@ export async function GET(request: Request) {
 
   const header = ['time', 'date', 'result', 'type', 'cashier', 'branch', 'customer', 'card', 'amount', 'stamps', 'points', 'invoice', 'reason'];
   const body = rows.map((r) => {
-    const known = ['earn', 'redeem', 'adjust', 'refund'];
+    const known = ['earn', 'redeem', 'adjust', 'refund', 'expire'];
     return [
       r.at,
       dayKeyOf(r.at, tz),

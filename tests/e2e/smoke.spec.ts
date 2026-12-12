@@ -1880,3 +1880,63 @@ test.describe('offers for some customers', () => {
     }
   });
 });
+
+test.describe('balance expiry', () => {
+  test('a balance left untouched past the program months expires in the daily run; an active one stays', async ({ page, request }) => {
+    const tag = Date.now().toString(36);
+    const setup = await withDb(async (db) => {
+      const merchantId = (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id;
+      const program = (await db.query<{ id: string; points_expire_months: number | null }>(
+        `select id, points_expire_months from programs where merchant_id = $1 and type = 'points' and is_active = 1 order by created_at asc limit 1`,
+        [merchantId]
+      )).rows[0]!;
+      const customerId = `e2e-exp-cu-${tag}`;
+      const oldCard = `e2e-exp-old-${tag}`;
+      const freshCard = `e2e-exp-new-${tag}`;
+      const twoYears = new Date(Date.now() - 2 * 365 * 86_400_000).toISOString();
+      for (const [id, when, code] of [[oldCard, twoYears, 'a'], [freshCard, new Date().toISOString(), 'b']] as const) {
+        await db.query(`insert into customers (id, merchant_id, full_name, phone, created_at, updated_at) values ($1, $2, 'e2e expiry', $3, $4, $4)`, [
+          `${customerId}-${code}`,
+          merchantId,
+          `055${code === 'a' ? 7 : 6}${String(Date.now()).slice(-6)}`,
+          twoYears,
+        ]);
+        await db.query(
+          `insert into cards (id, merchant_id, customer_id, program_id, card_number, card_code, points, stamps, status, created_at, updated_at)
+           values ($1, $2, $3, $4, $5, $6, 70, 0, 'active', $7, $7)`,
+          [id, merchantId, `${customerId}-${code}`, program.id, `E2E${tag}${code}`.slice(0, 20), (Date.now().toString(16) + code + '0'.repeat(32)).slice(0, 32).replace(/[^a-f0-9]/g, 'f'), when]
+        );
+      }
+      return { merchantId, program, customerId, oldCard, freshCard };
+    });
+    try {
+      // the owner sets 12 months in the program
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto(`/programs/${setup.program.id}`);
+      await page.getByTestId('points-expiry').selectOption('12');
+      await page.getByRole('button', { name: /حفظ/ }).first().click();
+      await expect.poll(async () => withDb(async (db) => (await db.query<{ m: number | null }>('select points_expire_months as m from programs where id = $1', [setup.program.id])).rows[0]!.m)).toBe(12);
+
+      const run = await request.get('/api/cron/digest');
+      expect(run.status()).toBe(200);
+      const cards = await withDb(async (db) => (await db.query<{ id: string; points: number }>('select id, points from cards where id = any($1)', [[setup.oldCard, setup.freshCard]])).rows);
+      expect(Number(cards.find((c) => c.id === setup.oldCard)!.points)).toBe(0);
+      expect(Number(cards.find((c) => c.id === setup.freshCard)!.points)).toBe(70);
+      const rows = await withDb(async (db) => (await db.query<{ points: number }>(`select points from transactions where card_id = $1 and type = 'expire'`, [setup.oldCard])).rows);
+      expect(rows.map((r) => Number(r.points))).toEqual([-70]);
+
+      // the customer with a balance sees the day it would expire
+      const code = await withDb(async (db) => (await db.query<{ card_code: string }>('select card_code from cards where id = $1', [setup.freshCard])).rows[0]!.card_code);
+      await page.goto(`/card/${code}`);
+      await expect(page.getByTestId('card-expiry')).toBeVisible();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('update programs set points_expire_months = $2 where id = $1', [setup.program.id, setup.program.points_expire_months]);
+        await db.query('delete from transactions where card_id = any($1)', [[setup.oldCard, setup.freshCard]]);
+        await db.query('delete from wallet_sync_queue where card_id = any($1)', [[setup.oldCard, setup.freshCard]]);
+        await db.query('delete from cards where id = any($1)', [[setup.oldCard, setup.freshCard]]);
+        await db.query('delete from customers where id = any($1)', [[`${setup.customerId}-a`, `${setup.customerId}-b`]]);
+      });
+    }
+  });
+});

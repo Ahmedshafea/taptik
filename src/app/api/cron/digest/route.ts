@@ -1,5 +1,6 @@
 import { cronAllowed } from '@/lib/cron-auth';
 import { runDigestForAll } from '@/lib/digest';
+import { expirePointsForAll } from '@/lib/points-expiry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,9 @@ async function handle(request: Request) {
     dayKey: day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined,
     force: params.get('force') === '1',
   });
-  return Response.json({ ok: true, results });
+  // the same daily run takes off balances that expired (programs that set it)
+  const expired = await expirePointsForAll();
+  return Response.json({ ok: true, results, expired });
 }
 
 export const GET = handle;

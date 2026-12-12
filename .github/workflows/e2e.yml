@@ -76,6 +76,8 @@ jobs:
           # Google sign-in talks to a stand-in server the tests start (see "sign in with Google")
           GOOGLE_AUTH_URL: http://localhost:3999/auth
           GOOGLE_TOKEN_URL: http://localhost:3999/token
+          # lets the tests run the daily job (balance expiry) from localhost
+          ALLOW_LOCAL_CRON: '1'
         run: |
           nohup npm start > /tmp/app.log 2>&1 &
           for i in $(seq 1 60); do

@@ -75,6 +75,7 @@ export async function saveProgramAction(_prev: EditorState, formData: FormData):
       welcomePoints: int(formData.get('welcome_points'), 0, 0, 100_000),
       joinEnabled: formData.get('join_enabled') === 'on',
       earnFromOrders: formData.get('earn_from_orders') === 'on',
+      pointsExpireMonths: [3, 6, 12, 24].includes(Number(formData.get('points_expire_months'))) ? Number(formData.get('points_expire_months')) : null,
       isActive: formData.get('is_active') === 'on',
     });
 

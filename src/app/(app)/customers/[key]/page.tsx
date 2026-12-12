@@ -39,7 +39,7 @@ export default async function CustomerProfilePage({
 
   const modeLabel = (mode: string, table: string | null) =>
     mode === 'pickup' ? tOrders('pickup') : mode === 'delivery' ? tOrders('delivery') : tOrders('table', { n: table ?? '' });
-  const typeLabel = (type: string) => (['earn', 'redeem', 'adjust', 'refund'].includes(type) ? tLog(`types.${type}` as never) : type);
+  const typeLabel = (type: string) => (['earn', 'redeem', 'adjust', 'refund', 'expire'].includes(type) ? tLog(`types.${type}` as never) : type);
   const stat = (label: string, value: string, testId?: string) => (
     <div className="rounded-xl border border-border bg-card p-3" data-testid={testId}>
       <p className="text-xs text-muted-foreground">{label}</p>

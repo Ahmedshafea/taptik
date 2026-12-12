@@ -41,7 +41,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
   const exportHref = `/log/export${query.toString() ? `?${query.toString()}` : ''}`;
   const selectClass = 'mt-1 block h-9 rounded-md border bg-background px-2 text-sm text-foreground';
   const typeLabel = (type: string) => {
-    const known = ['earn', 'redeem', 'adjust', 'refund'];
+    const known = ['earn', 'redeem', 'adjust', 'refund', 'expire'];
     return known.includes(type) ? t(`types.${type}` as never) : type;
   };
 

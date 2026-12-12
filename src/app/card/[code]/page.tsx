@@ -2,6 +2,7 @@ import { cache } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { cardExpiryDate } from '@/lib/points-expiry';
 import { getCardByCode } from '@/lib/repo';
 import { balanceLabel } from '@/lib/program-text';
 import { Card as UiCard, CardContent } from '@/components/ui/card';
@@ -45,6 +46,8 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
   const firstName = customer.full_name.split(' ')[0];
   const walletState = await getWalletState();
   const walletMode: 'on' | 'off' = walletState.configured ? 'on' : 'off';
+  // a program whose balance expires: the customer sees the day, while there is a balance to lose
+  const expiresOn = card.points > 0 || card.stamps > 0 ? await cardExpiryDate(card.merchant_id, card.id) : null;
   // what the customer can take today, said on the card itself
   const ready: string[] =
     program.type === 'stamps'
@@ -129,6 +132,13 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
       <UiCard>
         <CardContent className="space-y-3 p-4">
           <CardActions code={code} wallet={walletMode} />
+          {expiresOn ? (
+            <p data-testid="card-expiry" className="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">
+              {t('expiresOn', {
+                date: new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: merchant.timezone || 'Africa/Cairo' }).format(expiresOn),
+              })}
+            </p>
+          ) : null}
           {program.terms ? <p className="border-t pt-3 text-[11px] leading-relaxed text-muted-foreground">{program.terms}</p> : null}
         </CardContent>
       </UiCard>

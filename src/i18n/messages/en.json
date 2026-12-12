@@ -1207,7 +1207,11 @@
     "everyOrder": "Stamp or points on every order, no time limit",
     "everyOrderHint": "Untick to require a minimum gap between two operations on the same card. This stops repeated adds in a row.",
     "earnFromOrders": "Menu orders earn automatically",
-    "earnFromOrdersHint": "When an order is served, a customer whose phone has a card gets the stamp or points on their own. If the order is cancelled later, they are taken back."
+    "earnFromOrdersHint": "When an order is served, a customer whose phone has a card gets the stamp or points on their own. If the order is cancelled later, they are taken back.",
+    "expiryTitle": "Balance expiry",
+    "expiryNever": "Balance never expires",
+    "expiryAfter": "Expires {n} months after the last visit",
+    "expiryHint": "If the customer doesn't come for this long (no earning, no reward), the balance goes to zero and the log says so. Any new visit restarts the clock."
   },
   "join": {
     "title": "Join the loyalty program",
@@ -1241,7 +1245,8 @@
     "googleWalletLocal": "Google Wallet needs the app to run on a public https domain.",
     "googleWalletAlt": "Add to Google Wallet",
     "rewardReady": "You have a reward ready: {reward}. Tell the cashier.",
-    "rewardGeneric": "a reward"
+    "rewardGeneric": "a reward",
+    "expiresOn": "Your balance expires on {date} unless you visit before. Any visit extends it."
   },
   "insights": {
     "period": "Period",
@@ -1307,7 +1312,8 @@
       "earn": "Earn",
       "redeem": "Redeem",
       "adjust": "Adjust",
-      "refund": "Refund"
+      "refund": "Refund",
+      "expire": "Balance expired"
     },
     "summary": "{rows} rows · {ok} done · {rejected} rejected · amount {amount} · stamps {stamps} · points {points}",
     "showing": "Showing the first {n} rows; the export has all of them",

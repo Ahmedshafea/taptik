@@ -424,6 +424,18 @@ export function ProgramEditor({
                 <span className="block text-xs text-muted-foreground">{t('earnFromOrdersHint')}</span>
               </span>
             </label>
+            <label className="field">
+              <span className="text-sm font-medium">{t('expiryTitle')}</span>
+              <select name="points_expire_months" data-testid="points-expiry" defaultValue={program.points_expire_months ?? ''} className="input">
+                <option value="">{t('expiryNever')}</option>
+                {[3, 6, 12, 24].map((months) => (
+                  <option key={months} value={months}>
+                    {t('expiryAfter', { n: months })}
+                  </option>
+                ))}
+              </select>
+              <span className="hint-text">{t('expiryHint')}</span>
+            </label>
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
