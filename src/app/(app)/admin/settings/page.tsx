@@ -29,7 +29,7 @@ type Tab = (typeof TABS)[number];
 export default async function AdminSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; mail?: string; rules?: string; pay?: string; sec?: string; contact?: string; paymob?: string }>;
+  searchParams: Promise<{ tab?: string; mail?: string; why?: string; rules?: string; pay?: string; sec?: string; contact?: string; paymob?: string }>;
 }) {
   const { user, staff } = await requirePlatformAdmin();
   const full = staff.admin_role === 'full';
@@ -261,6 +261,11 @@ export default async function AdminSettingsPage({
                 {provider ? t('mailViaSmtp', { address: provider.from, host: provider.host }) : t('mailOff')}
               </p>
               {mailMessage ? <p className={mailStatus === 'saved' || mailStatus === 'test_ok' ? 'text-emerald-700' : 'error-text'}>{mailMessage}</p> : null}
+              {mailStatus.startsWith('test_failed') && sp.why ? (
+                <p dir="ltr" className="rounded-md bg-muted px-3 py-2 text-start font-mono text-xs" data-testid="mail-why">
+                  {sp.why.slice(0, 240)}
+                </p>
+              ) : null}
               <p className="hint-text">{t('mailHelp')}</p>
               <form action={saveMailAction} className="grid gap-2 sm:grid-cols-2" data-testid="mail-form">
                 <label className="field flex flex-col">

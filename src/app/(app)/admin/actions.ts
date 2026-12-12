@@ -329,7 +329,12 @@ export async function testMailAction(): Promise<void> {
     subject: 'تجربة البريد / Email test',
     text: 'لو الرسالة دي وصلتك، الإيميلات من المنصة شغالة.\nIf you got this, email from the platform works.',
   });
-  redirect(`/admin/settings?tab=email&mail=${result.sent ? 'test_ok' : `test_failed_${result.reason}`}`);
+  if (result.sent) redirect('/admin/settings?tab=email&mail=test_ok');
+  // the mail server's own words (no password in them), so the admin can tell a
+  // wrong key from an unverified sender from an account the service hasn't opened
+  const detail = (result.detail ?? '').replace(/\s+/g, ' ').slice(0, 240);
+  console.error('[mail test failed]', result.reason, detail);
+  redirect(`/admin/settings?tab=email&mail=test_failed_${result.reason}${detail ? `&why=${encodeURIComponent(detail)}` : ''}`);
 }
 
 /** One-hour reset link for a restaurant owner, for the admin to send by hand. */
