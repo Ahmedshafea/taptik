@@ -207,7 +207,7 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* Pricing: each plan adds one thing to the one before it */}
+      {/* Pricing: every plan has every feature; plans differ by their limits */}
       <section id="pricing" className="scroll-mt-20 border-t border-[#e3ecea] bg-[#f3f8f7]">
         <div className="mx-auto max-w-6xl px-5 py-20">
           <div className="max-w-2xl">

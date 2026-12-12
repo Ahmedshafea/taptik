@@ -1540,9 +1540,9 @@
       "cta": "Sign up your restaurant",
       "note": "Pay by transfer (InstaPay or Vodafone Cash). No commission on orders, no contract, cancel any time.",
       "taglines": {
-        "menu": "Just the menu",
-        "orders": "Menu + orders and delivery",
-        "loyalty": "Everything + loyalty card"
+        "menu": "For a small single-branch shop",
+        "orders": "Up to 3 branches and a bigger team",
+        "loyalty": "No limits at all"
       },
       "noteTrial": "Every plan starts with a free {n}-day trial. After that, pay by transfer (InstaPay or Vodafone Cash). No commission on orders, no contract.",
       "popular": "Most popular"
@@ -2302,7 +2302,12 @@
     "branchesUnlimited": "Unlimited branches",
     "itemsLimit": "{n, plural, =1 {1 menu item} other {Up to # menu items}}",
     "tablesLimit": "{n, plural, =1 {1 table with a QR code} other {Up to # tables with QR codes}}",
-    "customersLimit": "{n, plural, =1 {1 loyalty customer} other {Up to # loyalty customers}}"
+    "customersLimit": "{n, plural, =1 {1 loyalty customer} other {Up to # loyalty customers}}",
+    "itemsUnlimited": "Unlimited menu items",
+    "tablesUnlimited": "Unlimited tables with QR",
+    "staffLimit": "{n, plural, =1 {1 team account} other {# team accounts}}",
+    "staffUnlimited": "Unlimited team accounts",
+    "customersUnlimited": "Unlimited loyalty members"
   },
   "bookings": {
     "title": "Bookings",
