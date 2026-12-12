@@ -1962,7 +1962,14 @@
     "loyaltyStampsLeft": "معاك {now} من {goal}، باقيلك {left} وتاخد مكافأتك",
     "loyaltyRewardReady": "معاك {now} من {goal}، مكافأتك جاهزة، اطلبها في المحل",
     "loyaltyPoints": "اتضافلك {n} نقطة على الطلب ده",
-    "loyaltyBalance": "رصيدك دلوقتي {now} نقطة"
+    "loyaltyBalance": "رصيدك دلوقتي {now} نقطة",
+    "phoneForOffers": "اكتب رقمك: لو ليك عرض (زي خصم أول طلب) هيتحسب لوحده.",
+    "audience": {
+      "first_order": "لأول طلب",
+      "lapsed": "لو مطلبتش من {days} يوم",
+      "spent": "للي صرف {amount} أو أكتر",
+      "members": "لأعضاء كارت الولاء"
+    }
   },
   "orders": {
     "waiterCalls": "نداءات الويتر ({n})",
@@ -2639,6 +2646,11 @@
         "title": "أي عدد بسعر ثابت",
         "example": "مثلًا: أي 3 مشروبات بـ 40",
         "defaultName": "أي 3 بسعر خاص"
+      },
+      "first_order": {
+        "title": "خصم أول طلب",
+        "example": "مثلًا: 15% لأي حد بيطلب لأول مرة",
+        "defaultName": "خصم أول طلب"
       }
     },
     "nameShown": "الاسم ده العميل بيشوفه في السلة وفي الإيصال.",
@@ -2681,7 +2693,23 @@
     "wholeMenu": "كل المنيو",
     "buyGet": "اشتري {buy} وخد {get} مجانًا",
     "buyGetSame": "اشتري {buy} وخد {get} مجانًا من نفس الصنف",
-    "bundleText": "أي {n} بـ {price}"
+    "bundleText": "أي {n} بـ {price}",
+    "audienceTitle": "لمين العرض",
+    "audienceHint": "العروض اللي لعملاء معيّنين بتتحسب برقم الموبايل اللي العميل بيكتبه في الطلب.",
+    "audienceOptions": {
+      "all": "لكل العملاء",
+      "first_order": "لأول طلب بس (رقم عمره ما طلب قبل كده)",
+      "lapsed": "للي ما طلبوش من",
+      "spent": "للي صرفوا عندك إجمالي",
+      "members": "لأعضاء كارت الولاء"
+    },
+    "audienceDays": "يوم أو أكتر",
+    "audience": {
+      "first_order": "لأول طلب بس",
+      "lapsed": "للي ما طلبوش من {days} يوم",
+      "spent": "للي صرفوا {amount} أو أكتر",
+      "members": "لأعضاء كارت الولاء"
+    }
   },
   "meals": {
     "title": "الوجبات",

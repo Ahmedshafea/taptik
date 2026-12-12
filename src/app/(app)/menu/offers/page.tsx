@@ -5,7 +5,7 @@ import { formatMoney } from '@/lib/format';
 import Link from 'next/link';
 import { getAppSettings, listMenu, listOffers, listOrderOffers, type OfferRow, type OrderOfferRow } from '@/lib/repo';
 import { discountFor, offerBadge, offerCovers, offerState, shopClock } from '@/lib/offers';
-import type { OrderOfferType } from '@/lib/order-offers';
+import type { OfferAudience, OrderOfferType } from '@/lib/order-offers';
 import { merchantTimeZone } from '@/lib/timezone';
 import type { MenuSectionWithItems } from '@/lib/types';
 import { MenuTabs } from '../tabs';
@@ -20,7 +20,8 @@ import {
   updateOrderOfferAction,
 } from './actions';
 
-const NEW_TYPES = ['items', 'buy_x_get_y', 'bundle_price', 'order_discount', 'free_delivery', 'gift'] as const;
+// first_order is an order discount for guests ordering for the first time, ready to fill
+const NEW_TYPES = ['items', 'first_order', 'buy_x_get_y', 'bundle_price', 'order_discount', 'free_delivery', 'gift'] as const;
 type NewType = (typeof NEW_TYPES)[number];
 
 export const dynamic = 'force-dynamic';
@@ -122,7 +123,8 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
         {choosing && choosing !== 'items' ? (
           <OrderOfferForm
             action={createOrderOfferAction}
-            type={choosing}
+            type={choosing === 'first_order' ? 'order_discount' : choosing}
+            preset={choosing === 'first_order' ? 'first_order' : undefined}
             t={t}
             currency={merchant.currency}
             sections={sections}
@@ -148,6 +150,11 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
                 <p className="mt-1 text-xs text-muted-foreground">
                   {orderOfferText(offer)} · {whenText(offer)}
                 </p>
+                {(offer.audience ?? 'all') !== 'all' ? (
+                  <p className="mt-1 text-xs font-medium text-primary" data-testid="order-offer-audience">
+                    {t(`audience.${offer.audience}` as never, { days: Number(offer.audience_days ?? 30), amount: money(Number(offer.audience_amount ?? 0)) } as never)}
+                  </p>
+                ) : null}
                 {offer.type === 'free_delivery' && !settings.menu.deliveryEnabled ? <p className="mt-1 text-xs text-amber-700">{t('deliveryOffWarn')}</p> : null}
                 {offer.type === 'gift' && offer.gift_price === null ? <p className="mt-1 text-xs text-amber-700">{t('giftGoneWarn')}</p> : null}
               </div>
@@ -338,7 +345,9 @@ function OrderOfferForm({
   deliveryOn,
   submit,
   offer,
+  preset,
 }: {
+  preset?: OfferAudience;
   action: (formData: FormData) => Promise<void>;
   type: OrderOfferType;
   t: Awaited<ReturnType<typeof getTranslations<'offers'>>>;
@@ -349,6 +358,7 @@ function OrderOfferForm({
   offer?: OrderOfferRow;
 }) {
   const modes = offer?.modes ?? ['dine_in', 'pickup', 'delivery'];
+  const audience = offer?.audience ?? preset ?? 'all';
   return (
     <form action={action} className="mt-3 grid gap-4 lg:grid-cols-2" data-testid={`order-offer-form-${type}`}>
       <input type="hidden" name="type" value={type} />
@@ -357,7 +367,7 @@ function OrderOfferForm({
         {type === 'free_delivery' && !deliveryOn ? <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{t('deliveryOffWarn')}</p> : null}
         <label className="field">
           <span className="text-sm font-medium">{t('name')}</span>
-          <input name="name" required maxLength={60} defaultValue={offer?.name_ar ?? t(`types.${type}.defaultName`)} className="input" />
+          <input name="name" required maxLength={60} defaultValue={offer?.name_ar ?? (preset === 'first_order' ? t('types.first_order.defaultName') : t(`types.${type}.defaultName`))} className="input" />
           <span className="hint-text">{t('nameShown')}</span>
         </label>
         {type === 'buy_x_get_y' ? (
@@ -457,6 +467,30 @@ function OrderOfferForm({
             </div>
           </fieldset>
         ) : null}
+        <fieldset className="space-y-1" data-testid="offer-audience">
+          <legend className="text-sm font-medium">{t('audienceTitle')}</legend>
+          <p className="hint-text">{t('audienceHint')}</p>
+          <div className="grid gap-1.5">
+            {(['all', 'first_order', 'lapsed', 'spent', 'members'] as const).map((value) => (
+              <label key={value} className="flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="radio" name="audience" value={value} defaultChecked={audience === value} />
+                <span className="font-semibold">{t(`audienceOptions.${value}`)}</span>
+                {value === 'lapsed' ? (
+                  <span className="flex items-center gap-1">
+                    <input name="audience_days" inputMode="numeric" dir="ltr" defaultValue={offer?.audience_days ?? 30} className="input h-7 w-14 text-center text-xs" />
+                    {t('audienceDays')}
+                  </span>
+                ) : null}
+                {value === 'spent' ? (
+                  <span className="flex items-center gap-1">
+                    <input name="audience_amount" inputMode="decimal" dir="ltr" defaultValue={offer?.audience_amount ?? 1000} className="input h-7 w-20 text-center text-xs" />
+                    {currency}
+                  </span>
+                ) : null}
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </div>
       <div className="space-y-3">
         {type === 'buy_x_get_y' || type === 'bundle_price' ? (

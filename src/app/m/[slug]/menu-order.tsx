@@ -3,7 +3,7 @@
 import { isMenuIcon, menuIcon } from '@/lib/menu-icons';
 import { formatMoney } from '@/lib/format';
 import { hasCharges, orderCharges, type ChargeRates } from '@/lib/charges';
-import { startTransition, useActionState, useEffect, useMemo, useState } from 'react';
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { isValidPhone, phonePlaceholder } from '@/lib/phone';
 import { DEFAULT_MENU_TEMPLATE, menuTemplateById, ordinalAr, type MenuTemplate } from '@/lib/menu-templates';
 import { useTranslations } from 'next-intl';
@@ -104,6 +104,34 @@ export function MenuOrder({
   const [state, formAction, pending] = useActionState(placeOrderAction, EMPTY);
   // checked in the browser first so a typo is caught before anything is sent
   const [localError, setLocalError] = useState<string | null>(null);
+  // Offers for some guests only (first order, came back, big spenders, members):
+  // once the guest types their number, the server says which of them fit.
+  const [guestOfferIds, setGuestOfferIds] = useState<string[]>([]);
+  const hasTargeted = (menu.order_offers ?? []).some((offer) => (offer.audience ?? 'all') !== 'all');
+  const forGuest = (offer: OrderOffer) => (offer.audience ?? 'all') === 'all' || guestOfferIds.includes(offer.id);
+  const phoneTimer = useRef<number | null>(null);
+  const lookUpGuestOffers = (phone: string) => {
+    if (!hasTargeted) return;
+    if (phoneTimer.current) window.clearTimeout(phoneTimer.current);
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 8) {
+      setGuestOfferIds([]);
+      return;
+    }
+    phoneTimer.current = window.setTimeout(async () => {
+      try {
+        const response = await fetch('/api/guest-offers', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ slug: menu.branch.menu_slug, phone }),
+        });
+        const data = (await response.json()) as { ids?: string[] };
+        setGuestOfferIds(Array.isArray(data.ids) ? data.ids : []);
+      } catch {
+        setGuestOfferIds([]);
+      }
+    }, 500);
+  };
   const phoneExample = phonePlaceholder(menu.merchant.country);
 
   const storageKey = `menu-cart-v2:${menu.branch.menu_slug}`;
@@ -198,7 +226,7 @@ export function MenuOrder({
   const quantityDeals = useMemo(() => {
     const map = new Map<string, OrderOffer>();
     const live = (menu.order_offers ?? []).filter(
-      (offer) => QUANTITY_TYPES.includes(offer.type) && offer.modes.some((way) => liveOrderOffers([offer], way, clock).length > 0)
+      (offer) => (offer.audience ?? 'all') === 'all' && QUANTITY_TYPES.includes(offer.type) && offer.modes.some((way) => liveOrderOffers([offer], way, clock).length > 0)
     );
     for (const item of items) {
       const offer = live.find((entry) => inOfferSet(entry, { item_id: item.id, section_id: item.section_id, kind: item.kind }));
@@ -242,7 +270,7 @@ export function MenuOrder({
   });
   // a shop that counts offers on the table bill: a table order gets them when the bill is paid
   const offersWaitForBill = offersOnBill && mode === 'dine_in';
-  const orderOffer = evaluateOrderOffers(offersWaitForBill ? [] : menu.order_offers ?? [], { subtotal, mode, deliveryFee: baseFee, lines: offerLines }, clock);
+  const orderOffer = evaluateOrderOffers(offersWaitForBill ? [] : (menu.order_offers ?? []).filter(forGuest), { subtotal, mode, deliveryFee: baseFee, lines: offerLines }, clock);
   const orderDiscount = orderOffer.applied?.discount ?? 0;
   const fee = Math.max(0, baseFee - (orderOffer.applied?.waived ?? 0));
   const extra = orderCharges(subtotal - orderDiscount, mode, charges);
@@ -700,9 +728,15 @@ export function MenuOrder({
                 </label>
                 <label className="block text-xs">
                   <span className={skin.muted}>{contactRequired ? t('phoneRequired') : t('yourPhone')}</span>
-                  <input name="customer_phone" dir="ltr" inputMode="tel" autoComplete="tel" required={contactRequired} placeholder={phoneExample} onChange={() => setLocalError(null)} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                  <input name="customer_phone" dir="ltr" inputMode="tel" autoComplete="tel" required={contactRequired} placeholder={phoneExample} onChange={(event) => {
+                      setLocalError(null);
+                      lookUpGuestOffers(event.target.value);
+                    }} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
                 </label>
               </div>
+              {hasTargeted && !offersWaitForBill && !(orderOffer.applied && (orderOffer.applied.offer.audience ?? 'all') !== 'all') ? (
+                <p data-testid="phone-offers-hint" className={`text-[11px] ${skin.muted}`}>{t('phoneForOffers')}</p>
+              ) : null}
 
               {mode === 'delivery' ? (
                 <div className="space-y-2">
@@ -1353,6 +1387,9 @@ export function MenuOrder({
   const liveOffers = (menu.offers ?? []).filter((offer) => [...deals.values()].some((deal) => deal.offer.id === offer.id));
   const menuOrderOffers = (menu.order_offers ?? []).filter(
     (offer) =>
+      // a first-order offer is shown to everyone (it brings new guests in); other
+      // targeted offers only once the guest's number fits them
+      (forGuest(offer) || offer.audience === 'first_order') &&
       offer.modes.some((way) => liveOrderOffers([offer], way, clock).length > 0) &&
       (offer.type !== 'gift' || offer.gift_price !== null) &&
       (offer.type !== 'free_delivery' || deliveryEnabled)
@@ -1408,6 +1445,15 @@ export function MenuOrder({
       };
     }),
     ...menuOrderOffers.map((offer): OfferCard => {
+      const card = orderOfferCard(offer);
+      const audience = offer.audience ?? 'all';
+      if (audience === 'all') return card;
+      const who = t(`audience.${audience}` as never, { days: Number(offer.audience_days ?? 30), amount: money(Number(offer.audience_amount ?? 0)) } as never);
+      return { ...card, line: card.line ? `${who} · ${card.line}` : who };
+    }),
+  ];
+  function orderOfferCard(offer: OrderOffer): OfferCard {
+    {
       if (offer.type === 'buy_x_get_y' || offer.type === 'bundle_price') {
         const set = namesOf(offer.target_items ?? [], offer.target_sections ?? []);
         return {
@@ -1446,8 +1492,8 @@ export function MenuOrder({
         title: offerName(offer),
         line: `${overLine(offer.min_subtotal)}${offer.max_discount ? ` · ${t('capShort', { max: money(offer.max_discount) })}` : ''}`,
       };
-    }),
-  ];
+    }
+  }
   const offersStrip =
     offerCards.length && !search && category === 'all' ? (
       <section data-testid="offers-strip" aria-label={t('offersToday')}>

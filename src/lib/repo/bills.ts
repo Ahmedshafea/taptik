@@ -59,9 +59,11 @@ async function billOfferContext(merchantId: string): Promise<BillOfferContext | 
     one<{ timezone: string | null; country: string | null }>('select timezone, country from merchants where id = ?', [merchantId]),
     all<{ id: string; section_id: string; kind: string }>('select id, section_id, kind from menu_items where merchant_id = ?', [merchantId]),
   ]);
-  if (offers.length === 0) return null;
+  // a table bill can hold several guests' orders: only offers for everyone apply to it
+  const forAll = offers.filter((offer) => (offer.audience ?? 'all') === 'all');
+  if (forAll.length === 0) return null;
   return {
-    offers,
+    offers: forAll,
     clock: shopClock(merchantTimeZone(zone)),
     items: new Map(items.map((item) => [item.id, { section_id: item.section_id, kind: item.kind === 'meal' ? 'meal' : 'item' }])),
   };

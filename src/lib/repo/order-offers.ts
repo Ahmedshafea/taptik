@@ -1,5 +1,5 @@
 import { all, newId, one, run } from '../db';
-import type { OrderMode, OrderOffer, OrderOfferType } from '../order-offers';
+import { AUDIENCES, type GuestHistory, type OfferAudience, type OrderMode, type OrderOffer, type OrderOfferType } from '../order-offers';
 import { ownMenuIds, RepoError, ts } from './core';
 
 export interface OrderOfferRow extends OrderOffer {
@@ -29,6 +29,9 @@ export interface OrderOfferInput {
   daily_from: string | null;
   daily_to: string | null;
   is_active: boolean;
+  audience?: OfferAudience;
+  audience_days?: number | null;
+  audience_amount?: number | null;
 }
 
 const MODES: OrderMode[] = ['dine_in', 'pickup', 'delivery'];
@@ -71,6 +74,9 @@ async function load(merchantId: string, activeOnly: boolean): Promise<OrderOffer
       ends_on: (row.ends_on as string) || null,
       daily_from: (row.daily_from as string) || null,
       daily_to: (row.daily_to as string) || null,
+      audience: (AUDIENCES as string[]).includes(String(row.audience)) ? (row.audience as OfferAudience) : 'all',
+      audience_days: row.audience_days === null || row.audience_days === undefined ? null : Number(row.audience_days),
+      audience_amount: row.audience_amount === null || row.audience_amount === undefined ? null : Number(row.audience_amount),
       is_active: Number(row.is_active ?? 1) === 1,
       created_at: String(row.created_at),
     };
@@ -110,6 +116,45 @@ async function checkGift(merchantId: string, input: OrderOfferInput) {
   return item.id;
 }
 
+
+/** Who the offer is for, stored with only the number its audience uses. */
+async function saveAudience(merchantId: string, offerId: string, input: OrderOfferInput) {
+  const audience = input.audience && AUDIENCES.includes(input.audience) ? input.audience : 'all';
+  await run('update order_offers set audience = ?, audience_days = ?, audience_amount = ? where id = ? and merchant_id = ?', [
+    audience,
+    audience === 'lapsed' ? Math.max(1, Math.min(365, Math.round(Number(input.audience_days ?? 30)))) : null,
+    audience === 'spent' ? Math.max(1, Number(input.audience_amount ?? 0)) : null,
+    offerId,
+    merchantId,
+  ]);
+}
+
+/**
+ * The history of one phone number at this shop, for targeted offers: orders
+ * served (the one being placed is not served yet), the last one, what they paid,
+ * and whether the number has a loyalty card. Matched however the number is typed.
+ */
+export async function guestHistory(merchantId: string, country: string | null, phone: string | null): Promise<GuestHistory | null> {
+  if (!phone || !phone.replace(/\D/g, '')) return null;
+  const row = await one<{ orders: number; last_order_at: string | null; spent: number; member: boolean }>(
+    `with k as (select public.phone_key(?, ?) as key)
+     select (select count(*) from orders o, k where o.merchant_id = ? and o.customer_key = k.key and o.status = 'served') as orders,
+            (select max(o.created_at) from orders o, k where o.merchant_id = ? and o.customer_key = k.key and o.status = 'served') as last_order_at,
+            (select coalesce(sum(o.total), 0) from orders o, k where o.merchant_id = ? and o.customer_key = k.key and o.status = 'served') as spent,
+            exists (select 1 from customers c join cards d on d.customer_id = c.id and d.merchant_id = c.merchant_id, k
+                     where c.merchant_id = ? and c.phone_key = k.key) as member
+       from k where k.key is not null and k.key <> ''`,
+    [country ?? '', phone, merchantId, merchantId, merchantId, merchantId]
+  );
+  if (!row) return null;
+  return {
+    orders: Number(row.orders ?? 0),
+    last_order_at: row.last_order_at ? String(row.last_order_at) : null,
+    spent: Number(row.spent ?? 0),
+    member: row.member === true || Number(row.member) === 1,
+  };
+}
+
 export async function createOrderOffer(merchantId: string, input: OrderOfferInput): Promise<string> {
   const gift = await checkGift(merchantId, input);
   const id = newId();
@@ -144,6 +189,7 @@ export async function createOrderOffer(merchantId: string, input: OrderOfferInpu
     `update order_offers set buy_qty = ?, get_qty = ?, bundle_qty = ?, bundle_price = ?, same_item = ?, target_sections = ?, target_items = ? where id = ?`,
     [...quantity, id]
   );
+  await saveAudience(merchantId, id, input);
   return id;
 }
 
@@ -180,6 +226,7 @@ export async function updateOrderOffer(merchantId: string, offerId: string, inpu
     `update order_offers set buy_qty = ?, get_qty = ?, bundle_qty = ?, bundle_price = ?, same_item = ?, target_sections = ?, target_items = ? where id = ? and merchant_id = ?`,
     [...quantity, offerId, merchantId]
   );
+  await saveAudience(merchantId, offerId, input);
 }
 
 export async function setOrderOfferActive(merchantId: string, offerId: string, active: boolean): Promise<void> {

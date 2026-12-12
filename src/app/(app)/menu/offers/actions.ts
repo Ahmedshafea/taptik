@@ -1,5 +1,7 @@
 'use server';
 
+import { AUDIENCES, type OfferAudience } from '@/lib/order-offers';
+
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
@@ -150,6 +152,9 @@ function readOrderOffer(formData: FormData): OrderOfferInput | string {
     daily_from: from && to ? from : null,
     daily_to: from && to ? to : null,
     is_active: String(formData.get('is_active') ?? '') !== '',
+    audience: (AUDIENCES as string[]).includes(String(formData.get('audience'))) ? (String(formData.get('audience')) as OfferAudience) : 'all',
+    audience_days: Math.floor(Number(digits(String(formData.get('audience_days') ?? '30')) || 30)),
+    audience_amount: Math.round(Number(digits(String(formData.get('audience_amount') ?? '0')) || 0) * 100) / 100,
   };
 }
 

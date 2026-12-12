@@ -1810,3 +1810,73 @@ test.describe('orders board fixes', () => {
     }
   });
 });
+
+test.describe('offers for some customers', () => {
+  test('a first-order discount goes to a new number only, in the cart and on the order', async ({ page, browser }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id);
+    await withDb((db) => db.query(`delete from rate_limits`));
+    const tag = Date.now().toString(36);
+    const offerName = `أول طلب ${tag}`;
+    const newPhone = `0559${String(Date.now()).slice(-6)}`;
+    const regular = `0558${String(Date.now()).slice(-6)}`;
+    const pastId = `e2e-past-${tag}`;
+    // the regular already had an order served
+    await withDb(async (db) => {
+      const branch = (await db.query<{ id: string }>('select id from branches where menu_slug = $1', [DEMO.menuSlug])).rows[0]!.id;
+      await db.query(
+        `insert into orders (id, merchant_id, branch_id, order_number, mode, customer_name, customer_phone, status, total, tracking_token, created_at, updated_at)
+         values ($1, $2, $3, 950001, 'pickup', 'regular', $4, 'served', 40, md5($1), $5, $5)`,
+        [pastId, merchantId, branch, regular, new Date(Date.now() - 5 * 86_400_000).toISOString()]
+      );
+    });
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/offers');
+      await page.getByTestId('offer-type-first_order').click();
+      const form = page.getByTestId('order-offer-form-order_discount');
+      await expect(form.locator('input[name=audience][value=first_order]')).toBeChecked();
+      await form.locator('input[name=name]').fill(offerName);
+      await form.locator('input[name=min_subtotal]').fill('0');
+      await form.locator('input[name=value]').fill('20');
+      const before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before && url.search.includes('saved=1')), form.getByRole('button', { name: 'اعمل العرض' }).click()]);
+      await expect(page.getByTestId('order-offer-card').filter({ hasText: offerName }).getByTestId('order-offer-audience')).toBeVisible();
+
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}`);
+      // shown to everyone, marked as first order
+      await expect(guest.getByTestId('offer-card').filter({ hasText: offerName })).toContainText('لأول طلب');
+      await guest.locator('article').getByText('لاتيه', { exact: true }).first().click();
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      await guest.getByRole('button', { name: 'استلام' }).click();
+      await expect(guest.getByTestId('cart-order-discount')).toHaveCount(0);
+      await expect(guest.getByTestId('phone-offers-hint')).toBeVisible();
+      const phone = guest.locator('input[name=customer_phone]');
+      // a number that ordered before: no discount
+      await phone.fill(regular);
+      await guest.waitForTimeout(1200);
+      await expect(guest.getByTestId('cart-order-discount')).toHaveCount(0);
+      // a new number: the discount shows, and the order is charged with it
+      await phone.fill(newPhone);
+      await expect(guest.getByTestId('cart-order-discount')).toBeVisible();
+      await guest.locator('input[name=customer_name]').fill('ضيف جديد');
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      const placed = await withDb(async (db) =>
+        (await db.query<{ order_offer_name: string | null; order_discount: string }>(
+          `select order_offer_name, order_discount from orders where merchant_id = $1 and customer_phone = $2 order by created_at desc limit 1`,
+          [merchantId, newPhone]
+        )).rows[0]!
+      );
+      expect(placed.order_offer_name).toBe(offerName);
+      expect(Number(placed.order_discount)).toBeGreaterThan(0);
+      await guest.close();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from order_offers where merchant_id = $1 and name_ar = $2', [merchantId, offerName]);
+        await db.query('delete from orders where id = $1 or (merchant_id = $2 and customer_phone = $3)', [pastId, merchantId, newPhone]);
+      });
+    }
+  });
+});

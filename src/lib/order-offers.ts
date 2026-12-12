@@ -23,6 +23,8 @@ import { offerState, type ShopClock } from './offers';
 export type OrderOfferType = 'free_delivery' | 'order_discount' | 'gift' | 'buy_x_get_y' | 'bundle_price';
 export const QUANTITY_TYPES: OrderOfferType[] = ['buy_x_get_y', 'bundle_price'];
 export type OrderMode = 'dine_in' | 'pickup' | 'delivery';
+export type OfferAudience = 'all' | 'first_order' | 'lapsed' | 'spent' | 'members';
+export const AUDIENCES: OfferAudience[] = ['all', 'first_order', 'lapsed', 'spent', 'members'];
 
 export interface OrderOffer {
   id: string;
@@ -51,6 +53,41 @@ export interface OrderOffer {
   ends_on: string | null;
   daily_from: string | null;
   daily_to: string | null;
+  /** who it is for; missing means everyone */
+  audience?: OfferAudience;
+  /** lapsed: no order in this many days */
+  audience_days?: number | null;
+  /** spent: this much or more in total */
+  audience_amount?: number | null;
+}
+
+/** What the shop knows about the phone number on an order, for targeted offers. */
+export interface GuestHistory {
+  /** orders served before this one */
+  orders: number;
+  /** the last of them, ISO time */
+  last_order_at: string | null;
+  /** what they paid for them */
+  spent: number;
+  /** has a loyalty card here */
+  member: boolean;
+}
+
+/**
+ * Whether an offer is for this guest. Everyone's offers always are; a targeted
+ * offer needs the guest's phone number (history null means none was given).
+ */
+export function offerFitsGuest(offer: Pick<OrderOffer, 'audience' | 'audience_days' | 'audience_amount'>, guest: GuestHistory | null, now = Date.now()): boolean {
+  const audience = offer.audience ?? 'all';
+  if (audience === 'all') return true;
+  if (!guest) return false;
+  if (audience === 'first_order') return guest.orders === 0;
+  if (audience === 'members') return guest.member;
+  if (audience === 'spent') return guest.spent > 0 && guest.spent + 0.0001 >= Math.max(0, Number(offer.audience_amount ?? 0));
+  // lapsed: came before, then stayed away
+  if (guest.orders === 0 || !guest.last_order_at) return false;
+  const days = Math.max(1, Number(offer.audience_days ?? 30));
+  return now - new Date(guest.last_order_at).getTime() >= days * 86_400_000;
 }
 
 export interface AppliedOrderOffer {

@@ -1962,7 +1962,14 @@
     "loyaltyStampsLeft": "{now} of {goal}, {left} to go for your reward",
     "loyaltyRewardReady": "{now} of {goal}, your reward is ready, ask for it in store",
     "loyaltyPoints": "You got {n} points for this order",
-    "loyaltyBalance": "Your balance is now {now} points"
+    "loyaltyBalance": "Your balance is now {now} points",
+    "phoneForOffers": "Type your number: if an offer is yours (like first-order discount), it's applied automatically.",
+    "audience": {
+      "first_order": "First order",
+      "lapsed": "Haven't ordered in {days} days",
+      "spent": "Spent {amount} or more",
+      "members": "Loyalty members"
+    }
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2639,6 +2646,11 @@
         "title": "Any N for a price",
         "example": "e.g. any 3 drinks for 40",
         "defaultName": "Any 3 for a special price"
+      },
+      "first_order": {
+        "title": "First-order discount",
+        "example": "e.g. 15% for anyone ordering for the first time",
+        "defaultName": "First-order discount"
       }
     },
     "nameShown": "Guests see this name in the cart and on the receipt.",
@@ -2681,7 +2693,23 @@
     "wholeMenu": "Whole menu",
     "buyGet": "Buy {buy}, get {get} free",
     "buyGetSame": "Buy {buy}, get {get} of the same free",
-    "bundleText": "Any {n} for {price}"
+    "bundleText": "Any {n} for {price}",
+    "audienceTitle": "Who gets it",
+    "audienceHint": "Offers for some customers go by the phone number the guest types on the order.",
+    "audienceOptions": {
+      "all": "Everyone",
+      "first_order": "First order only (a number that never ordered)",
+      "lapsed": "Haven't ordered for",
+      "spent": "Spent in total at least",
+      "members": "Loyalty members"
+    },
+    "audienceDays": "days or more",
+    "audience": {
+      "first_order": "First order only",
+      "lapsed": "Haven't ordered in {days} days",
+      "spent": "Spent {amount} or more",
+      "members": "Loyalty members"
+    }
   },
   "meals": {
     "title": "Meals",

@@ -6,7 +6,8 @@ import { pickRange } from '../addon-picks';
 import { bestOffer, shopClock } from '../offers';
 import { merchantTimeZone } from '../timezone';
 import { activeOffers } from './offers';
-import { activeOrderOffers } from './order-offers';
+import { activeOrderOffers, guestHistory } from './order-offers';
+import { offerFitsGuest } from '../order-offers';
 import { evaluateOrderOffers } from '../order-offers';
 import { mealContents } from './meals';
 import { decodeSlug } from '../slug';
@@ -382,10 +383,16 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
   };
 
   // offers on the whole order, by the shop's clock (the same rule the cart shows)
-  const [orderOffers, zoneRow] = await Promise.all([
+  const [allOrderOffers, zoneRow] = await Promise.all([
     activeOrderOffers(merchantId),
     one<{ timezone: string | null; country: string | null }>('select timezone, country from merchants where id = ?', [merchantId]),
   ]);
+  // offers for some guests only (first order, came back, spent a lot, members) go
+  // by the phone number on the order; with no number only everyone's offers count
+  const history = allOrderOffers.some((offer) => (offer.audience ?? 'all') !== 'all')
+    ? await guestHistory(merchantId, zoneRow?.country ?? null, input.customer_phone ?? null)
+    : null;
+  const orderOffers = allOrderOffers.filter((offer) => offerFitsGuest(offer, history));
   const offerClock = shopClock(merchantTimeZone(zoneRow));
 
   const dayStart = settings.cashier.numbering === 'daily' ? await startOfLocalDay(merchantId) : null;
