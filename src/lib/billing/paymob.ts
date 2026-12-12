@@ -141,6 +141,9 @@ export function verifyHmac(data: string, secret: string, received: string | null
 
 /* ------------------------------------------------------------------- API */
 
+/** How long a call to Paymob may take before it counts as failed. */
+const PAYMOB_TIMEOUT_MS = 15_000;
+
 export class PaymobError extends Error {
   constructor(message: string, public status = 0, public body = '') {
     super(message);
@@ -197,6 +200,8 @@ export async function createIntention(
       method: 'POST',
       headers: { Authorization: `Token ${cfg.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      // a stalled Paymob must not hold the checkout page (or the renewal run) until the function is killed
+      signal: AbortSignal.timeout(PAYMOB_TIMEOUT_MS),
     });
   } catch (e) {
     throw new PaymobError(`network: ${e instanceof Error ? e.message : String(e)}`);
@@ -235,6 +240,7 @@ export async function chargeSavedCard(cfg: PaymobConfig, token: string, paymentK
     method: 'POST',
     headers: { Authorization: `Token ${cfg.apiKey ?? ''}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ source: { identifier: token, subtype: 'TOKEN' }, payment_token: paymentKey }),
+    signal: AbortSignal.timeout(PAYMOB_TIMEOUT_MS),
   });
   const body = (await res.text()).slice(0, 400);
   return { ok: res.ok, status: res.status, body };

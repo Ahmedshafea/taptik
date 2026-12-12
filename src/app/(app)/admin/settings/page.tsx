@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requirePlatformAdmin } from '@/lib/auth';
@@ -29,7 +30,7 @@ type Tab = (typeof TABS)[number];
 export default async function AdminSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; mail?: string; why?: string; rules?: string; pay?: string; sec?: string; contact?: string; paymob?: string }>;
+  searchParams: Promise<{ tab?: string; mail?: string; rules?: string; pay?: string; sec?: string; contact?: string; paymob?: string }>;
 }) {
   const { user, staff } = await requirePlatformAdmin();
   const full = staff.admin_role === 'full';
@@ -37,6 +38,7 @@ export default async function AdminSettingsPage({
   // support admins only reach their own security settings here
   const tab: Tab = !full ? 'security' : (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as Tab) : 'subscription';
   const mailStatus = sp.mail ?? '';
+  const mailWhy = mailStatus.startsWith('test_failed') ? ((await cookies()).get('mail_why')?.value ?? '') : '';
   const t = await getTranslations('admin');
 
   const PAYMOB_CARD_KEYS = ['paymob_api_key', 'paymob_secret_key', 'paymob_public_key', 'paymob_hmac_secret', 'paymob_integration_id', 'paymob_wallet_integration_id'];
@@ -261,9 +263,9 @@ export default async function AdminSettingsPage({
                 {provider ? t('mailViaSmtp', { address: provider.from, host: provider.host }) : t('mailOff')}
               </p>
               {mailMessage ? <p className={mailStatus === 'saved' || mailStatus === 'test_ok' ? 'text-emerald-700' : 'error-text'}>{mailMessage}</p> : null}
-              {mailStatus.startsWith('test_failed') && sp.why ? (
+              {mailStatus.startsWith('test_failed') && mailWhy ? (
                 <p dir="ltr" className="rounded-md bg-muted px-3 py-2 text-start font-mono text-xs" data-testid="mail-why">
-                  {sp.why.slice(0, 240)}
+                  {mailWhy.slice(0, 240)}
                 </p>
               ) : null}
               <p className="hint-text">{t('mailHelp')}</p>

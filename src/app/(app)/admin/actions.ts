@@ -1,4 +1,5 @@
 'use server';
+import { cookies } from 'next/headers';
 
 import { revalidatePath } from 'next/cache';
 import { currentUser, requirePlatformAdmin } from '@/lib/auth';
@@ -334,7 +335,9 @@ export async function testMailAction(): Promise<void> {
   // wrong key from an unverified sender from an account the service hasn't opened
   const detail = (result.detail ?? '').replace(/\s+/g, ' ').slice(0, 240);
   console.error('[mail test failed]', result.reason, detail);
-  redirect(`/admin/settings?tab=email&mail=test_failed_${result.reason}${detail ? `&why=${encodeURIComponent(detail)}` : ''}`);
+  // kept a minute in a cookie only this page reads, not in the address (history, server logs)
+  if (detail) (await cookies()).set('mail_why', detail, { httpOnly: true, sameSite: 'lax', secure: true, maxAge: 60, path: '/admin/settings' });
+  redirect(`/admin/settings?tab=email&mail=test_failed_${result.reason}`);
 }
 
 /** One-hour reset link for a restaurant owner, for the admin to send by hand. */
