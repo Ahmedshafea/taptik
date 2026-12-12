@@ -36,7 +36,6 @@ export default async function ProgramEditorPage({
         program={program}
         rewards={rewards.map((reward) => ({ title: reward.title, cost: String(reward.cost_points) }))}
         merchantName={merchant.name}
-        merchantLogo={merchant.logo_url}
         currency={merchant.currency}
         joinUrl={joinUrl}
         locale={locale}

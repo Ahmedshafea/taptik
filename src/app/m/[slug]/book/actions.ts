@@ -14,7 +14,7 @@ export type SlotsState = { slots: string[]; error?: string | null };
 export type BookingState = { error?: string | null };
 
 /** The slots of a day, from the shop's own settings. Shared by the page and the form. */
-async function slotsFor(merchantId: string, branchId: string, day: string, party: number) {
+async function slotsFor(merchantId: string, branchId: string, day: string) {
   const settings = await getAppSettings(merchantId);
   const rules = settings.bookings;
   const opensAt = isClock(settings.menu.opensAt) ? settings.menu.opensAt : DEFAULT_OPENING.opensAt;
@@ -35,7 +35,7 @@ export async function loadSlotsAction(slug: string, day: string, party: number):
 
   const menu = await getPublicMenu(slug);
   if (!menu) return { slots: [], error: 'shopMissing' };
-  const { rules, slots, load, opensAt } = await slotsFor(menu.merchant.id, menu.branch.id, isDayKey(day) ? day : '', 1);
+  const { rules, slots, load, opensAt } = await slotsFor(menu.merchant.id, menu.branch.id, isDayKey(day) ? day : '');
   if (!rules.enabled) return { slots: [], error: 'off' };
 
   const now = shopNow(menu.merchant.timezone);

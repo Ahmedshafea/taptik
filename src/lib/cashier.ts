@@ -376,7 +376,6 @@ async function runOperation(
   // ---- redemption -------------------------------------------------------
   let cost = 0;
   let rewardTitle = program.reward_title ?? null;
-  let rewardId: string | null = null;
 
   if (isStamps) {
     cost = Number(program.stamps_required ?? 0);
@@ -396,7 +395,6 @@ async function runOperation(
       if (!reward) throw new Refused('reward_not_found');
       cost = Number(reward.cost_points);
       rewardTitle = reward.title;
-      rewardId = reward.id;
     } else {
       cost = Number(program.reward_cost_points);
     }

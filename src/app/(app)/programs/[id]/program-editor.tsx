@@ -22,7 +22,6 @@ export function ProgramEditor({
   program,
   rewards,
   merchantName,
-  merchantLogo,
   currency,
   joinUrl,
   locale,
@@ -30,7 +29,6 @@ export function ProgramEditor({
   program: Program;
   rewards: RewardRow[];
   merchantName: string;
-  merchantLogo: string | null;
   currency: string;
   joinUrl: string;
   locale: 'ar' | 'en';

@@ -99,7 +99,7 @@ export function buildLoyaltyObject(input: {
   card: WalletCard;
   heroImageUrl: string | null;
 }): Record<string, unknown> {
-  const { issuerId, program, merchant, card } = input;
+  const { issuerId, program, card } = input;
   const body: Record<string, unknown> = {
     id: objectIdFor(issuerId, card.id),
     classId: classIdFor(issuerId, program.id),
