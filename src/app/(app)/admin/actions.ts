@@ -287,21 +287,35 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
 }
 
 /**
- * All platform email goes through a Gmail account (app password). An empty
- * password field keeps the stored one; "remove" clears both.
+ * All platform email goes through one SMTP account: Gmail (app password) or a
+ * sending service such as Brevo (server, port, login and SMTP key). An empty
+ * password field keeps the stored one; "remove" clears them all.
  */
 export async function saveMailAction(formData: FormData): Promise<void> {
   const { user } = await requirePlatformAdmin('full');
   if (String(formData.get('remove') ?? '') === '1') {
-    await deletePlatformSetting('smtp_user');
-    await deletePlatformSetting('smtp_pass');
+    for (const key of ['smtp_user', 'smtp_pass', 'smtp_host', 'smtp_port', 'smtp_from', 'smtp_reply_to']) await deletePlatformSetting(key);
   } else {
-    const address = String(formData.get('smtp_user') ?? '').trim();
+    const isAddress = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    const login = String(formData.get('smtp_user') ?? '').trim();
     const pass = String(formData.get('smtp_pass') ?? '').replace(/\s+/g, '');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) redirect('/admin/settings?tab=email&mail=bad_address');
+    const host = String(formData.get('smtp_host') ?? '').trim().toLowerCase() || 'smtp.gmail.com';
+    const port = Number(String(formData.get('smtp_port') ?? '').trim() || 465);
+    const from = String(formData.get('smtp_from') ?? '').trim();
+    const replyTo = String(formData.get('smtp_reply_to') ?? '').trim();
+    // the sender must be an address; the login only when it is also the sender
+    if (!login || (!from && !isAddress(login))) redirect('/admin/settings?tab=email&mail=bad_address');
+    if ((from && !isAddress(from)) || (replyTo && !isAddress(replyTo))) redirect('/admin/settings?tab=email&mail=bad_address');
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || !Number.isInteger(port) || port < 1 || port > 65535) redirect('/admin/settings?tab=email&mail=bad_server');
     if (!pass && !(await getPlatformSetting('smtp_pass'))) redirect('/admin/settings?tab=email&mail=no_pass');
-    await savePlatformSetting({ key: 'smtp_user', label: 'Gmail (SMTP)', value: address, isSecret: false, userId: user.id });
-    if (pass) await savePlatformSetting({ key: 'smtp_pass', label: 'Gmail app password', value: pass, isSecret: true, userId: user.id });
+    await savePlatformSetting({ key: 'smtp_user', label: 'SMTP login', value: login, isSecret: false, userId: user.id });
+    if (pass) await savePlatformSetting({ key: 'smtp_pass', label: 'SMTP password / key', value: pass, isSecret: true, userId: user.id });
+    await savePlatformSetting({ key: 'smtp_host', label: 'SMTP server', value: host, isSecret: false, userId: user.id });
+    await savePlatformSetting({ key: 'smtp_port', label: 'SMTP port', value: String(port), isSecret: false, userId: user.id });
+    if (from) await savePlatformSetting({ key: 'smtp_from', label: 'Sender address', value: from, isSecret: false, userId: user.id });
+    else await deletePlatformSetting('smtp_from');
+    if (replyTo) await savePlatformSetting({ key: 'smtp_reply_to', label: 'Reply-to address', value: replyTo, isSecret: false, userId: user.id });
+    else await deletePlatformSetting('smtp_reply_to');
   }
   revalidatePath('/admin', 'layout');
   redirect('/admin/settings?tab=email&mail=saved');

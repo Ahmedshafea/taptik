@@ -5,12 +5,16 @@ import { isValidEmail, normalizeEmail } from './security';
 import { productName } from './product';
 
 /**
- * Outgoing email, all of it through one SMTP account: a Gmail address with an
- * app password, set in the platform admin settings (or the environment).
- *   smtp_user / SMTP_USER   the full address (also the sender)
- *   smtp_pass / SMTP_PASS   the app password (stored encrypted, see secret-box.ts)
- *   smtp_host / SMTP_HOST   default smtp.gmail.com
- *   smtp_port / SMTP_PORT   default 465 (TLS)
+ * Outgoing email, all of it through one SMTP account set in the platform admin
+ * settings (or the environment): Gmail with an app password, or a sending
+ * service such as Brevo (smtp-relay.brevo.com, port 587, its SMTP key).
+ *   smtp_user / SMTP_USER           the login (Gmail: the address itself)
+ *   smtp_pass / SMTP_PASS           the password or key (stored encrypted, see secret-box.ts)
+ *   smtp_host / SMTP_HOST           default smtp.gmail.com
+ *   smtp_port / SMTP_PORT           default 465 (TLS); 587 upgrades with STARTTLS
+ *   smtp_from / SMTP_FROM           the sender address, when it isn't the login
+ *                                   (Brevo's login is not an address anyone writes to)
+ *   smtp_reply_to / SMTP_REPLY_TO   where replies go, when nobody reads the sender
  *
  * Gmail sends about 500 mails a day. Booking confirmations, which anyone can
  * trigger from a public form, have their own smaller daily ceiling (see
@@ -22,7 +26,7 @@ export type SendResult =
   | { sent: true }
   | { sent: false; reason: 'no_key' | 'api_error' | 'network'; detail?: string };
 
-export type MailProvider = { kind: 'smtp'; user: string; host: string } | null;
+export type MailProvider = { kind: 'smtp'; user: string; host: string; from: string } | null;
 
 async function setting(key: string, env: string): Promise<string | null> {
   return ((await getPlatformSetting(key)) || process.env[env] || '').trim() || null;
@@ -35,13 +39,15 @@ async function smtpConfig() {
   if (!user || !pass) return null;
   const host = (await setting('smtp_host', 'SMTP_HOST')) || 'smtp.gmail.com';
   const port = Number((await setting('smtp_port', 'SMTP_PORT')) || 465);
-  return { user, pass, host, port };
+  const from = (await setting('smtp_from', 'SMTP_FROM')) || user;
+  const replyTo = await setting('smtp_reply_to', 'SMTP_REPLY_TO');
+  return { user, pass, host, port, from, replyTo };
 }
 
 /** Which provider would send right now (for the admin screen). */
 export async function mailProvider(): Promise<MailProvider> {
   const smtp = await smtpConfig();
-  return smtp ? { kind: 'smtp', user: smtp.user, host: smtp.host } : null;
+  return smtp ? { kind: 'smtp', user: smtp.user, host: smtp.host, from: smtp.from } : null;
 }
 
 /**
@@ -71,7 +77,8 @@ export async function deliverMail(params: {
       socketTimeout: 15_000,
     });
     await transport.sendMail({
-      from: name ? { name, address: smtp.user } : smtp.user,
+      from: name ? { name, address: smtp.from } : smtp.from,
+      ...(smtp.replyTo ? { replyTo: smtp.replyTo } : {}),
       to,
       subject: cleanHeader(params.subject),
       text: params.text,

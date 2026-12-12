@@ -1365,3 +1365,49 @@ test.describe('the bell', () => {
     }
   });
 });
+
+test.describe('email settings', () => {
+  test('a sending service is saved with its own server, port, sender and reply-to, and the password is kept when left empty', async ({ page }) => {
+    const KEYS = ['smtp_user', 'smtp_pass', 'smtp_host', 'smtp_port', 'smtp_from', 'smtp_reply_to'];
+    const saved = await withDb(async (db) =>
+      (await db.query<{ key: string; label: string | null; value: string | null; is_secret: number }>(
+        'select key, label, value, is_secret from platform_settings where key = any($1)',
+        [KEYS]
+      )).rows
+    );
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/admin/settings?tab=email');
+      const form = page.getByTestId('mail-form');
+      await form.locator('input[name=smtp_host]').fill('smtp-relay.brevo.com');
+      await form.locator('input[name=smtp_port]').fill('587');
+      await form.locator('input[name=smtp_user]').fill('12345@smtp-brevo.com');
+      await form.locator('input[name=smtp_pass]').fill('xsmtpsib-e2e-only');
+      await form.locator('input[name=smtp_from]').fill('noreply@taptikapp.com');
+      await form.locator('input[name=smtp_reply_to]').fill('support@example.test');
+      await Promise.all([page.waitForURL(/mail=saved/), form.getByRole('button').click()]);
+      await expect(page.getByTestId('mail-provider')).toContainText('noreply@taptikapp.com');
+      await expect(page.getByTestId('mail-provider')).toContainText('smtp-relay.brevo.com');
+
+      // saved again with the password left empty: the key stays
+      await Promise.all([page.waitForURL(/mail=saved/), page.getByTestId('mail-form').getByRole('button').click()]);
+      const rows = await withDb(async (db) =>
+        (await db.query<{ key: string; value: string }>('select key, value from platform_settings where key = any($1)', [KEYS])).rows
+      );
+      const value = (key: string) => rows.find((row) => row.key === key)?.value;
+      expect(value('smtp_host')).toBe('smtp-relay.brevo.com');
+      expect(value('smtp_port')).toBe('587');
+      expect(value('smtp_from')).toBe('noreply@taptikapp.com');
+      expect(value('smtp_reply_to')).toBe('support@example.test');
+      expect(value('smtp_pass')).toBeTruthy();
+      expect(value('smtp_pass')).not.toBe('xsmtpsib-e2e-only'); // stored encrypted
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from platform_settings where key = any($1)', [KEYS]);
+        for (const row of saved) {
+          await db.query('insert into platform_settings (key, label, value, is_secret) values ($1, $2, $3, $4)', [row.key, row.label, row.value, row.is_secret]);
+        }
+      });
+    }
+  });
+});

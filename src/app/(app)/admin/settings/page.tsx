@@ -40,16 +40,20 @@ export default async function AdminSettingsPage({
   const t = await getTranslations('admin');
 
   const PAYMOB_CARD_KEYS = ['paymob_api_key', 'paymob_secret_key', 'paymob_public_key', 'paymob_hmac_secret', 'paymob_integration_id', 'paymob_wallet_integration_id'];
-  const ownCards: string[] = ['smtp_user', 'smtp_pass', 'support_whatsapp', 'signup_notify_email', 'landing_content', ...Object.values(BILLING_KEYS), ...PAYMOB_CARD_KEYS];
+  const ownCards: string[] = ['smtp_user', 'smtp_pass', 'smtp_host', 'smtp_port', 'smtp_from', 'smtp_reply_to', 'support_whatsapp', 'signup_notify_email', 'landing_content', ...Object.values(BILLING_KEYS), ...PAYMOB_CARD_KEYS];
   const settings = (await listPlatformSettings()).filter((setting) => !ownCards.includes(setting.key));
   const rules = await getBillingConfig();
   const provider = await mailProvider();
   const smtpUser = (await getPlatformSetting('smtp_user')) ?? '';
+  const smtpHost = (await getPlatformSetting('smtp_host')) ?? '';
+  const smtpPort = (await getPlatformSetting('smtp_port')) ?? '';
+  const smtpFrom = (await getPlatformSetting('smtp_from')) ?? '';
+  const smtpReplyTo = (await getPlatformSetting('smtp_reply_to')) ?? '';
   const supportWhatsapp = (await getPlatformSetting('support_whatsapp')) ?? '';
   const notifyEmail = (await getPlatformSetting('signup_notify_email')) ?? '';
   const mailMessage = mailStatus.startsWith('test_failed')
     ? t('mailTestFailed')
-    : ['saved', 'test_ok', 'bad_address', 'no_pass'].includes(mailStatus)
+    : ['saved', 'test_ok', 'bad_address', 'no_pass', 'bad_server'].includes(mailStatus)
       ? t(`mail_${mailStatus}` as never)
       : null;
 
@@ -254,20 +258,38 @@ export default async function AdminSettingsPage({
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <p data-testid="mail-provider" className={provider ? 'text-emerald-700' : 'text-amber-700'}>
-                {provider ? t('mailViaSmtp', { address: provider.user }) : t('mailOff')}
+                {provider ? t('mailViaSmtp', { address: provider.from, host: provider.host }) : t('mailOff')}
               </p>
               {mailMessage ? <p className={mailStatus === 'saved' || mailStatus === 'test_ok' ? 'text-emerald-700' : 'error-text'}>{mailMessage}</p> : null}
               <p className="hint-text">{t('mailHelp')}</p>
-              <form action={saveMailAction} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+              <form action={saveMailAction} className="grid gap-2 sm:grid-cols-2" data-testid="mail-form">
                 <label className="field flex flex-col">
-                  <span className="text-xs font-medium">{t('mailAddress')}</span>
-                  <input name="smtp_user" type="email" dir="ltr" defaultValue={smtpUser} required placeholder="name@gmail.com" className="h-9 rounded-md border bg-background px-3 text-sm" />
+                  <span className="text-xs font-medium">{t('mailServer')}</span>
+                  <input name="smtp_host" type="text" dir="ltr" defaultValue={smtpHost} placeholder="smtp.gmail.com  /  smtp-relay.brevo.com" className="h-9 rounded-md border bg-background px-3 text-sm" />
+                </label>
+                <label className="field flex flex-col">
+                  <span className="text-xs font-medium">{t('mailPort')}</span>
+                  <input name="smtp_port" type="number" dir="ltr" defaultValue={smtpPort} placeholder="465  /  587" inputMode="numeric" className="h-9 rounded-md border bg-background px-3 text-sm" />
+                </label>
+                <label className="field flex flex-col">
+                  <span className="text-xs font-medium">{t('mailLogin')}</span>
+                  <input name="smtp_user" type="text" dir="ltr" defaultValue={smtpUser} placeholder="name@gmail.com  /  …@smtp-brevo.com" required autoComplete="off" className="h-9 rounded-md border bg-background px-3 text-sm" />
                 </label>
                 <label className="field flex flex-col">
                   <span className="text-xs font-medium">{t('mailPassword')}</span>
-                  <input name="smtp_pass" type="password" dir="ltr" autoComplete="new-password" placeholder={smtpUser ? t('mailKeep') : 'xxxx xxxx xxxx xxxx'} className="h-9 rounded-md border bg-background px-3 text-sm" />
+                  <input name="smtp_pass" type="password" dir="ltr" autoComplete="new-password" placeholder={smtpUser ? t('mailKeep') : ''} className="h-9 rounded-md border bg-background px-3 text-sm" />
                 </label>
-                <button type="submit" className="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground">{t('mailSave')}</button>
+                <label className="field flex flex-col">
+                  <span className="text-xs font-medium">{t('mailFrom')}</span>
+                  <input name="smtp_from" type="email" dir="ltr" defaultValue={smtpFrom} placeholder="noreply@taptikapp.com" className="h-9 rounded-md border bg-background px-3 text-sm" />
+                </label>
+                <label className="field flex flex-col">
+                  <span className="text-xs font-medium">{t('mailReplyTo')}</span>
+                  <input name="smtp_reply_to" type="email" dir="ltr" defaultValue={smtpReplyTo} placeholder="support@…" className="h-9 rounded-md border bg-background px-3 text-sm" />
+                </label>
+                <div className="sm:col-span-2">
+                  <button type="submit" className="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground">{t('mailSave')}</button>
+                </div>
               </form>
               <div className="flex flex-wrap gap-2">
                 {provider ? (
