@@ -119,7 +119,18 @@ async function request(
 
   const text = await response.text();
   if (!response.ok) {
-    throw new WalletApiError(`${method} ${path} rejected (${response.status})`, response.status, text.slice(0, 800));
+    // Google's own reason (error.message in its JSON) makes a refused call fixable from the admin screen
+    let reason = '';
+    try {
+      reason = String((JSON.parse(text) as { error?: { message?: string } }).error?.message ?? '');
+    } catch {
+      reason = '';
+    }
+    throw new WalletApiError(
+      `${method} ${path} rejected (${response.status})${reason ? `: ${reason.slice(0, 200)}` : ''}`,
+      response.status,
+      text.slice(0, 800)
+    );
   }
   try {
     return text ? (JSON.parse(text) as Record<string, unknown>) : {};

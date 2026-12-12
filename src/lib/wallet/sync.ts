@@ -255,6 +255,19 @@ export async function updateWalletPass(cardId: string): Promise<SyncResult> {
   const objectId = objectIdFor(state.config.issuerId, cardId);
   const classId = classIdFor(state.config.issuerId, context.program.id);
 
+  // A card needs its program's class at Google first. A program saved before
+  // Wallet was set up has none yet, so it is made here on the card's first push.
+  const insertWithClass = async (body: Record<string, unknown>) => {
+    try {
+      await insertObject(state.config, body);
+    } catch (error) {
+      if (!(error instanceof WalletApiError && error.status === 404)) throw error;
+      const made = await syncProgramClass(context.card.merchant_id, context.program.id);
+      if (!made.ok) throw new Error(`class for ${context.program.id}: ${made.error ?? made.skipped ?? 'not made'}`);
+      await insertObject(state.config, body);
+    }
+  };
+
   try {
     if (context.card.wallet_object_id) {
       const patch = buildObjectPatch({ program: context.program, card: context.card, heroImageUrl: hero, hadHeroImage: false });
@@ -269,7 +282,7 @@ export async function updateWalletPass(cardId: string): Promise<SyncResult> {
             card: context.card,
             heroImageUrl: hero,
           });
-          await insertObject(state.config, body);
+          await insertWithClass(body);
         } else {
           throw error;
         }
@@ -282,7 +295,7 @@ export async function updateWalletPass(cardId: string): Promise<SyncResult> {
         card: context.card,
         heroImageUrl: hero,
       });
-      await insertObject(state.config, body);
+      await insertWithClass(body);
       await run('update cards set wallet_object_id = ? where id = ? and merchant_id = ?', [
         objectId,
         cardId,
