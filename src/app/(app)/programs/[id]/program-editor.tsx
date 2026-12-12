@@ -54,6 +54,7 @@ export function ProgramEditor({
   const [invoiceRequired, setInvoiceRequired] = useState(program.invoice_required);
   const [welcomePoints, setWelcomePoints] = useState(String(program.welcome_points ?? 0));
   const [joinEnabled, setJoinEnabled] = useState(program.join_enabled);
+  const [earnFromOrders, setEarnFromOrders] = useState(program.earn_from_orders);
   const [isActive, setIsActive] = useState(program.is_active);
   const [rows, setRows] = useState<RewardRow[]>(
     rewards.length > 0 ? rewards.map((row) => ({ title: row.title, cost: String(row.cost) })) : [{ title: '', cost: '' }]
@@ -408,6 +409,20 @@ export function ProgramEditor({
                 onChange={(event) => setJoinEnabled(event.target.checked)}
               />
               {t('joinEnabled')}
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="earn_from_orders"
+                data-testid="earn-from-orders"
+                className="mt-1"
+                checked={earnFromOrders}
+                onChange={(event) => setEarnFromOrders(event.target.checked)}
+              />
+              <span>
+                {t('earnFromOrders')}
+                <span className="block text-xs text-muted-foreground">{t('earnFromOrdersHint')}</span>
+              </span>
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input

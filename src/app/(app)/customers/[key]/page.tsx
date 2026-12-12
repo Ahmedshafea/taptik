@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
+import { ReverseButton } from '@/components/reverse-button';
 import { getCustomerProfile } from '@/lib/repo';
 import { featureBlockReason } from '@/lib/billing/entitlements';
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '@/lib/format';
@@ -16,8 +17,15 @@ export const dynamic = 'force-dynamic';
  * spent, and, when they are a loyalty member, their cards and every stamp,
  * point and reward with who gave it and where.
  */
-export default async function CustomerProfilePage({ params }: { params: Promise<{ key: string }> }) {
+export default async function CustomerProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ key: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const { key } = await params;
+  const { msg } = await searchParams;
   const { merchant } = await requireRole(['owner', 'manager']);
   const profile = await getCustomerProfile(merchant.id, key);
   if (!profile) notFound();
@@ -39,8 +47,15 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
     </div>
   );
 
+  const notice =
+    msg === 'reversed' ? ['border-emerald-200 bg-emerald-50 text-emerald-900', tLog('reversed')]
+    : msg === 'reversed_short' ? ['border-amber-300 bg-amber-50 text-amber-900', tLog('reversedShort')]
+    : msg === 'reverse_failed' ? ['border-red-200 bg-red-50 text-red-900', tLog('reverseFailed')]
+    : null;
+
   return (
     <div className="space-y-5">
+      {notice ? <p data-testid="reverse-msg" className={`rounded-lg border p-3 text-sm ${notice[0]}`}>{notice[1]}</p> : null}
       <div>
         <Link href="/customers" className="text-xs text-muted-foreground hover:underline">
           {t('back')}
@@ -186,6 +201,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
                         <TableCell className="text-xs text-muted-foreground">
                           {row.staff_name ?? '—'}
                           {row.branch_name ? ` · ${row.branch_name}` : ''}
+                          {row.reversible ? <div className="mt-1"><ReverseButton id={row.id} back={`/customers/${encodeURIComponent(key)}`} /></div> : null}
                         </TableCell>
                       </TableRow>
                     );

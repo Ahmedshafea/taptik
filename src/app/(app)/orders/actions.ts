@@ -6,6 +6,8 @@ import { BILL_RESULT_COOKIE } from './tables/bill-result';
 import { requireApp } from '@/lib/auth';
 import { closeTableBill, PAYMENT_METHODS, RepoError, resolveWaiterCall, setOrderStatus, type PaymentMethod } from '@/lib/repo';
 import type { OrderStatus } from '@/lib/types';
+import { earnFromOrder, reverseOrderEarn } from '@/lib/order-loyalty';
+import * as Sentry from '@sentry/nextjs';
 
 const STATUSES: OrderStatus[] = ['new', 'preparing', 'ready', 'served', 'cancelled'];
 
@@ -20,7 +22,17 @@ export async function setOrderStatusAction(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '');
   const status = String(formData.get('status') ?? '') as OrderStatus;
   if (id && STATUSES.includes(status)) {
-    await setOrderStatus(staff.merchant_id, id, status, branchScopeFor(staff));
+    const changed = await setOrderStatus(staff.merchant_id, id, status, branchScopeFor(staff));
+    // loyalty follows the order: served earns, cancelled takes the earn back.
+    // A loyalty failure must never undo or block the order's own change.
+    if (changed && (status === 'served' || status === 'cancelled')) {
+      try {
+        if (status === 'served') await earnFromOrder(staff.merchant_id, id, staff.id);
+        else await reverseOrderEarn(staff.merchant_id, id, staff.id);
+      } catch (error) {
+        Sentry.captureException(error, { tags: { where: 'order-loyalty', status } });
+      }
+    }
   }
   revalidatePath('/orders');
   revalidatePath('/dashboard');

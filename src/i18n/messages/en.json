@@ -1205,7 +1205,9 @@
     },
     "logoWarning": "Everything else was saved. The logo was not: {reason}",
     "everyOrder": "Stamp or points on every order, no time limit",
-    "everyOrderHint": "Untick to require a minimum gap between two operations on the same card. This stops repeated adds in a row."
+    "everyOrderHint": "Untick to require a minimum gap between two operations on the same card. This stops repeated adds in a row.",
+    "earnFromOrders": "Menu orders earn automatically",
+    "earnFromOrdersHint": "When an order is served, a customer whose phone has a card gets the stamp or points on their own. If the order is cancelled later, they are taken back."
   },
   "join": {
     "title": "Join the loyalty program",
@@ -1312,7 +1314,14 @@
     "branch": "Branch",
     "applyFilters": "Show",
     "exportPlan": "Export is not in your current plan.",
-    "exportBlocked": "Your subscription ended; export is paused until renewal."
+    "exportBlocked": "Your subscription ended; export is paused until renewal.",
+    "reverse": "Take back",
+    "reverseConfirm": "Sure? What this operation added will be taken off the customer.",
+    "reverseYes": "Yes, take it back",
+    "reversed": "Operation taken back.",
+    "reversedShort": "Taken back, but the customer had already spent part of it, so the balance stopped at zero and you got an alert.",
+    "reverseFailed": "This operation was already taken back or can't be.",
+    "reasonCol": "Note"
   },
   "alertsPage": {
     "title": "Alerts",
@@ -1948,7 +1957,12 @@
     "overShort": "On orders over {amount}",
     "anyOrderShort": "On any order",
     "giftShort": "Gift: {item}",
-    "capShort": "up to {max}"
+    "capShort": "up to {max}",
+    "loyaltyStamp": "You got {n, plural, one {a stamp} other {# stamps}} for this order",
+    "loyaltyStampsLeft": "{now} of {goal}, {left} to go for your reward",
+    "loyaltyRewardReady": "{now} of {goal}, your reward is ready, ask for it in store",
+    "loyaltyPoints": "You got {n} points for this order",
+    "loyaltyBalance": "Your balance is now {now} points"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",

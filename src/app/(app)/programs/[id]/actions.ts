@@ -74,6 +74,7 @@ export async function saveProgramAction(_prev: EditorState, formData: FormData):
       invoiceRequired: formData.get('invoice_required') === 'on',
       welcomePoints: int(formData.get('welcome_points'), 0, 0, 100_000),
       joinEnabled: formData.get('join_enabled') === 'on',
+      earnFromOrders: formData.get('earn_from_orders') === 'on',
       isActive: formData.get('is_active') === 'on',
     });
 

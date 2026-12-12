@@ -1644,3 +1644,140 @@ test.describe('customers from orders', () => {
     }
   });
 });
+
+test.describe('loyalty from menu orders', () => {
+  test('a served order earns once, shows on the guest page, and can be taken back', async ({ page }) => {
+    const stamp = Date.now();
+    const orderId = `e2e-earn-${stamp}`;
+    const token = `${stamp.toString(16)}`.padStart(32, 'e');
+    const setup = await withDb(async (db) => {
+      const row = (await db.query<{ merchant_id: string; branch_id: string }>(
+        `select s.merchant_id, s.branch_id from staff s join users u on u.id = s.user_id where u.email = $1`,
+        [DEMO.cashier]
+      )).rows[0]!;
+      const customer = (await db.query<{ phone: string; phone_key: string }>(
+        'select phone, phone_key from customers where merchant_id = $1 and full_name = $2',
+        [row.merchant_id, DEMO.customer]
+      )).rows[0]!;
+      const program = (await db.query<{ id: string; type: string }>(
+        'select id, type from programs where merchant_id = $1 and is_active = 1 order by created_at asc limit 1',
+        [row.merchant_id]
+      )).rows[0]!;
+      const card = (await db.query<{ id: string; points: number; stamps: number; balance: string }>(
+        `select c.id, c.points, c.stamps, c.balance from cards c join customers cu on cu.id = c.customer_id
+          where c.merchant_id = $1 and c.program_id = $2 and cu.phone_key = $3 order by c.created_at asc limit 1`,
+        [row.merchant_id, program.id, customer.phone_key]
+      )).rows[0]!;
+      const slug = (await db.query<{ slug: string }>('select menu_slug as slug from branches where id = $1', [row.branch_id])).rows[0]?.slug;
+      await db.query(
+        `insert into orders (id, merchant_id, branch_id, order_number, mode, customer_name, customer_phone, status, total, tracking_token, created_at, updated_at)
+         values ($1, $2, $3, $4, 'pickup', $5, $6, 'ready', 150, $7, now(), now())`,
+        [orderId, row.merchant_id, row.branch_id, 910000 + (stamp % 1000), DEMO.customer, customer.phone, token]
+      );
+      return { merchantId: row.merchant_id, program, card, slug };
+    });
+    const balance = async () =>
+      withDb(async (db) => (await db.query<{ points: number; stamps: number }>('select points, stamps from cards where id = $1', [setup.card.id])).rows[0]!);
+    const isStamps = setup.program.type === 'stamps';
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/orders');
+      const card = page.locator(`#order-${orderId}`);
+      await card.locator('form:has(input[name="status"][value="served"]) button').first().click();
+      await expect(card).toHaveCount(0);
+
+      // one earn for this order: a stamp, or 150 points
+      const earns = await withDb(async (db) =>
+        (await db.query<{ id: string; points: number; stamps: number }>(`select id, points, stamps from transactions where order_id = $1 and type = 'earn'`, [orderId])).rows
+      );
+      expect(earns).toHaveLength(1);
+      const after = await balance();
+      if (isStamps) expect(Number(after.stamps)).toBe(Number(setup.card.stamps) + 1);
+      else expect(Number(after.points)).toBe(Number(setup.card.points) + Number(earns[0]!.points));
+
+      // the guest sees it on their order page
+      if (setup.slug) {
+        await page.goto(`/m/${setup.slug}/order/${token}`);
+        await expect(page.getByTestId('order-loyalty')).toBeVisible();
+      }
+
+      // the log offers to take it back; two taps; then it is gone and the balance is back
+      await page.goto('/log');
+      const row = page.locator('tr', { hasText: `#${910000 + (stamp % 1000)}` }).first();
+      await expect(row).toBeVisible();
+      await row.getByTestId('reverse-open').click();
+      await row.getByTestId('reverse-confirm').click();
+      await expect(page.getByTestId('reverse-msg')).toBeVisible();
+      const back = await balance();
+      expect(Number(back.stamps)).toBe(Number(setup.card.stamps));
+      expect(Number(back.points)).toBe(Number(setup.card.points));
+      const refunds = await withDb(async (db) =>
+        (await db.query(`select id from transactions where reverses_id = $1`, [earns[0]!.id])).rows
+      );
+      expect(refunds).toHaveLength(1);
+    } finally {
+      await withDb(async (db) => {
+        await db.query(`delete from transactions where reverses_id in (select id from transactions where order_id = $1)`, [orderId]);
+        await db.query(`delete from transactions where order_id = $1`, [orderId]);
+        await db.query(`delete from orders where id = $1`, [orderId]);
+        await db.query(`update cards set points = $2, stamps = $3, balance = $4 where id = $1`, [setup.card.id, setup.card.points, setup.card.stamps, setup.card.balance]);
+      });
+    }
+  });
+
+  test('a reversal never drives the balance below zero and alerts the owner', async ({ page }) => {
+    const stamp = Date.now();
+    const orderId = `e2e-short-${stamp}`;
+    const { merchantId, cardId, saved } = await withDb(async (db) => {
+      const row = (await db.query<{ merchant_id: string; branch_id: string }>(
+        `select s.merchant_id, s.branch_id from staff s join users u on u.id = s.user_id where u.email = $1`,
+        [DEMO.cashier]
+      )).rows[0]!;
+      const customer = (await db.query<{ phone: string }>('select phone from customers where merchant_id = $1 and full_name = $2', [row.merchant_id, DEMO.customer])).rows[0]!;
+      await db.query(
+        `insert into orders (id, merchant_id, branch_id, order_number, mode, customer_name, customer_phone, status, total, tracking_token, created_at, updated_at)
+         values ($1, $2, $3, $4, 'pickup', $5, $6, 'served', 90, $7, now(), now())`,
+        [orderId, row.merchant_id, row.branch_id, 920000 + (stamp % 1000), DEMO.customer, customer.phone, `e2e-short-${stamp}`]
+      );
+      const c = (await db.query<{ id: string; points: number; stamps: number; balance: string }>(
+        `select c.id, c.points, c.stamps, c.balance from cards c join customers cu on cu.id = c.customer_id
+          join programs p on p.id = c.program_id and p.is_active = 1
+         where cu.full_name = $1 and c.merchant_id = $2 order by p.created_at asc limit 1`,
+        [DEMO.customer, row.merchant_id]
+      )).rows[0]!;
+      return { merchantId: row.merchant_id, cardId: c.id, saved: c };
+    });
+    try {
+      await withDb(async (db) => {
+        await db.query(
+          `insert into transactions (id, merchant_id, card_id, type, amount, points, stamps, note, order_id, created_at, points_after, stamps_after)
+           values ($1, $2, $3, 'earn', 90, 90, 1, $5, $4, now(), 0, 0)`,
+          [`e2e-tx-${stamp}`, merchantId, cardId, orderId, `e2e-short-${stamp}`]
+        );
+        // the customer already spent it all
+        await db.query('update cards set points = 0, stamps = 0 where id = $1', [cardId]);
+      });
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/log');
+      const row = page.locator('tr', { hasText: `e2e-short-${stamp}` }).first();
+      await row.getByTestId('reverse-open').click();
+      await row.getByTestId('reverse-confirm').click();
+      await expect(page.getByTestId('reverse-msg')).toBeVisible();
+      const now = await withDb(async (db) => (await db.query<{ points: number; stamps: number }>('select points, stamps from cards where id = $1', [cardId])).rows[0]!);
+      expect(Number(now.points)).toBe(0);
+      expect(Number(now.stamps)).toBe(0);
+      const alerts = await withDb(async (db) => (await db.query('select id from alerts where dedupe_key = $1', [`refund-shortfall:e2e-tx-${stamp}`])).rows);
+      expect(alerts).toHaveLength(1);
+      // a second take-back is refused: no button left on that row
+      await page.goto('/log');
+      await expect(page.locator('tr', { hasText: `e2e-short-${stamp}` }).first().getByTestId('reverse-open')).toHaveCount(0);
+    } finally {
+      await withDb(async (db) => {
+        await db.query(`delete from transactions where reverses_id = $1 or id = $1`, [`e2e-tx-${stamp}`]);
+        await db.query(`delete from orders where id = $1`, [orderId]);
+        await db.query(`delete from alerts where dedupe_key = $1`, [`refund-shortfall:e2e-tx-${stamp}`]);
+        await db.query(`update cards set points = $2, stamps = $3, balance = $4 where id = $1`, [cardId, saved.points, saved.stamps, saved.balance]);
+      });
+    }
+  });
+});

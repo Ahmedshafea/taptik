@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { featureBlockReason } from '@/lib/billing/entitlements';
 import { PlanLocked } from '@/components/plan-locked';
+import { ReverseButton } from '@/components/reverse-button';
 
 export const dynamic = 'force-dynamic';
 const SHOW = 200;
@@ -36,6 +37,7 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
   if (filters.from) query.set('from', filters.from);
   if (filters.to) query.set('to', filters.to);
   if (filters.result) query.set('result', filters.result);
+  const back = `/log${query.toString() ? `?${query.toString()}` : ''}`;
   const exportHref = `/log/export${query.toString() ? `?${query.toString()}` : ''}`;
   const selectClass = 'mt-1 block h-9 rounded-md border bg-background px-2 text-sm text-foreground';
   const typeLabel = (type: string) => {
@@ -49,6 +51,9 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
         <h1 className="page-title">{t('title')}</h1>
         <p className="page-subtitle">{t('subtitle')}</p>
       </div>
+      {sp.msg === 'reversed' ? <p data-testid="reverse-msg" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{t('reversed')}</p> : null}
+      {sp.msg === 'reversed_short' ? <p data-testid="reverse-msg" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t('reversedShort')}</p> : null}
+      {sp.msg === 'reverse_failed' ? <p data-testid="reverse-msg" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">{t('reverseFailed')}</p> : null}
       {sp.msg === 'plan_feature' ? <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t('exportPlan')}</p> : null}
       {sp.msg === 'subscription_blocked' ? <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">{t('exportBlocked')}</p> : null}
 
@@ -135,6 +140,8 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
                     ) : null}
                   </div>
                   {r.reason ? <p className="mt-1 text-xs text-red-700">{tErrors(r.reason as never)}</p> : null}
+                  {r.note ? <p className="mt-1 text-xs text-muted-foreground">{r.note}</p> : null}
+                  {r.reversible ? <div className="mt-1"><ReverseButton id={r.id} back={back} /></div> : null}
                 </li>
               ))}
             </ul>
@@ -148,7 +155,8 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
                   <TableHead>{t('customer')}</TableHead>
                   <TableHead>{t('amount')}</TableHead>
                   <TableHead>{t('stamps')}/{t('points')}</TableHead>
-                  <TableHead>{t('reason')}</TableHead>
+                  <TableHead>{t('reasonCol')}</TableHead>
+                  <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -174,8 +182,11 @@ export default async function LogPage({ searchParams }: { searchParams: Promise<
                     <TableCell dir="ltr" className="num text-xs">
                       {r.stamps ? `${r.stamps > 0 ? '+' : ''}${r.stamps}` : r.points ? `${r.points > 0 ? '+' : ''}${r.points}` : '—'}
                     </TableCell>
-                    <TableCell className="text-xs text-red-700">
-                      {r.reason ? tErrors(r.reason as never) : ''}
+                    <TableCell className="text-xs">
+                      {r.reason ? <span className="text-red-700">{tErrors(r.reason as never)}</span> : <span className="text-muted-foreground">{r.note ?? ''}</span>}
+                    </TableCell>
+                    <TableCell data-testid={r.reversible ? 'log-reversible' : undefined}>
+                      {r.reversible ? <ReverseButton id={r.id} back={back} /> : null}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -108,6 +108,7 @@ export function mapProgram(row: Record<string, unknown>): Program {
     invoice_required: bool(row.invoice_required),
     welcome_points: Number(row.welcome_points ?? 0),
     join_enabled: bool(row.join_enabled),
+    earn_from_orders: row.earn_from_orders === undefined || row.earn_from_orders === null ? true : bool(row.earn_from_orders),
     is_active: bool(row.is_active),
     created_at: String(row.created_at ?? ''),
     updated_at: String(row.updated_at ?? ''),

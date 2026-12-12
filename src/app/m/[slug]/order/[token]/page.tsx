@@ -13,6 +13,7 @@ import { formatMoney } from '@/lib/format';
 import { merchantTimeZone } from '@/lib/timezone';
 import { LiveRefresh } from '@/components/live-refresh';
 import { ClearCart } from './clear-cart';
+import { getOrderLoyalty } from '@/lib/order-loyalty';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,7 @@ export default async function OrderStatusPage({
   const order = await getPublicOrder(slug, token);
   if (!order) notFound();
   const myRating = await getOrderRating(order.id);
+  const loyalty = order.status === 'served' ? await getOrderLoyalty(order.merchant_id, order.id) : null;
 
   const menu = await getPublicMenu(slug);
   const theme = themeById(await getMerchantTheme(order.merchant_id));
@@ -243,6 +245,30 @@ export default async function OrderStatusPage({
         <p className="mt-2 text-[11px]" style={{ color: theme.menu.muted }}>
           {order.mode === 'delivery' ? t('payOnDelivery') : t('payAtCounter')}
         </p>
+
+        {loyalty ? (
+          <div
+            data-testid="order-loyalty"
+            className="no-print mt-4 flex items-start gap-2 rounded-xl p-3 text-sm"
+            style={{ backgroundColor: `${brand}14`, color: theme.menu.fg }}
+          >
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0" style={{ color: brand }} />
+            <div>
+              <p className="font-bold">
+                {loyalty.kind === 'stamps' ? t('loyaltyStamp', { n: loyalty.added }) : t('loyaltyPoints', { n: loyalty.added })}
+              </p>
+              <p className="mt-0.5 text-xs" style={{ color: theme.menu.muted }}>
+                {loyalty.kind === 'points'
+                  ? t('loyaltyBalance', { now: loyalty.now })
+                  : loyalty.goal && loyalty.now >= loyalty.goal
+                    ? t('loyaltyRewardReady', { now: loyalty.now, goal: loyalty.goal })
+                    : loyalty.goal
+                      ? t('loyaltyStampsLeft', { now: loyalty.now, goal: loyalty.goal, left: loyalty.goal - loyalty.now })
+                      : null}
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         {status === 'ready' || status === 'served' ? (
           <div className="no-print mt-4 rounded-xl border p-3 text-center" style={{ borderColor: theme.menu.border }}>

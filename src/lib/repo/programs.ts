@@ -37,6 +37,7 @@ export interface ProgramInput {
   welcomePoints: number;
   joinEnabled: boolean;
   isActive: boolean;
+  earnFromOrders?: boolean;
 }
 
 export interface ProgramWithStats extends Program {
@@ -111,7 +112,7 @@ export async function updateProgram(merchantId: string, programId: string, input
     `update programs set name = ?, type = ?, reward_title = ?, reward_description = ?, stamps_required = ?,
                          currency_per_point = ?, points_per_currency = ?, reward_cost_points = ?, terms = ?,
                          background_color = ?, text_color = ?, min_minutes_between_stamps = ?, max_invoice_amount = ?,
-                         invoice_required = ?, welcome_points = ?, join_enabled = ?, is_active = ?, updated_at = ?
+                         invoice_required = ?, welcome_points = ?, join_enabled = ?, earn_from_orders = ?, is_active = ?, updated_at = ?
      where id = ? and merchant_id = ?`,
     [
       input.name,
@@ -130,6 +131,7 @@ export async function updateProgram(merchantId: string, programId: string, input
       input.invoiceRequired ? 1 : 0,
       input.welcomePoints,
       input.joinEnabled ? 1 : 0,
+      input.earnFromOrders === false ? 0 : 1,
       input.isActive ? 1 : 0,
       ts(),
       programId,

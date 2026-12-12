@@ -243,6 +243,10 @@ export interface LogRow {
   stamps: number;
   invoice: string | null;
   reason: string | null;
+  /** The operation's own note, e.g. "طلب #12". */
+  note?: string | null;
+  /** An earn that has not been taken back yet. */
+  reversible?: boolean;
 }
 
 export function parseLogFilters(sp: Record<string, string | undefined>): LogFilters {
@@ -266,6 +270,7 @@ export async function listLog(merchantId: string, timeZone: string, f: LogFilter
   if (f.result !== 'rejected') {
     const tx = await all<Record<string, unknown>>(
       `select t.id, t.created_at, t.type, t.amount, t.points, t.stamps, t.invoice_number, t.note,
+              (t.type = 'earn' and not exists (select 1 from transactions r where r.reverses_id = t.id)) as reversible,
               s.full_name as staff_name, s.email as staff_email, b.name as branch_name,
               cu.full_name as customer_name, c.card_number
        from transactions t
@@ -293,6 +298,8 @@ export async function listLog(merchantId: string, timeZone: string, f: LogFilter
         stamps: Number(r.stamps ?? 0),
         invoice: (r.invoice_number as string) ?? null,
         reason: null,
+        note: (r.note as string) ?? null,
+        reversible: r.reversible === true || r.reversible === 1,
       });
     }
   }

@@ -84,6 +84,8 @@ export interface Program {
   invoice_required: boolean;
   welcome_points: number;
   join_enabled: boolean;
+  /** Served menu orders earn on the guest's card. */
+  earn_from_orders: boolean;
   is_active: boolean;
   created_at: string;
   updated_at: string;

@@ -114,6 +114,7 @@ export interface CustomerProfile {
     points_after: number | null;
     stamps_after: number | null;
     program_type: string;
+    reversible: boolean;
   }[];
 }
 
@@ -162,7 +163,9 @@ export async function getCustomerProfile(merchantId: string, key: string): Promi
   const activity = memberId
     ? await all<Record<string, unknown>>(
         `select t.id, t.created_at, t.type, t.points, t.stamps, t.amount, t.note, t.invoice_number,
-                t.points_after, t.stamps_after, s.full_name as staff_name, b.name as branch_name, p.type as program_type
+                t.points_after, t.stamps_after,
+                (t.type = 'earn' and not exists (select 1 from transactions r where r.reverses_id = t.id)) as reversible,
+                s.full_name as staff_name, b.name as branch_name, p.type as program_type
            from transactions t
            join cards c on c.id = t.card_id and c.merchant_id = t.merchant_id
            left join programs p on p.id = c.program_id and p.merchant_id = c.merchant_id
@@ -239,6 +242,7 @@ export async function getCustomerProfile(merchantId: string, key: string): Promi
       points_after: row.points_after === null || row.points_after === undefined ? null : Number(row.points_after),
       stamps_after: row.stamps_after === null || row.stamps_after === undefined ? null : Number(row.stamps_after),
       program_type: String(row.program_type ?? 'points'),
+      reversible: row.reversible === true || row.reversible === 1,
     })),
   };
 }
