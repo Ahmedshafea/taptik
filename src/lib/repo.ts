@@ -8,6 +8,7 @@
  */
 export * from './repo/core';
 export * from './repo/users';
+export * from './repo/customer-profile';
 export * from './repo/merchants';
 export * from './repo/branches';
 export * from './repo/programs';

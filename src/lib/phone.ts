@@ -63,3 +63,20 @@ export function isValidPhone(country: string | null | undefined, input: string):
   if (digits.startsWith('00') && rule.dial) digits = digits.slice(2 + rule.dial.length);
   return rule.pattern.test(digits);
 }
+
+/**
+ * The same number however it was typed, as the shop's own local form: the key
+ * orders and loyalty customers are matched on. Mirrors public.phone_key() in
+ * db/postgres/0033, which keeps the stored copies.
+ */
+export function phoneKey(country: string | null | undefined, input: string | null | undefined): string | null {
+  const digits = phoneDigits(input ?? '');
+  if (!digits) return null;
+  const rule = phoneRule(country);
+  if (rule.dial && digits.startsWith(rule.dial) && !rule.pattern.test(digits)) {
+    const local = digits.slice(rule.dial.length);
+    if (rule.pattern.test(local)) return local;
+    if (rule.pattern.test(`0${local}`)) return `0${local}`;
+  }
+  return digits;
+}

@@ -152,6 +152,7 @@ export interface CustomerRow {
   id: string;
   full_name: string;
   phone: string;
+  phone_key: string | null;
   created_at: string;
   visits: number;
   last_visit: string | null;
@@ -169,7 +170,7 @@ export async function listCustomerRows(
   const cutoff = new Date((opts.now ?? new Date()).getTime() - 30 * 86400000).toISOString();
   const like = `%${opts.term.trim()}%`;
   const rows = await all<Record<string, unknown>>(
-    `select cu.id, cu.full_name, cu.phone, cu.created_at,
+    `select cu.id, cu.full_name, cu.phone, cu.phone_key, cu.created_at,
             (select count(*) from transactions t join cards c on c.id = t.card_id and c.merchant_id = t.merchant_id
               where c.customer_id = cu.id and c.merchant_id = cu.merchant_id and t.type = 'earn') as visits,
             (select max(t.created_at) from transactions t join cards c on c.id = t.card_id and c.merchant_id = t.merchant_id
@@ -191,6 +192,7 @@ export async function listCustomerRows(
     id: String(r.id),
     full_name: String(r.full_name),
     phone: String(r.phone),
+    phone_key: (r.phone_key as string) ?? null,
     created_at: String(r.created_at),
     visits: Number(r.visits ?? 0),
     last_visit: (r.last_visit as string) ?? null,

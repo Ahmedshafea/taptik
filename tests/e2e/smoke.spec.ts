@@ -1578,3 +1578,69 @@ test.describe('sign in with Google', () => {
     }
   });
 });
+
+test.describe('customers from orders', () => {
+  test('orders are matched to the person by phone however it was typed, with a page per customer', async ({ page }) => {
+    const stamp = Date.now();
+    const { merchantId, branchId, member } = await withDb(async (db) => {
+      const row = (await db.query<{ merchant_id: string; branch_id: string }>(
+        `select s.merchant_id, s.branch_id from staff s join users u on u.id = s.user_id where u.email = $1`,
+        [DEMO.cashier]
+      )).rows[0]!;
+      const customer = (await db.query<{ phone: string; phone_key: string }>(
+        'select phone, phone_key from customers where merchant_id = $1 and full_name = $2',
+        [row.merchant_id, DEMO.customer]
+      )).rows[0]!;
+      return { merchantId: row.merchant_id, branchId: row.branch_id, member: customer };
+    });
+    // the member's number written two other ways, and a guest who never joined
+    const digits = member.phone.replace(/\D/g, '');
+    const dial = (await withDb(async (db) => (await db.query<{ country: string }>('select country from merchants where id = $1', [merchantId])).rows[0]!.country)) === 'EG' ? '20' : '966';
+    const spaced = `+${dial}${digits.slice(1)}`.replace(/(\d{3})(?=\d)/g, '$1 ');
+    const guestPhone = `0109${String(stamp).slice(-7)}`;
+    const ids: string[] = [];
+    await withDb(async (db) => {
+      const add = async (phone: string, name: string, status: string, total: number, n: number) => {
+        const id = `e2e-order-${stamp}-${n}`;
+        ids.push(id);
+        await db.query(
+          `insert into orders (id, merchant_id, branch_id, order_number, mode, table_label, customer_name, customer_phone, status, total, tracking_token, created_at, updated_at)
+           values ($1, $2, $3, $4, 'dine_in', '3', $5, $6, $7, $8, $9, $10, $10)`,
+          [id, merchantId, branchId, 900000 + n, name, phone, status, total, `e2e-${stamp}-${n}`, new Date(Date.now() - n * 60_000).toISOString()]
+        );
+      };
+      await add(member.phone, DEMO.customer, 'served', 120, 1);
+      await add(spaced, DEMO.customer, 'served', 80, 2);
+      await add(member.phone, DEMO.customer, 'cancelled', 999, 3);
+      await add(guestPhone, `ضيف ${stamp}`, 'served', 55, 4);
+    });
+    try {
+      const keys = await withDb(async (db) => (await db.query<{ customer_key: string }>('select customer_key from orders where id = any($1)', [ids])).rows);
+      expect(new Set(keys.map((row) => row.customer_key)).size).toBe(2);
+
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/customers');
+      await expect(page.getByTestId('customer-tabs')).toBeVisible();
+      await expect(page.getByTestId('customer-row').filter({ hasText: `ضيف ${stamp}` })).toBeVisible();
+
+      // the member: both orders under one person, the cancelled one not counted as spent
+      await page.getByTestId('customer-row').filter({ hasText: DEMO.customer }).getByRole('link').first().click();
+      await page.waitForURL(new RegExp(`/customers/${member.phone_key}`));
+      await expect(page.getByTestId('stat-orders')).toContainText('2');
+      await expect(page.getByTestId('stat-spent')).toContainText('200');
+      await expect(page.getByTestId('customer-order')).toHaveCount(3);
+      await expect(page.getByTestId('customer-card').first()).toBeVisible();
+
+      // the guest who never joined has a page too, with no loyalty card
+      await page.goto(`/customers/${guestPhone}`);
+      await expect(page.getByTestId('stat-orders')).toContainText('1');
+      await expect(page.getByTestId('customer-card')).toHaveCount(0);
+
+      // the members tab still lists loyalty members with their balances
+      await page.goto('/customers?tab=members');
+      await expect(page.getByTestId('customer-filters')).toBeVisible();
+    } finally {
+      await withDb((db) => db.query('delete from orders where id = any($1)', [ids]));
+    }
+  });
+});
