@@ -1,6 +1,6 @@
 import { all, newId, one, run } from '../db';
 import type { MenuOffer } from '../offers';
-import { RepoError, ts } from './core';
+import { ownMenuIds, RepoError, ts } from './core';
 
 export interface OfferRow extends MenuOffer {
   is_active: boolean;
@@ -65,17 +65,11 @@ export async function activeOffers(merchantId: string): Promise<MenuOffer[]> {
 async function saveTargets(merchantId: string, offerId: string, input: OfferInput) {
   await run('delete from offer_targets where offer_id = ? and merchant_id = ?', [offerId, merchantId]);
   if (input.scope === 'sections' && input.section_ids.length) {
-    const ids = (await all<{ id: string }>(
-      `select id from menu_sections where merchant_id = ? and id in (${input.section_ids.map(() => '?').join(',')})`,
-      [merchantId, ...input.section_ids]
-    )).map((row) => row.id);
+    const ids = await ownMenuIds(merchantId, 'menu_sections', input.section_ids);
     for (const id of ids) await run('insert into offer_targets (id, merchant_id, offer_id, item_id, section_id) values (?, ?, ?, null, ?)', [newId(), merchantId, offerId, id]);
   }
   if (input.scope === 'items' && input.item_ids.length) {
-    const ids = (await all<{ id: string }>(
-      `select id from menu_items where merchant_id = ? and id in (${input.item_ids.map(() => '?').join(',')})`,
-      [merchantId, ...input.item_ids]
-    )).map((row) => row.id);
+    const ids = await ownMenuIds(merchantId, 'menu_items', input.item_ids);
     for (const id of ids) await run('insert into offer_targets (id, merchant_id, offer_id, item_id, section_id) values (?, ?, ?, ?, null)', [newId(), merchantId, offerId, id]);
   }
 }

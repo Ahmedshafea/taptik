@@ -1,4 +1,4 @@
-import { nowIso } from '../db';
+import { all, nowIso } from '../db';
 import type { Branch, Card, Customer, Merchant, Program, ProgramReward, Role, Staff } from '../types';
 
 /**
@@ -162,4 +162,19 @@ export function mapCard(row: Record<string, unknown>): Card {
     expires_at: (row.expires_at as string) ?? null,
     last_visit_at: (row.last_visit_at as string) ?? null,
   };
+}
+
+/**
+ * The ids, of those given, that are this shop's own sections or items: what a
+ * form may link an offer or an add-on group to. Unknown ids and another shop's
+ * are dropped, in the order they were given.
+ */
+export async function ownMenuIds(merchantId: string, table: 'menu_sections' | 'menu_items', ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const rows = await all<{ id: string }>(
+    `select id from ${table} where merchant_id = ? and id in (${ids.map(() => '?').join(',')})`,
+    [merchantId, ...ids]
+  );
+  const own = new Set(rows.map((row) => row.id));
+  return ids.filter((id, index) => own.has(id) && ids.indexOf(id) === index);
 }

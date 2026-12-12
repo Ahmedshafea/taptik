@@ -1,6 +1,6 @@
 import { all, newId, one, run } from '../db';
 import type { MenuOptionGroup } from '../types';
-import { RepoError, ts } from './core';
+import { ownMenuIds, RepoError, ts } from './core';
 
 /**
  * The add-ons library: a group made once (say "sandwich extras": tahini +5,
@@ -147,12 +147,8 @@ export async function deleteAddonOption(merchantId: string, optionId: string): P
 /** Replaces where a group shows: the items and the sections ticked, only the shop's own. */
 export async function setAddonLinks(merchantId: string, groupId: string, itemIds: string[], sectionIds: string[]): Promise<void> {
   await ownGroup(merchantId, groupId);
-  const items = itemIds.length
-    ? (await all<{ id: string }>(`select id from menu_items where merchant_id = ? and id in (${itemIds.map(() => '?').join(',')})`, [merchantId, ...itemIds])).map((row) => row.id)
-    : [];
-  const sections = sectionIds.length
-    ? (await all<{ id: string }>(`select id from menu_sections where merchant_id = ? and id in (${sectionIds.map(() => '?').join(',')})`, [merchantId, ...sectionIds])).map((row) => row.id)
-    : [];
+  const items = await ownMenuIds(merchantId, 'menu_items', itemIds);
+  const sections = await ownMenuIds(merchantId, 'menu_sections', sectionIds);
   await run('delete from addon_links where group_id = ? and merchant_id = ?', [groupId, merchantId]);
   for (const itemId of items) {
     await run('insert into addon_links (id, merchant_id, group_id, item_id, section_id) values (?, ?, ?, ?, null)', [newId(), merchantId, groupId, itemId]);

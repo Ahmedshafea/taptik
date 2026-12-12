@@ -1,6 +1,6 @@
 import { all, newId, one, run } from '../db';
 import type { OrderMode, OrderOffer, OrderOfferType } from '../order-offers';
-import { RepoError, ts } from './core';
+import { ownMenuIds, RepoError, ts } from './core';
 
 export interface OrderOfferRow extends OrderOffer {
   is_active: boolean;
@@ -89,12 +89,8 @@ export async function activeOrderOffers(merchantId: string): Promise<OrderOffer[
 async function quantityColumns(merchantId: string, input: OrderOfferInput) {
   const quantity = input.type === 'buy_x_get_y' || input.type === 'bundle_price';
   if (!quantity) return [null, null, null, null, 0, null, null] as const;
-  const sections = input.target_sections?.length
-    ? (await all<{ id: string }>(`select id from menu_sections where merchant_id = ? and id in (${input.target_sections.map(() => '?').join(',')})`, [merchantId, ...input.target_sections])).map((row) => row.id)
-    : [];
-  const items = input.target_items?.length
-    ? (await all<{ id: string }>(`select id from menu_items where merchant_id = ? and id in (${input.target_items.map(() => '?').join(',')})`, [merchantId, ...input.target_items])).map((row) => row.id)
-    : [];
+  const sections = await ownMenuIds(merchantId, 'menu_sections', input.target_sections ?? []);
+  const items = await ownMenuIds(merchantId, 'menu_items', input.target_items ?? []);
   return [
     input.type === 'buy_x_get_y' ? input.buy_qty ?? 1 : null,
     input.type === 'buy_x_get_y' ? input.get_qty ?? 1 : null,
