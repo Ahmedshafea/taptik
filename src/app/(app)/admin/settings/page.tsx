@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { WalletPanel } from '../wallet-panel';
 import { AddSettingForm, SettingRow } from '../setting-row';
 import { mailProvider } from '@/lib/email';
-import { saveContactAction, saveMailAction, savePaymentDetailsAction, savePaymobAction, saveSubscriptionRulesAction, testMailAction } from '../actions';
+import { saveContactAction, saveGoogleAction, saveMailAction, savePaymentDetailsAction, savePaymobAction, saveSubscriptionRulesAction, testMailAction } from '../actions';
 import { getPaymobConfig } from '@/lib/billing/paymob';
 import { publicBase } from '@/lib/billing/service';
 import { CopyButton } from '@/components/copy-button';
@@ -21,6 +21,7 @@ import { BrandForm } from '../brand/brand-form';
 import { SecurityPanel } from './security-panel';
 import { qrSvg } from '@/lib/qr-svg';
 import { otpauthUrl } from '@/lib/totp';
+import { googleRedirectUri } from '@/lib/google-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +31,7 @@ type Tab = (typeof TABS)[number];
 export default async function AdminSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; mail?: string; rules?: string; pay?: string; sec?: string; contact?: string; paymob?: string }>;
+  searchParams: Promise<{ tab?: string; mail?: string; google?: string; rules?: string; pay?: string; sec?: string; contact?: string; paymob?: string }>;
 }) {
   const { user, staff } = await requirePlatformAdmin();
   const full = staff.admin_role === 'full';
@@ -42,7 +43,7 @@ export default async function AdminSettingsPage({
   const t = await getTranslations('admin');
 
   const PAYMOB_CARD_KEYS = ['paymob_api_key', 'paymob_secret_key', 'paymob_public_key', 'paymob_hmac_secret', 'paymob_integration_id', 'paymob_wallet_integration_id'];
-  const ownCards: string[] = ['smtp_user', 'smtp_pass', 'smtp_host', 'smtp_port', 'smtp_from', 'smtp_reply_to', 'support_whatsapp', 'signup_notify_email', 'landing_content', ...Object.values(BILLING_KEYS), ...PAYMOB_CARD_KEYS];
+  const ownCards: string[] = ['google_client_id', 'google_client_secret', 'smtp_user', 'smtp_pass', 'smtp_host', 'smtp_port', 'smtp_from', 'smtp_reply_to', 'support_whatsapp', 'signup_notify_email', 'landing_content', ...Object.values(BILLING_KEYS), ...PAYMOB_CARD_KEYS];
   const settings = (await listPlatformSettings()).filter((setting) => !ownCards.includes(setting.key));
   const rules = await getBillingConfig();
   const provider = await mailProvider();
@@ -60,6 +61,11 @@ export default async function AdminSettingsPage({
       : null;
 
   const totp = tab === 'security' ? await getUserTotp(user.id) : null;
+  const googleId = tab === 'security' ? ((await getPlatformSetting('google_client_id')) ?? '') : '';
+  const googleHasSecret = tab === 'security' ? Boolean(await getPlatformSetting('google_client_secret')) : false;
+  const googleMessage = ['saved', 'removed', 'bad'].includes(String(sp.google ?? ''))
+    ? t(`google_${sp.google}` as never)
+    : null;
   const scanning = Boolean(totp && !totp.enabled && totp.secret);
   const admins = tab === 'security' && full ? await listPlatformAdmins() : [];
   const product = tab === 'identity' ? await getProduct() : null;
@@ -359,6 +365,45 @@ export default async function AdminSettingsPage({
             </Card>
           ) : null}
         </>
+      ) : null}
+
+      {tab === 'security' && full ? (
+        <Card id="google" data-testid="google-card">
+          <CardHeader>
+            <CardTitle className="text-base">{t('googleTitle')}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p data-testid="google-status" className={googleId && googleHasSecret ? 'text-emerald-700' : 'text-amber-700'}>
+              {googleId && googleHasSecret ? t('googleOn') : t('googleOff')}
+            </p>
+            {googleMessage ? <p className={sp.google === 'bad' ? 'error-text' : 'text-emerald-700'}>{googleMessage}</p> : null}
+            <p className="hint-text">{t('googleHelp')}</p>
+            <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2">
+              <span className="text-xs font-medium">{t('googleRedirect')}</span>
+              <code dir="ltr" className="break-all text-xs" data-testid="google-redirect">{googleRedirectUri()}</code>
+              <CopyButton value={googleRedirectUri()} />
+            </div>
+            <form action={saveGoogleAction} className="grid gap-2 sm:grid-cols-2">
+              <label className="field flex flex-col">
+                <span className="text-xs font-medium">Client ID</span>
+                <input name="google_client_id" dir="ltr" defaultValue={googleId} required placeholder="….apps.googleusercontent.com" className="h-9 rounded-md border bg-background px-3 text-sm" />
+              </label>
+              <label className="field flex flex-col">
+                <span className="text-xs font-medium">Client secret</span>
+                <input name="google_client_secret" type="password" dir="ltr" autoComplete="new-password" placeholder={googleHasSecret ? t('mailKeep') : 'GOCSPX-…'} className="h-9 rounded-md border bg-background px-3 text-sm" />
+              </label>
+              <div className="flex flex-wrap gap-2 sm:col-span-2">
+                <button type="submit" className="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground">{t('mailSave')}</button>
+              </div>
+            </form>
+            {googleId ? (
+              <form action={saveGoogleAction}>
+                <input type="hidden" name="remove" value="1" />
+                <button type="submit" className="h-8 rounded-md border px-3 text-xs font-medium text-destructive hover:bg-destructive/10">{t('googleRemove')}</button>
+              </form>
+            ) : null}
+          </CardContent>
+        </Card>
       ) : null}
 
       {tab === 'security' && totp ? (

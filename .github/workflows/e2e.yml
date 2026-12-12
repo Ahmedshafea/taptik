@@ -73,6 +73,9 @@ jobs:
           SETTINGS_ENCRYPTION_KEY: e2e-only-settings-encryption-key-0123456789
           # turns on /api/health/scope, the check that the shop scope really applies
           E2E_SCOPE_PROBE: '1'
+          # Google sign-in talks to a stand-in server the tests start (see "sign in with Google")
+          GOOGLE_AUTH_URL: http://localhost:3999/auth
+          GOOGLE_TOKEN_URL: http://localhost:3999/token
         run: |
           nohup npm start > /tmp/app.log 2>&1 &
           for i in $(seq 1 60); do

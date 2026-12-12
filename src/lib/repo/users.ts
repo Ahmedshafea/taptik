@@ -9,6 +9,16 @@ export async function findUserByEmail(email: string): Promise<UserRecord | null>
   return one<UserRecord>('select * from users where lower(email) = lower(?)', [email.trim()]);
 }
 
+/** The account opened with this Google id before, if any. */
+export async function findUserByGoogleSub(sub: string): Promise<UserRecord | null> {
+  return one<UserRecord>('select * from users where google_sub = ?', [sub]);
+}
+
+/** Links a Google id to an account (first Google sign-in of an existing account). */
+export async function linkGoogleAccount(userId: string, sub: string): Promise<void> {
+  await run('update users set google_sub = ? where id = ? and google_sub is null', [sub, userId]);
+}
+
 export async function findUserById(id: string): Promise<UserRecord | null> {
   return one<UserRecord>('select * from users where id = ?', [id]);
 }

@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { currentUser, homeForStaff } from '@/lib/auth';
 import { getStaffByUserId } from '@/lib/repo';
 import LoginForm from './login-form';
+import { GoogleButton } from '@/components/google-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {reset === '1' ? (
         <p className="rounded-md bg-emerald-50 px-3 py-2 text-center text-sm text-emerald-800">{t('resetDone')}</p>
       ) : null}
+
+      <GoogleButton next={next} />
 
       <LoginForm error={error ?? null} next={next} wait={Math.max(1, Math.min(60, Number(wait) || 15))} />
 

@@ -5,11 +5,21 @@ import { getInviteByToken } from '@/lib/repo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import AcceptInviteForm from './accept-invite-form';
+import { GoogleButton } from '@/components/google-button';
 
 export const dynamic = 'force-dynamic';
 
-export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
+export default async function InvitePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { token } = await params;
+  const { error } = await searchParams;
+  const tAuth = await getTranslations('auth');
+  const tErrors = await getTranslations('errors');
   const t = await getTranslations('invite');
   const tRoles = await getTranslations('roles');
 
@@ -53,6 +63,14 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
         <p className="text-sm text-muted-foreground">{t('joinedTo', { merchant: invite.merchant_name })}</p>
         <p className="text-xs text-muted-foreground">{t('role', { role: roleLabel })}</p>
       </div>
+
+      {error ? (
+        <p className="error-text text-center" data-testid="invite-error">
+          {error === 'google_mismatch' ? tAuth('googleError.mismatch', { email: invite.email }) : tErrors(error as never)}
+        </p>
+      ) : null}
+
+      {user ? null : <GoogleButton invite={token} />}
 
       <AcceptInviteForm
         token={token}

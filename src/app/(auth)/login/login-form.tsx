@@ -24,7 +24,9 @@ export default function LoginForm({ error, next, wait = 15 }: { error?: string |
           ? t('lockedWait', { n: wait })
           : error === 'expired'
             ? t('twoStepExpired')
-            : null;
+            : error?.startsWith('google_')
+              ? t(`googleError.${error.slice(7)}` as never)
+              : null;
 
   return (
     <Card>

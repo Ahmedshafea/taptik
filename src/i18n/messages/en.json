@@ -140,7 +140,18 @@
     "twoStepSubmit": "Confirm",
     "twoStepRecovery": "No phone? Enter one of the recovery codes you saved.",
     "twoStepBack": "Back to sign in",
-    "twoStepExpired": "The confirmation timed out. Sign in again."
+    "twoStepExpired": "The confirmation timed out. Sign in again.",
+    "continueWithGoogle": "Continue with Google",
+    "orWithEmail": "or with email and password",
+    "googleError": {
+      "cancelled": "Google sign-in was cancelled. Try again, or use your email and password.",
+      "failed": "Google sign-in didn't finish. Try again.",
+      "off": "Google sign-in isn't available right now. Use your email and password.",
+      "unverified": "This Google account's email isn't verified by Google, so it can't be used to sign in.",
+      "other_account": "This account is linked to a different Google account. Use that one, or your email and password.",
+      "rate_limited": "Too many attempts. Wait a little and try again.",
+      "mismatch": "This invitation was sent to {email}. Continue with the Google account for that address."
+    }
   },
   "onboarding": {
     "title": "Set up your merchant",
@@ -1114,7 +1125,16 @@
     "mailLogin": "Login",
     "mailFrom": "Sender address (when not the login)",
     "mailReplyTo": "Replies go to (optional)",
-    "mail_bad_server": "Enter a valid server and port."
+    "mail_bad_server": "Enter a valid server and port.",
+    "googleTitle": "Sign in with Google",
+    "googleOn": "On: \"Continue with Google\" shows on sign-in, sign-up and invitations.",
+    "googleOff": "Not set up: the button is hidden.",
+    "googleHelp": "In Google Cloud Console create an OAuth client (Web application), add the redirect address below under Authorized redirect URIs, then paste the Client ID and Client secret here.",
+    "googleRedirect": "Redirect address:",
+    "googleRemove": "Turn Google sign-in off",
+    "google_saved": "Saved.",
+    "google_removed": "Google sign-in is off.",
+    "google_bad": "The Client ID must end in .apps.googleusercontent.com, and the Client secret is needed."
   },
   "programs": {
     "title": "Loyalty programs",

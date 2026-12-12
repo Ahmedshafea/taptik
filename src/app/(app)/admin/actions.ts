@@ -322,6 +322,29 @@ export async function saveMailAction(formData: FormData): Promise<void> {
   redirect('/admin/settings?tab=email&mail=saved');
 }
 
+/**
+ * Sign in with Google: the OAuth client id and secret from Google Cloud. An
+ * empty secret keeps the stored one; "remove" turns the Google button off.
+ */
+export async function saveGoogleAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin('full');
+  if (String(formData.get('remove') ?? '') === '1') {
+    await deletePlatformSetting('google_client_id');
+    await deletePlatformSetting('google_client_secret');
+    revalidatePath('/', 'layout');
+    redirect('/admin/settings?tab=security&google=removed#google');
+  }
+  const clientId = String(formData.get('google_client_id') ?? '').trim();
+  const secret = String(formData.get('google_client_secret') ?? '').trim();
+  if (!/^[0-9a-z-]+\.apps\.googleusercontent\.com$/i.test(clientId)) redirect('/admin/settings?tab=security&google=bad#google');
+  if (!secret && !(await getPlatformSetting('google_client_secret'))) redirect('/admin/settings?tab=security&google=bad#google');
+  if (secret && !/^[\x21-\x7e]{10,200}$/.test(secret)) redirect('/admin/settings?tab=security&google=bad#google');
+  await savePlatformSetting({ key: 'google_client_id', label: 'Google sign-in client id', value: clientId, isSecret: false, userId: user.id });
+  if (secret) await savePlatformSetting({ key: 'google_client_secret', label: 'Google sign-in client secret', value: secret, isSecret: true, userId: user.id });
+  revalidatePath('/', 'layout');
+  redirect('/admin/settings?tab=security&google=saved#google');
+}
+
 /** Sends a short test message to the signed-in admin. */
 export async function testMailAction(): Promise<void> {
   const { user } = await requirePlatformAdmin('full');

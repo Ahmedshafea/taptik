@@ -140,7 +140,18 @@
     "twoStepSubmit": "تأكيد",
     "twoStepRecovery": "مش معاك الموبايل؟ اكتب واحد من أكواد الاسترجاع اللي حفظتها.",
     "twoStepBack": "رجوع لتسجيل الدخول",
-    "twoStepExpired": "خلص وقت التأكيد. سجّل دخول تاني."
+    "twoStepExpired": "خلص وقت التأكيد. سجّل دخول تاني.",
+    "continueWithGoogle": "المتابعة بحساب Google",
+    "orWithEmail": "أو بالإيميل وكلمة السر",
+    "googleError": {
+      "cancelled": "اتلغى الدخول بـ Google. جرّب تاني أو ادخل بالإيميل وكلمة السر.",
+      "failed": "الدخول بـ Google ما كملش. جرّب تاني.",
+      "off": "الدخول بـ Google مش متاح دلوقتي. ادخل بالإيميل وكلمة السر.",
+      "unverified": "إيميل حساب Google ده مش مأكّد عند Google، فمينفعش يدخل بيه.",
+      "other_account": "الحساب ده مربوط بحساب Google تاني. ادخل بحساب Google اللي ربطته قبل كده، أو بالإيميل وكلمة السر.",
+      "rate_limited": "محاولات كتير. استنى شوية وجرّب تاني.",
+      "mismatch": "الدعوة دي مبعوتة لـ {email}. ادخل بحساب Google بنفس الإيميل ده."
+    }
   },
   "onboarding": {
     "title": "إعداد المحل",
@@ -1114,7 +1125,16 @@
     "mailLogin": "اسم الدخول (Login)",
     "mailFrom": "عنوان المرسل (لو مختلف عن اسم الدخول)",
     "mailReplyTo": "الردود تروح على (اختياري)",
-    "mail_bad_server": "اكتب سيرفر ومنفذ صحيحين."
+    "mail_bad_server": "اكتب سيرفر ومنفذ صحيحين.",
+    "googleTitle": "الدخول بحساب Google",
+    "googleOn": "شغال: زرار «المتابعة بحساب Google» ظاهر في الدخول والتسجيل والدعوات.",
+    "googleOff": "مش متظبط: الزرار مش ظاهر.",
+    "googleHelp": "من Google Cloud Console: اعمل OAuth client من نوع Web application، وحط رابط الرجوع اللي تحت في Authorized redirect URIs، وبعدين الصق الـ Client ID والـ Client secret هنا.",
+    "googleRedirect": "رابط الرجوع:",
+    "googleRemove": "شيل الدخول بـ Google",
+    "google_saved": "اتحفظ.",
+    "google_removed": "اتشال الدخول بـ Google.",
+    "google_bad": "الـ Client ID لازم ينتهي بـ .apps.googleusercontent.com، واكتب الـ Client secret."
   },
   "programs": {
     "title": "برامج الولاء",
