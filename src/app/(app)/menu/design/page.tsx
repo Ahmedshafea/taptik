@@ -5,14 +5,14 @@ import { brandColorFor } from '@/lib/brand';
 import { getAppSettings, listBranches } from '@/lib/repo';
 import { ImageFileInput } from '@/components/image-file-input';
 import { MENU_TEMPLATES } from '@/lib/menu-templates';
-import { saveCoverAction, setMenuTemplateAction } from '../../settings/store-actions';
+import { saveCoverAction, saveShopLogoAction, setMenuTemplateAction } from '../../settings/store-actions';
 import { MenuColorForm } from '../../settings/own-forms';
 import { MenuTabs } from '../tabs';
 
 export const dynamic = 'force-dynamic';
 
 /** How the guests' menu looks: its design, its colour and mode, and the cover photo. */
-export default async function MenuDesignPage({ searchParams }: { searchParams: Promise<{ saved?: string; coverError?: string }> }) {
+export default async function MenuDesignPage({ searchParams }: { searchParams: Promise<{ saved?: string; coverError?: string; logoError?: string }> }) {
   const { merchant } = await requireRole(['owner']);
   const t = await getTranslations('menuSettings');
   const tSettings = await getTranslations('settings');
@@ -20,6 +20,7 @@ export default async function MenuDesignPage({ searchParams }: { searchParams: P
   const query = await searchParams;
   const saved = query.saved === '1';
   const coverError = query.coverError === 'type' ? 'coverType' : query.coverError === 'size' ? 'coverSize' : null;
+  const logoError = query.logoError === 'type' ? 'coverType' : query.logoError === 'size' ? 'coverSize' : null;
   const { menu } = await getAppSettings(merchant.id);
   const branches = await listBranches(merchant.id);
 
@@ -91,6 +92,36 @@ export default async function MenuDesignPage({ searchParams }: { searchParams: P
         <h2 className="text-base font-semibold">{tSettings('appearance')}</h2>
         <div className="mt-3 max-w-2xl">
           <MenuColorForm merchant={merchant} effectiveColor={await brandColorFor(merchant)} />
+        </div>
+      </section>
+
+      <section id="logo" className="rounded-xl border bg-card p-4" data-testid="shop-logo">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold">{t('logo')}</h2>
+          <p className="hint-text">{t('logoHint')}</p>
+        </div>
+        {logoError ? <p className="error-text mt-2">{t(logoError)}</p> : null}
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border bg-muted text-2xl font-bold text-muted-foreground">
+            {merchant.logo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={merchant.logo_url} alt="" className="h-full w-full object-contain" />
+            ) : (
+              merchant.name.trim().charAt(0)
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <form action={saveShopLogoAction} className="flex flex-wrap items-center gap-2">
+              <ImageFileInput name="logo" maxBytes={4_000_000} tooLarge={t('coverSize')} className="max-w-full text-xs file:me-2 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 file:text-xs" />
+              <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{t('logoUpload')}</button>
+            </form>
+            {merchant.logo_url ? (
+              <form action={saveShopLogoAction}>
+                <input type="hidden" name="remove" value="1" />
+                <button type="submit" className="rounded-lg border px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10">{t('logoRemove')}</button>
+              </form>
+            ) : null}
+          </div>
         </div>
       </section>
 

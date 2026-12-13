@@ -21,7 +21,7 @@ import { SubmitButton } from '@/components/submit-button';
 export function EditBranchDialog({
   branch,
 }: {
-  branch: { id: string; name: string; city: string | null; phone: string | null; address: string | null };
+  branch: { id: string; name: string; city: string | null; phone: string | null; address: string | null; address_en?: string | null };
 }) {
   const t = useTranslations('branches');
   const tCommon = useTranslations('common');
@@ -57,6 +57,10 @@ export function EditBranchDialog({
           <div className="field">
             <Label htmlFor={`branch-address-${branch.id}`}>{t('address')}</Label>
             <Input id={`branch-address-${branch.id}`} name="address" defaultValue={branch.address ?? ''} />
+          </div>
+          <div className="field">
+            <Label htmlFor={`branch-address-en-${branch.id}`}>{t('addressEn')}</Label>
+            <Input id={`branch-address-en-${branch.id}`} name="address_en" dir="ltr" defaultValue={branch.address_en ?? ''} placeholder="12 Abbas El Akkad St, Nasr City" />
           </div>
           <div className="field">
             <Label htmlFor={`branch-phone-${branch.id}`}>{t('phone')}</Label>

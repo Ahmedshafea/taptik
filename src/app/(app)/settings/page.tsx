@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/auth';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SettingsTabs } from './tabs';
 import { MerchantDetailsForm } from './own-forms';
+import { getAppSettings } from '@/lib/repo';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <CardTitle className="text-base">{t('merchant')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <MerchantDetailsForm merchant={merchant} locale={locale} />
+          <MerchantDetailsForm merchant={merchant} locale={locale} nameEn={(await getAppSettings(merchant.id)).menu.nameEn} />
         </CardContent>
       </Card>
 

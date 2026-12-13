@@ -53,6 +53,7 @@ export async function updateBranchAction(_prev: BranchState, formData: FormData)
     name,
     city: city || null,
     address: address || null,
+    address_en: String(formData.get('address_en') ?? '').trim().slice(0, 200) || null,
     phone: phone || null,
   });
 

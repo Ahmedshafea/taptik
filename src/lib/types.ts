@@ -34,6 +34,8 @@ export interface Branch {
   code: string | null;
   menu_slug: string | null;
   address: string | null;
+  /** the address in English, for guests reading the menu in English */
+  address_en?: string | null;
   city: string | null;
   country: string | null;
   phone: string | null;
@@ -264,7 +266,7 @@ export interface PublicMenu {
     menu_theme: 'dark' | 'light';
     brand_color: string | null;
   };
-  branch: { id: string; name: string; city: string | null; phone: string | null; menu_slug: string; address: string | null };
+  branch: { id: string; name: string; city: string | null; phone: string | null; menu_slug: string; address: string | null; address_en?: string | null };
   rating: { average: number; count: number } | null;
   other_branches: { name: string; city: string | null; menu_slug: string }[];
   /** switched-on offers; the menu checks their dates and hours with the shop's clock */

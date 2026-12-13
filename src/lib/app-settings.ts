@@ -1,3 +1,4 @@
+import type { DayHours } from './hours';
 /** Menu and cashier settings, stored as one JSON blob per merchant. */
 
 export interface DeliveryZone {
@@ -21,6 +22,20 @@ export function cleanZones(raw: unknown): DeliveryZone[] {
   return out;
 }
 
+export interface Socials {
+  instagram: string;
+  facebook: string;
+  tiktok: string;
+  whatsapp: string;
+}
+
+/** Cleans a stored week of hours: seven days, each closed or with two "HH:MM" times. */
+export function cleanWeek(raw: unknown): DayHours[] | null {
+  if (!Array.isArray(raw) || raw.length !== 7) return null;
+  const clock = (value: unknown) => (/^\d{2}:\d{2}$/.test(String(value ?? '')) ? String(value) : '');
+  return raw.map((day) => ({ closed: Boolean((day as DayHours)?.closed), opensAt: clock((day as DayHours)?.opensAt), closesAt: clock((day as DayHours)?.closesAt) }));
+}
+
 export interface MenuSettings {
   welcome: string;
   currencyDisplay: 'symbol' | 'code';
@@ -41,6 +56,12 @@ export interface MenuSettings {
    * any address with the one fee above.
    */
   deliveryZones: DeliveryZone[];
+  /** hours per day of the week (0 Sunday … 6 Saturday); null: the one daily range above */
+  weekHours: DayHours[] | null;
+  /** the shop's name in English, for guests reading the menu in English ('' = the name as is) */
+  nameEn: string;
+  /** links to the shop's own pages, shown on the menu */
+  socials: Socials;
   /** VAT and service in percent (0 = none); service is charged on dine-in only. */
   taxRate: number;
   serviceRate: number;
@@ -123,6 +144,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     deliveryMin: 0,
     deliveryArea: '',
     deliveryZones: [],
+    weekHours: null,
+    nameEn: '',
+    socials: { instagram: '', facebook: '', tiktok: '', whatsapp: '' },
     taxRate: 0,
     serviceRate: 0,
     chargesIncluded: false,
@@ -169,7 +193,7 @@ export function parseSettings(raw: string | null | undefined): AppSettings {
     }
   }
   return {
-    menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}), deliveryZones: cleanZones(stored.menu?.deliveryZones) },
+    menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}), deliveryZones: cleanZones(stored.menu?.deliveryZones), weekHours: cleanWeek(stored.menu?.weekHours), socials: { ...DEFAULT_SETTINGS.menu.socials, ...(stored.menu?.socials ?? {}) } },
     cashier: { ...DEFAULT_SETTINGS.cashier, ...(stored.cashier ?? {}) },
     bookings: { ...DEFAULT_SETTINGS.bookings, ...(stored.bookings ?? {}) },
     email: { ...DEFAULT_SETTINGS.email, ...(stored.email ?? {}) },

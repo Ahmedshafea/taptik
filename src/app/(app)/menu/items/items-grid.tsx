@@ -26,6 +26,7 @@ export function ItemsGrid({
   locale = 'ar',
   addonGroups = [],
   variantPrices = {},
+  openItem,
 }: {
   sections: MenuSectionWithItems[];
   currency: string;
@@ -33,13 +34,18 @@ export function ItemsGrid({
   locale?: string;
   addonGroups?: AddonGroupChoice[];
   variantPrices?: Record<string, Record<string, number>>;
+  /** an item to open on arrival (?open=<id>), e.g. a meal from the meals page */
+  openItem?: string;
 }) {
   const t = useTranslations('menu');
   const tCommon = useTranslations('common');
   const [query, setQuery] = useState('');
   const [sectionFilter, setSectionFilter] = useState(initialSection && sections.some((s) => s.id === initialSection) ? initialSection : 'all');
   const [sort, setSort] = useState<SortKey>('menu');
-  const [modal, setModal] = useState<{ item: MenuItem | null; sectionId?: string } | null>(null);
+  const [modal, setModal] = useState<{ item: MenuItem | null; sectionId?: string } | null>(() => {
+    const item = openItem ? sections.flatMap((section) => section.items).find((entry) => entry.id === openItem) : null;
+    return item ? { item } : null;
+  });
   const [orders, setOrders] = useState<Record<string, string[]>>({});
   const [dragging, setDragging] = useState<{ id: string; sectionId: string } | null>(null);
   const [, startTransition] = useTransition();

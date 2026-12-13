@@ -7,7 +7,7 @@ import type { DeliveryZone } from '@/lib/app-settings';
 
 /**
  * The areas the shop delivers to, each with its fee, as rows the owner adds and
- * removes. Sent as one hidden JSON field; the server cleans it.
+ * removes. Each row is a pair of named fields; the server pairs and cleans them.
  */
 export function ZonesEditor({ zones, currency }: { zones: DeliveryZone[]; currency: string }) {
   const t = useTranslations('menuSettings');
@@ -16,16 +16,17 @@ export function ZonesEditor({ zones, currency }: { zones: DeliveryZone[]; curren
   );
   const set = (index: number, patch: Partial<{ name: string; fee: string }>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  const value = JSON.stringify(rows.filter((row) => row.name.trim()).map((row) => ({ name: row.name, fee: Number(row.fee.replace(',', '.')) || 0 })));
 
   return (
     <div className="space-y-2 md:col-span-2" data-testid="delivery-zones">
-      <input type="hidden" name="deliveryZones" value={value} />
+      {/* read by the server from the fields themselves (zone_name / zone_fee), so autofill and pasting are kept too */}
+      <input type="hidden" name="zones_shown" value="1" />
       <p className="text-sm font-medium">{t('zonesTitle')}</p>
       <p className="hint-text">{t('zonesHint')}</p>
       {rows.map((row, index) => (
         <div key={index} className="flex items-center gap-2" data-testid="zone-row">
           <input
+            name="zone_name"
             value={row.name}
             onChange={(event) => set(index, { name: event.target.value })}
             placeholder={t('zoneNamePh')}
@@ -34,6 +35,7 @@ export function ZonesEditor({ zones, currency }: { zones: DeliveryZone[]; curren
             className="input flex-1"
           />
           <input
+            name="zone_fee"
             value={row.fee}
             onChange={(event) => set(index, { fee: event.target.value })}
             inputMode="decimal"

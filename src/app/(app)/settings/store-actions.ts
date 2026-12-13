@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { getAppSettings, isMenuSlugFree, RepoError, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantTheme } from '@/lib/repo';
+import { getAppSettings, isMenuSlugFree, RepoError, listBranches, saveAppSettings, saveBranchTables, setBranchMenuSlug, setMerchantLogo, setMerchantTheme } from '@/lib/repo';
 import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 import { isMenuTemplateId } from '@/lib/menu-templates';
 import { MAX_COVER_BYTES, releaseMedia, saveLogo } from '@/lib/uploads';
@@ -52,6 +52,19 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
       ...prepRange(formData),
       opensAt: clockOrEmpty(formData.get('opensAt')),
       closesAt: clockOrEmpty(formData.get('closesAt')),
+      weekHours: formData.get('weekHoursOn')
+        ? Array.from({ length: 7 }, (_, day) => ({
+            closed: formData.get(`wh_closed_${day}`) !== null,
+            opensAt: clockOrEmpty(formData.get(`wh_open_${day}`)),
+            closesAt: clockOrEmpty(formData.get(`wh_close_${day}`)),
+          }))
+        : null,
+      socials: {
+        instagram: socialText(formData, 'instagram'),
+        facebook: socialText(formData, 'facebook'),
+        tiktok: socialText(formData, 'tiktok'),
+        whatsapp: socialText(formData, 'whatsapp'),
+      },
       promoTitle: String(formData.get('promoTitle') ?? '').trim().slice(0, 60),
       promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
       promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
@@ -79,13 +92,14 @@ export async function saveOrderSettingsAction(formData: FormData): Promise<void>
       deliveryFee: Math.max(0, Math.min(100000, Number(String(formData.get('deliveryFee') ?? '0').replace(',', '.')) || 0)),
       deliveryMin: Math.max(0, Math.min(1000000, Number(String(formData.get('deliveryMin') ?? '0').replace(',', '.')) || 0)),
       deliveryArea: String(formData.get('deliveryArea') ?? '').trim().replace(/\s+/g, ' ').slice(0, 160),
-      deliveryZones: (() => {
-        try {
-          return cleanZones(JSON.parse(String(formData.get('deliveryZones') ?? '[]')));
-        } catch {
-          return [];
-        }
-      })(),
+      deliveryZones: formData.get('zones_shown')
+        ? cleanZones(
+            formData.getAll('zone_name').map((name, index) => ({
+              name: String(name),
+              fee: Number(arabicDigits(String(formData.getAll('zone_fee')[index] ?? '0')).replace(',', '.')) || 0,
+            }))
+          )
+        : current.menu.deliveryZones,
       taxRate: cleanRate(formData.get('taxRate')),
       serviceRate: cleanRate(formData.get('serviceRate')),
       chargesIncluded: String(formData.get('chargesIncluded') ?? '') === 'included',
@@ -218,4 +232,37 @@ export async function saveCoverAction(formData: FormData): Promise<void> {
   if (current.menu.coverUrl && current.menu.coverUrl !== coverUrl) await releaseMedia(current.menu.coverUrl);
   revalidatePath('/', 'layout');
   redirect('/menu/design?saved=1#cover');
+}
+
+/** The shop's logo, shown on the menu, the loyalty card and the join page: upload or remove. */
+export async function saveShopLogoAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const old = merchant.logo_url;
+  const file = formData.get('logo');
+  if (String(formData.get('remove') ?? '') === '1') {
+    await setMerchantLogo(merchant.id, null);
+    if (old) await releaseMedia(old);
+  } else if (file instanceof File && file.size > 0) {
+    let url: string;
+    try {
+      url = await saveLogo(file, 'logo');
+    } catch (error) {
+      const code = (error as Error).message;
+      if (code === 'logo_type' || code === 'logo_too_large') redirect(`/menu/design?logoError=${code === 'logo_type' ? 'type' : 'size'}#logo`);
+      throw error;
+    }
+    await setMerchantLogo(merchant.id, url);
+    if (old) await releaseMedia(old);
+  }
+  revalidatePath('/', 'layout');
+  redirect('/menu/design?saved=1#logo');
+}
+
+/** ٢٥ → 25: fees typed with Arabic digits count too. */
+function arabicDigits(value: string): string {
+  return value.replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/[۰-۹]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
+}
+
+function socialText(formData: FormData, key: string): string {
+  return String(formData.get(`social_${key}`) ?? '').trim().replace(/\s+/g, '').slice(0, 200);
 }

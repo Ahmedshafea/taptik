@@ -10,6 +10,7 @@ import { DEFAULT_MENU_TEMPLATE, menuTemplateById, ordinalAr, type MenuTemplate }
 import { useTranslations } from 'next-intl';
 import {
   CalendarCheck,
+  ExternalLink,
   Clock,
   Gift,
   MapPin,
@@ -59,6 +60,7 @@ export function MenuOrder({
   deliveryMin = 0,
   deliveryArea = '',
   deliveryZones = [],
+  socials = [],
   charges = { taxRate: 0, serviceRate: 0, included: false },
   tables = [],
   initialTable = '',
@@ -88,6 +90,8 @@ export function MenuOrder({
   deliveryArea?: string;
   /** areas with their own fee; when set, the guest picks one and nowhere else is accepted */
   deliveryZones?: { name: string; fee: number }[];
+  /** the shop's own pages, already turned into safe links */
+  socials?: { key: 'instagram' | 'facebook' | 'tiktok' | 'whatsapp'; href: string }[];
   /** The shop's VAT and service; the cart shows them before the order is sent. */
   charges?: ChargeRates;
   tables?: { id: string; label: string }[];
@@ -291,7 +295,7 @@ export function MenuOrder({
   const [cartTrimmed, setCartTrimmed] = useState(false);
   useEffect(() => {
     const stale = Object.entries(cart).filter(
-      ([key, line]) => !byId.has(key.split('|')[0]) || line.optionIds.some((id) => !optionOf(key.split('|')[0], id))
+      ([key, line]) => !byId.has(key.split('|')[0]) || line.optionIds.some((id) => !optionById.has(`${key.split('|')[0]}|${id}`))
     );
     if (stale.length === 0) return;
     setCart((current) => {
@@ -412,8 +416,11 @@ export function MenuOrder({
     const quantity = (menu.order_offers ?? []).find((offer) => offer.id === offerId);
     return Boolean(quantity && QUANTITY_TYPES.includes(quantity.type) && inOfferSet(quantity, { item_id: item.id, section_id: item.section_id, kind: item.kind }));
   };
+  // a search looks through the whole menu, whatever tab is open
   const shownItems = (
-    category === 'offers'
+    search
+      ? items
+      : category === 'offers'
       ? items.filter((item) => onOffer(item, offerFilter))
       : category === 'meals'
         ? mealItems
@@ -436,7 +443,17 @@ export function MenuOrder({
           : t('allCategories');
 
 
+  // a cart line opened to change its choices: saving replaces that line
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const editLine = (item: MenuItem, key: string, line: { qty: number; optionIds: string[] }) => {
+    setSheet(item);
+    setSheetQty(line.qty);
+    setSheetError(false);
+    setSheetOptions(line.optionIds);
+    setEditingKey(key);
+  };
   const openSheet = (item: MenuItem) => {
+    setEditingKey(null);
     setSheet(item);
     setSheetQty(1);
     setSheetError(false);
@@ -461,7 +478,19 @@ export function MenuOrder({
       setSheetError(true);
       return;
     }
-    add(sheet.id, sheetOptions, sheetQty);
+    if (editingKey) {
+      const replaced = editingKey;
+      setCart((current) => {
+        const next = { ...current };
+        delete next[replaced];
+        const key = lineKey(sheet.id, sheetOptions);
+        next[key] = { qty: (next[key]?.qty ?? 0) + sheetQty, optionIds: sheetOptions };
+        return next;
+      });
+      setEditingKey(null);
+    } else {
+      add(sheet.id, sheetOptions, sheetQty);
+    }
     setSheet(null);
   };
 
@@ -523,6 +552,11 @@ export function MenuOrder({
               <p className="truncate text-sm font-bold">{name(item)}</p>
               {chosen.length ? (
                 <p className={`mt-0.5 text-xs leading-5 ${skin.muted}`}>{chosen.map((entry) => optionName(entry!.option)).join('، ')}</p>
+              ) : null}
+              {item.option_groups?.length ? (
+                <button type="button" data-testid="cart-line-edit" onClick={() => editLine(item, key, line)} className="mt-1 text-xs font-bold underline-offset-2 hover:underline" style={{ color: brand }}>
+                  {t('editChoices')}
+                </button>
               ) : null}
               <p dir="ltr" className="mt-1 text-end text-sm font-extrabold rtl:text-right" style={{ color: brand }}>
                 {money(linePrice(key, line))}
@@ -999,7 +1033,7 @@ export function MenuOrder({
   ) : null;
 
   const infoChips =
-    menu.rating || info.prep || place || menu.branch.address || info.hours || menu.branch.phone || bookHref ? (
+    menu.rating || info.prep || place || menu.branch.address || info.hours || menu.branch.phone || bookHref || socials.length ? (
       <div className={`flex flex-wrap items-center gap-2 ${template.header === 'centered' ? 'justify-center' : ''}`}>
         {menu.rating ? (
           <span className={chipClass}>
@@ -1045,6 +1079,12 @@ export function MenuOrder({
             {t('bookTable')}
           </a>
         ) : null}
+        {socials.map((social) => (
+          <a key={social.key} href={social.href} target="_blank" rel="noopener noreferrer" data-testid="menu-social" className={`${chipClass} font-bold`}>
+            <ExternalLink className="h-3.5 w-3.5" style={{ color: brand }} />
+            {t(`social.${social.key}`)}
+          </a>
+        ))}
       </div>
     ) : null;
 
@@ -2008,7 +2048,7 @@ export function MenuOrder({
                   className="flex flex-1 items-center justify-between rounded-xl px-4 py-3 text-sm font-black shadow-md"
                   style={{ backgroundColor: brand, color: onBrandText }}
                 >
-                  <span>{t('addToCart')}</span>
+                  <span>{editingKey ? t('saveChoices') : t('addToCart')}</span>
                   <span dir="ltr">{money(sheetTotal)}</span>
                 </button>
               </div>

@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function MenuItemsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string }>;
+  searchParams: Promise<{ section?: string; open?: string }>;
 }) {
   const { merchant, staff } = await requireRole(['owner', 'manager']);
   const sp = await searchParams;
@@ -44,7 +44,7 @@ export default async function MenuItemsPage({
           {t('noSections')}
         </div>
       ) : (
-        <ItemsGrid sections={sections} currency={merchant.currency} initialSection={sp.section} locale={await getLocale()} addonGroups={addonGroups} variantPrices={variantPrices} />
+        <ItemsGrid sections={sections} currency={merchant.currency} initialSection={sp.section} locale={await getLocale()} addonGroups={addonGroups} variantPrices={variantPrices} openItem={sp.open} />
       )}
     </div>
   );

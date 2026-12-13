@@ -193,6 +193,7 @@ export async function deleteItemAction(formData: FormData): Promise<void> {
   await deleteMenuItem(staff.merchant_id, id);
   revalidatePath('/menu');
   revalidatePath('/menu/items');
+  revalidatePath('/menu/meals');
 }
 
 export async function moveItemAction(formData: FormData): Promise<void> {

@@ -112,7 +112,7 @@ export default async function AppShell({
         label: t('settings'),
         icon: 'settings',
         href: '/settings',
-        hrefs: ['/settings', '/settings/theme', '/settings/emails', '/billing', '/alerts', '/messages', '/digest'],
+        hrefs: ['/settings', '/settings/theme', '/settings/emails', '/orders/settings', '/billing', '/alerts', '/messages', '/digest'],
       },
     ] as const
   )

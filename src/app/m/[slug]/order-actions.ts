@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { openState } from '@/lib/hours';
+import { menuOpenState } from '@/lib/hours';
 import {
   findOpenOrderForGuest,
   getAppSettings,
@@ -38,7 +38,7 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   const menuSettings = (await getAppSettings(menu.merchant.id)).menu;
   if (!menuSettings.ordersEnabled) return { error: 'orders.ordersOff' };
   // outside the shop's opening hours (when it set them) no order goes to the kitchen
-  if (openState(menuSettings.opensAt, menuSettings.closesAt, menu.merchant.timezone)?.open === false) return { error: 'orders.closedNow' };
+  if (menuOpenState(menuSettings, menu.merchant.timezone)?.open === false) return { error: 'orders.closedNow' };
   // ordering is a paid extra: a menu-only plan shows the menu and takes no orders
   const plan = await getEntitlement(menu.merchant.id);
   if (!plan.features.includes('orders')) return { error: 'orders.ordersOff' };

@@ -18,13 +18,13 @@ function useErrorText(state: SettingsState) {
 }
 
 /** The shop's own details (name, country, currency, phone, time zone), saved on their own. */
-export function MerchantDetailsForm({ merchant, locale }: { merchant: Merchant; locale: string }) {
+export function MerchantDetailsForm({ merchant, locale, nameEn = '' }: { merchant: Merchant; locale: string; nameEn?: string }) {
   const tCommon = useTranslations('common');
   const [state, formAction] = useActionState<SettingsState, FormData>(updateMerchantAction, EMPTY);
   const error = useErrorText(state);
   return (
     <form action={formAction} className="space-y-4" data-testid="merchant-form">
-      <MerchantFields merchant={merchant} locale={locale} />
+      <MerchantFields merchant={merchant} locale={locale} nameEn={nameEn} />
       {error ? <p className="error-text">{error}</p> : null}
       <div className="flex items-center justify-end gap-3">
         {state?.ok ? <p className="text-xs text-primary">{tCommon('save')} ✓</p> : null}

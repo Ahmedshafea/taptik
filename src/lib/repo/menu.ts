@@ -343,7 +343,7 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
   if (!slug) return null;
 
   const branch = await one<Record<string, unknown>>(
-    `select b.id, b.name, b.city, b.address, b.phone, b.menu_slug, b.merchant_id,
+    `select b.id, b.name, b.city, b.address, b.address_en, b.phone, b.menu_slug, b.merchant_id,
             m.name as merchant_name, m.logo_url, m.currency, m.phone as merchant_phone,
             m.menu_theme, m.brand_color, m.country, m.timezone
        from branches b
@@ -438,6 +438,7 @@ export async function readPublicMenu(rawSlug: string): Promise<PublicMenu | null
       phone: (branch.phone as string) ?? null,
       menu_slug: String(branch.menu_slug),
       address: (branch.address as string) ?? null,
+      address_en: (branch.address_en as string) ?? null,
     },
     sections: sections
       .map((section) => ({

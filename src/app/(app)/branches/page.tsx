@@ -83,7 +83,7 @@ export default async function BranchesPage() {
                     <TableCell>
                       <div className="flex items-center justify-end gap-2">
                         <EditBranchDialog
-                          branch={{ id: branch.id, name: branch.name, city: branch.city, phone: branch.phone, address: branch.address }}
+                          branch={{ id: branch.id, name: branch.name, city: branch.city, phone: branch.phone, address: branch.address, address_en: branch.address_en ?? null }}
                         />
                         <form action={toggleBranch}>
                           <input type="hidden" name="id" value={branch.id} />

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { SavedCardLink } from '@/components/saved-card';
+import { socialLink } from '@/lib/socials';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Sparkles } from 'lucide-react';
@@ -8,7 +9,7 @@ import { currentUser } from '@/lib/auth';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { getAppSettings, getMerchantTheme, listBranchTables } from '@/lib/repo';
 import { themeById } from '@/lib/themes';
-import { clock12, openState } from '@/lib/hours';
+import { clock12, menuOpenState, weekdayName } from '@/lib/hours';
 
 import { isMenuTemplateId, menuTemplateById, menuTemplateCss } from '@/lib/menu-templates';
 import { joinPath } from '@/lib/slug';
@@ -35,7 +36,7 @@ export default async function PublicMenuPage({
   const { slug } = await params;
   const query = await searchParams;
   const tableParam = String(query.table ?? '').trim().slice(0, 20);
-  const menu = await getPublicMenu(slug);
+  let menu = await getPublicMenu(slug);
   if (!menu) notFound();
 
   const locale = (await getLocale()) === 'en' ? 'en' : 'ar';
@@ -49,6 +50,15 @@ export default async function PublicMenuPage({
     getEntitlement(menu.merchant.id),
     listBranchTables(menu.merchant.id, menu.branch.id),
   ]);
+
+  // a guest reading in English sees the shop's English name and branch address, when the owner wrote them
+  if (locale === 'en') {
+    menu = {
+      ...menu,
+      merchant: { ...menu.merchant, name: appSettings.menu.nameEn || menu.merchant.name },
+      branch: { ...menu.branch, address: menu.branch.address_en || menu.branch.address },
+    };
+  }
   const theme = themeById(themeId);
   const { menu: menuSettings, bookings: bookingSettings } = appSettings;
   // a shop waiting for activation, or past its paid time, shows no menu to guests
@@ -70,7 +80,7 @@ export default async function PublicMenuPage({
   // the same switch the booking page checks, so the link never opens a closed page
   const canBook = canOrder && bookingSettings.enabled;
   const canJoin = plan.features.includes('loyalty');
-  const hours = openState(menuSettings.opensAt, menuSettings.closesAt, menu.merchant.timezone);
+  const hours = menuOpenState(menuSettings, menu.merchant.timezone);
   // The owner's chosen template; ?preview=<id> shows another one without saving it.
   const template = menuTemplateById(isMenuTemplateId(query.preview) ? query.preview : menuSettings.template);
   // A custom brand colour wins; otherwise the template's own colour (the classic one uses the theme).
@@ -109,13 +119,23 @@ export default async function PublicMenuPage({
           deliveryMin={menuSettings.deliveryMin}
           deliveryArea={menuSettings.deliveryArea}
           deliveryZones={menuSettings.deliveryZones}
+          socials={(['instagram', 'facebook', 'tiktok', 'whatsapp'] as const).flatMap((key) => {
+            const href = socialLink(key, menuSettings.socials[key], menu.merchant.country);
+            return href ? [{ key, href }] : [];
+          })}
           charges={{ taxRate: menuSettings.taxRate, serviceRate: menuSettings.serviceRate, included: menuSettings.chargesIncluded }}
           tables={tables}
           initialTable={tableParam}
           welcome={menuSettings.welcome}
           info={{
             prep: menuSettings.prepMin ? (menuSettings.prepMin === menuSettings.prepMax ? `${menuSettings.prepMin}` : `${menuSettings.prepMin} - ${menuSettings.prepMax}`) : null,
-            hours: hours ? { open: hours.open, time: clock12(hours.time, locale) } : null,
+            hours: hours
+              ? {
+                  open: hours.open,
+                  // opening on another day: the day's name before the time
+                  time: hours.day === undefined ? clock12(hours.time, locale) : `${weekdayName(hours.day, locale)} ${clock12(hours.time, locale)}`,
+                }
+              : null,
             promo: menuSettings.promoTitle
               ? { title: menuSettings.promoTitle, text: menuSettings.promoText, sectionId: menuSettings.promoSectionId || null }
               : null,

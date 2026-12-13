@@ -35,6 +35,13 @@ export async function updateMerchantAction(_prev: SettingsState, formData: FormD
     throw error;
   }
 
+  // the name guests see when they read the menu in English
+  if (formData.has('name_en')) {
+    const settings = await getAppSettings(merchant.id);
+    settings.menu = { ...settings.menu, nameEn: String(formData.get('name_en') ?? '').trim().replace(/\s+/g, ' ').slice(0, 80) };
+    await saveAppSettings(merchant.id, settings);
+  }
+
   revalidatePath('/', 'layout');
   return { ok: true };
 }

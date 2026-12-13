@@ -54,11 +54,11 @@ export async function createBranch(
 export async function updateBranch(
   merchantId: string,
   branchId: string,
-  input: { name: string; city: string | null; address: string | null; phone: string | null }
+  input: { name: string; city: string | null; address: string | null; phone: string | null; address_en?: string | null }
 ): Promise<void> {
   await run(
-    'update branches set name = ?, city = ?, address = ?, phone = ?, updated_at = ? where id = ? and merchant_id = ?',
-    [input.name, input.city, input.address, input.phone, ts(), branchId, merchantId]
+    'update branches set name = ?, city = ?, address = ?, address_en = ?, phone = ?, updated_at = ? where id = ? and merchant_id = ?',
+    [input.name, input.city, input.address, input.address_en ?? null, input.phone, ts(), branchId, merchantId]
   );
 }
 

@@ -70,6 +70,7 @@ export function mapBranch(row: Record<string, unknown>): Branch {
     code: (row.code as string) ?? null,
     menu_slug: (row.menu_slug as string) ?? null,
     address: (row.address as string) ?? null,
+    address_en: (row.address_en as string) ?? null,
     city: (row.city as string) ?? null,
     country: (row.country as string) ?? null,
     phone: (row.phone as string) ?? null,

@@ -12,7 +12,7 @@ const selectClass =
   'flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
 /** Merchant fields only: the page owns the single form and its one save button. */
-export function MerchantFields({ merchant, locale }: { merchant: Merchant; locale: string }) {
+export function MerchantFields({ merchant, locale, nameEn }: { merchant: Merchant; locale: string; nameEn?: string }) {
   const t = useTranslations('settings');
 
   return (
@@ -22,6 +22,13 @@ export function MerchantFields({ merchant, locale }: { merchant: Merchant; local
         <Label htmlFor="merchant-name">{t('name')}</Label>
         <Input id="merchant-name" name="name" defaultValue={merchant.name} required />
       </div>
+      {nameEn !== undefined ? (
+        <div className="field md:order-5">
+          <Label htmlFor="merchant-name-en">{t('nameEn')}</Label>
+          <Input id="merchant-name-en" name="name_en" dir="ltr" defaultValue={nameEn} maxLength={80} placeholder="Saber Coffee" />
+          <p className="hint-text">{t('nameEnHint')}</p>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 md:order-3">
         <div className="field">

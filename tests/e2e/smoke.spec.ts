@@ -2219,3 +2219,175 @@ test.describe('sizes and types', () => {
     }
   });
 });
+
+test.describe('qa round 4', () => {
+  const merchantRow = async () =>
+    withDb(async (db) => (await db.query<{ id: string; timezone: string | null; app_settings: string | null; logo_url: string | null; phone: string | null }>(`select id, timezone, app_settings, logo_url, phone from merchants where slug = 'al-waha-demo'`)).rows[0]!);
+  const restore = (merchant: { id: string; app_settings: string | null }) =>
+    withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [merchant.app_settings, merchant.id]));
+
+  test('search finds an item in any section, not just the open one', async ({ page }) => {
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    await page.getByRole('searchbox').fill('براوني');
+    await expect(page.locator('article').getByText('براوني', { exact: true }).first()).toBeVisible();
+  });
+
+  test('a cart line can have its choices changed without adding a second line', async ({ page, browser }) => {
+    const merchant = await merchantRow();
+    const groupName = `السكر ${Date.now().toString(36)}`;
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/addons');
+      const fresh = page.getByTestId('addon-new');
+      if ((await fresh.getAttribute('open')) === null) await fresh.locator('summary').click();
+      await fresh.locator('input[name=name]').fill(groupName);
+      await fresh.locator('textarea[name=options]').fill('بدون سكر\nسكر زيادة');
+      const before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'اعمل المجموعة' }).click()]);
+      await page.goto('/menu/items');
+      await page.getByText('لاتيه', { exact: true }).first().click();
+      await page.getByTestId('item-addons').getByTestId('add-addon-group').selectOption({ label: groupName });
+      await page.getByRole('dialog').getByRole('button', { name: 'حفظ' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}`);
+      await guest.locator('article').getByText('لاتيه', { exact: true }).first().click();
+      await guest.getByTestId('sheet-option').filter({ hasText: 'بدون سكر' }).click();
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByTestId('cart-line-edit').click();
+      await guest.getByTestId('sheet-option').filter({ hasText: 'بدون سكر' }).click();
+      await guest.getByTestId('sheet-option').filter({ hasText: 'سكر زيادة' }).click();
+      await guest.getByRole('button', { name: /احفظ التعديل/ }).first().click();
+      await expect(guest.getByTestId('cart-line-edit')).toHaveCount(1);
+      await expect(guest.getByText('سكر زيادة').first()).toBeVisible();
+      await expect(guest.getByText('بدون سكر')).toHaveCount(0);
+      await guest.close();
+    } finally {
+      await withDb((db) => db.query('delete from addon_groups where merchant_id = $1 and name_ar = $2', [merchant.id, groupName]));
+    }
+  });
+
+  test('delivery areas are saved even when the fields were filled without typing events', async ({ page }) => {
+    const merchant = await merchantRow();
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/orders/settings');
+      const zones = page.getByTestId('delivery-zones');
+      await zones.getByTestId('zone-add').click();
+      const row = zones.getByTestId('zone-row').last();
+      // as a browser autofill or a translation tool would: the value changes but React hears nothing
+      await row.locator('input').nth(0).evaluate((el: HTMLInputElement) => { el.value = 'حي النخيل'; });
+      await row.locator('input').nth(1).evaluate((el: HTMLInputElement) => { el.value = '١٨'; });
+      await page.getByTestId('orders-settings').getByRole('button', { name: /حفظ/ }).first().click();
+      await expect.poll(async () => JSON.parse((await merchantRow()).app_settings || '{}').menu?.deliveryZones ?? []).toContainEqual({ name: 'حي النخيل', fee: 18 });
+    } finally {
+      await restore(merchant);
+    }
+  });
+
+  test('the owner uploads a shop logo', async ({ page }) => {
+    const merchant = await merchantRow();
+    // a 1x1 PNG
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/design');
+      const section = page.getByTestId('shop-logo');
+      await section.locator('input[type=file][name=logo]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
+      await Promise.all([page.waitForURL(/saved=1/), section.getByRole('button', { name: 'ارفع اللوجو' }).click()]);
+      await expect.poll(async () => (await merchantRow()).logo_url).not.toBe(merchant.logo_url);
+      await expect(section.locator('img')).toBeVisible();
+    } finally {
+      await withDb((db) => db.query('update merchants set logo_url = $1 where id = $2', [merchant.logo_url, merchant.id]));
+    }
+  });
+
+  test('a meal can be renamed from the meals page and deleted', async ({ page }) => {
+    const merchant = await merchantRow();
+    const mealId = newId();
+    const name = `وجبة ${Date.now().toString(36)}`;
+    await withDb(async (db) => {
+      const section = (await db.query<{ section_id: string }>('select section_id from menu_items where merchant_id = $1 and name_ar = $2 limit 1', [merchant.id, 'لاتيه'])).rows[0]!;
+      await db.query(`insert into menu_items (id, merchant_id, section_id, name_ar, price, kind, created_at, updated_at) values ($1, $2, $3, $4, 40, 'meal', now()::text, now()::text)`, [mealId, merchant.id, section.section_id, name]);
+    });
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/meals');
+      const card = page.locator('div').filter({ has: page.getByTestId('meal-edit') }).filter({ hasText: name }).last();
+      await card.getByTestId('meal-edit').click();
+      await page.getByRole('dialog').locator('input[name=name_ar]').fill(`${name} الكبيرة`);
+      await page.getByRole('dialog').getByRole('button', { name: 'حفظ' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect.poll(async () => withDb(async (db) => (await db.query<{ name_ar: string }>('select name_ar from menu_items where id = $1', [mealId])).rows[0]?.name_ar)).toBe(`${name} الكبيرة`);
+
+      await page.goto('/menu/meals');
+      const again = page.locator('div').filter({ has: page.getByTestId('meal-delete') }).filter({ hasText: name }).last();
+      await again.getByTestId('meal-delete').click();
+      await again.getByTestId('meal-delete-confirm').click();
+      await expect.poll(async () => withDb(async (db) => (await db.query('select 1 from menu_items where id = $1', [mealId])).rowCount)).toBe(0);
+    } finally {
+      await withDb((db) => db.query('delete from menu_items where id = $1', [mealId]));
+    }
+  });
+
+  test('opening hours per day close the menu on a closed day; social links show on the menu', async ({ page, browser }) => {
+    const merchant = await merchantRow();
+    const zone = merchant.timezone || 'Africa/Cairo';
+    const today = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date()) + 'T12:00:00Z').getUTCDay();
+    const settings = JSON.parse(merchant.app_settings || '{}');
+    await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify({ ...settings, menu: { ...(settings.menu ?? {}), ordersEnabled: true, opensAt: '', closesAt: '' } }), merchant.id]));
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/details');
+      const week = page.getByTestId('week-hours');
+      if ((await week.getAttribute('open')) === null) await week.locator('summary').click();
+      await page.getByTestId('week-hours-on').check();
+      // Saturday is listed first
+      await week.getByTestId('week-day').nth(today === 6 ? 0 : today + 1).locator(`input[name=wh_closed_${today}]`).check();
+      await page.getByTestId('socials').locator('input[name=social_instagram]').fill('@taptik.demo');
+      await page.getByTestId('socials').getByRole('button', { name: /حفظ/ }).or(page.locator('form', { has: page.getByTestId('socials') }).getByRole('button', { name: /حفظ/ })).first().click();
+      await expect.poll(async () => JSON.parse((await merchantRow()).app_settings || '{}').menu?.weekHours?.[today]?.closed ?? false).toBe(true);
+
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}`);
+      await expect(guest.getByTestId('menu-social').first()).toHaveAttribute('href', 'https://instagram.com/taptik.demo');
+      await guest.locator('article').getByText('لاتيه', { exact: true }).first().click();
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await expect(guest.getByTestId('closed-now')).toBeVisible();
+      await expect(guest.getByRole('button', { name: /كمّل الطلب/ }).first()).toBeDisabled();
+      await guest.close();
+    } finally {
+      await restore(merchant);
+    }
+  });
+
+  test('a guest reading in English sees the English shop name and branch address', async ({ page, browser, baseURL }) => {
+    const merchant = await merchantRow();
+    const branch = await withDb(async (db) => (await db.query<{ id: string; address_en: string | null }>('select id, address_en from branches where menu_slug = $1', [DEMO.menuSlug])).rows[0]!);
+    try {
+      // written straight to the table first; the save below clears the menu cache
+      await withDb((db) => db.query('update branches set address_en = $1 where id = $2', ['King Fahd Road, Riyadh', branch.id]));
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/settings');
+      await page.locator('input[name=name_en]').fill('Al Waha Cafe');
+      if (!(await page.locator('input[name=phone]').inputValue())) await page.locator('input[name=phone]').fill('0551234567');
+      await page.getByTestId('merchant-form').getByRole('button', { name: /حفظ/ }).click();
+      await expect.poll(async () => JSON.parse((await merchantRow()).app_settings || '{}').menu?.nameEn).toBe('Al Waha Cafe');
+
+      const context = await browser.newContext();
+      await context.addCookies([{ name: 'NEXT_LOCALE', value: 'en', url: baseURL! }]);
+      const guest = await context.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}`);
+      await expect(guest.getByText('Al Waha Cafe').first()).toBeVisible();
+      await expect(guest.getByText('King Fahd Road, Riyadh').first()).toBeVisible();
+      await context.close();
+    } finally {
+      await restore(merchant);
+      await withDb((db) => db.query('update merchants set phone = $1 where id = $2', [merchant.phone, merchant.id]));
+      await withDb((db) => db.query('update branches set address_en = $1 where id = $2', [branch.address_en, branch.id]));
+    }
+  });
+});

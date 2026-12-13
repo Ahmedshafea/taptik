@@ -93,7 +93,7 @@
     "menuDesign": "Menu look",
     "menuDetails": "Menu details",
     "menuLinks": "Links & QR",
-    "orderSettings": "Order settings",
+    "orderSettings": "Orders & delivery settings",
     "dashboardTheme": "Dashboard colours",
     "shopDetails": "Shop details",
     "addons": "Add-ons",
@@ -250,7 +250,8 @@
     "menuLink": "Branch menu",
     "deleteBranchConfirm": "Branch \"{name}\" will be deleted with everything linked to it. This cannot be undone.",
     "editTitle": "Edit branch",
-    "emptyHint": "Add your first branch to start taking orders"
+    "emptyHint": "Add your first branch to start taking orders",
+    "addressEn": "Address in English (optional)"
   },
   "staff": {
     "title": "Staff",
@@ -436,7 +437,9 @@
     "digestEmailHint": "Yesterday's sales, orders and customers. If you turn it off, it is still under “Daily summary” in the dashboard.",
     "digestHour": "Summary time",
     "digestHourHint": "In the shop's time zone. It may arrive up to an hour after this time.",
-    "emailsAlways": "Subscription, payment receipt, password reset and team invite emails always come, as they are about your account."
+    "emailsAlways": "Subscription, payment receipt, password reset and team invite emails always come, as they are about your account.",
+    "nameEn": "Shop name in English (optional)",
+    "nameEnHint": "Shown to guests reading the menu in English."
   },
   "invite": {
     "title": "Join the team",
@@ -2002,7 +2005,15 @@
     "zonePick": "Choose your area",
     "zoneFree": "Free delivery",
     "myCard": "Open my card",
-    "fromPrice": "from {price}"
+    "fromPrice": "from {price}",
+    "editChoices": "Change choices",
+    "saveChoices": "Save changes",
+    "social": {
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "tiktok": "TikTok",
+      "whatsapp": "WhatsApp"
+    }
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2195,7 +2206,24 @@
     "zoneNamePh": "e.g. Nasr City",
     "zoneFee": "Delivery fee",
     "zoneRemove": "Remove area",
-    "zoneAdd": "Add an area"
+    "zoneAdd": "Add an area",
+    "logo": "Shop logo",
+    "logoHint": "Shown on the menu and the loyalty card. A square PNG with a clear background works best.",
+    "logoUpload": "Upload logo",
+    "logoRemove": "Remove logo",
+    "weekHoursTitle": "Different hours each day",
+    "weekHoursOn": "Use hours per day",
+    "weekHoursHint": "When on, these hours apply instead of the ones above. Tick «Closed» on a day off.",
+    "dayClosed": "Closed",
+    "socialsTitle": "Social links",
+    "socialsHint": "Paste your page link or account name. They show on the menu; empty ones don't.",
+    "socialPh": "Page link or account name",
+    "social": {
+      "instagram": "Instagram",
+      "facebook": "Facebook",
+      "tiktok": "TikTok",
+      "whatsapp": "WhatsApp"
+    }
   },
   "cashierSettings": {
     "title": "Order settings",
@@ -2830,7 +2858,12 @@
     "mathChoicesLater": "Choices (like the drink) are added after creating the meal; their cheapest pick counts.",
     "mathChoicesCheapest": "Includes the cheapest pick of each required choice.",
     "savePrice": "Save price",
-    "aloneCosts": "{price} alone"
+    "aloneCosts": "{price} alone",
+    "editNamePhoto": "Edit name & photo",
+    "addPhoto": "Photo",
+    "deleteMeal": "Delete meal",
+    "deleteMealConfirm": "Sure? The meal leaves the menu; past orders keep it.",
+    "deleteMealYes": "Yes, delete it"
   },
   "customerProfile": {
     "tabAll": "All customers",

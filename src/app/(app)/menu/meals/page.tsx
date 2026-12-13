@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { deleteItemAction } from '../actions';
 import { getTranslations } from 'next-intl/server';
 import { Trash2 } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
@@ -113,6 +114,15 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
         return (
           <section key={meal.id} id={`meal-${meal.id}`} className="scroll-mt-20 rounded-xl border bg-card p-4" data-testid="meal-card">
             <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-start gap-3">
+                <Link href={`/menu/items?open=${meal.id}`} className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg border bg-muted text-[10px] text-muted-foreground" aria-label={t('editNamePhoto')}>
+                  {meal.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={meal.image_url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    t('addPhoto')
+                  )}
+                </Link>
               <div>
                 <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold">
                   {meal.name_ar}
@@ -122,8 +132,25 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {t('inSection', { name: sections.find((section) => section.id === meal.section_id)?.name_ar ?? '' })} ·{' '}
-                  <Link href={`/menu/items?section=${meal.section_id}`} className="text-primary hover:underline">{t('editInItems')}</Link>
                 </p>
+              </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link href={`/menu/items?open=${meal.id}`} data-testid="meal-edit" className="rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-muted">
+                  {t('editNamePhoto')}
+                </Link>
+                <details className="relative">
+                  <summary className="cursor-pointer list-none rounded-lg border border-destructive/40 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10" data-testid="meal-delete">
+                    {t('deleteMeal')}
+                  </summary>
+                  <form action={deleteItemAction} className="absolute end-0 z-10 mt-1 w-56 space-y-2 rounded-lg border bg-card p-3 text-xs shadow-lg">
+                    <input type="hidden" name="id" value={meal.id} />
+                    <p>{t('deleteMealConfirm')}</p>
+                    <button type="submit" data-testid="meal-delete-confirm" className="w-full rounded-md bg-destructive px-3 py-1.5 font-semibold text-destructive-foreground">
+                      {t('deleteMealYes')}
+                    </button>
+                  </form>
+                </details>
               </div>
             </div>
 
