@@ -8,6 +8,7 @@ import {
   createAddonGroup,
   deleteAddonGroup,
   deleteAddonOption,
+  saveAddonGroup,
   setAddonLinks,
   setAddonOptionAvailable,
   updateAddonGroup,
@@ -112,4 +113,33 @@ export async function saveAddonLinksAction(formData: FormData): Promise<void> {
   const ids = (name: string) => [...new Set(formData.getAll(name).map(String).filter((value) => /^[A-Za-z0-9-]{1,64}$/.test(value)))].slice(0, 500);
   if (groupId) await setAddonLinks(merchant.id, groupId, ids('item_ids'), ids('section_ids'));
   done(`group-${groupId}`);
+}
+
+/** The group editor: the group, its rule and all its choices, saved at once. */
+export async function saveAddonGroupAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const name = text(formData, 'name', 40);
+  const groupId = String(formData.get('groupId') ?? '') || null;
+  if (!name) redirect(`/menu/addons?error=name${groupId ? `&edit=${groupId}` : ''}`);
+  const kind = String(formData.get('kind') ?? '') === 'variants' ? ('variants' as const) : ('addons' as const);
+  const ids = formData.getAll('opt_id').map(String);
+  const names = formData.getAll('opt_name').map(String);
+  const prices = formData.getAll('opt_price').map(String);
+  const on = formData.getAll('opt_on').map(String);
+  const defaults = formData.getAll('opt_default').map(String);
+  const options = names
+    .map((raw, index) => {
+      const value = Number(digits(prices[index] ?? ''));
+      return {
+        id: /^[A-Za-z0-9-]{1,64}$/.test(ids[index] ?? '') ? ids[index]! : '',
+        name_ar: raw.trim().replace(/\s+/g, ' ').slice(0, 40),
+        price_delta: Number.isFinite(value) && value > 0 ? Math.min(100000, Math.round(value * 100) / 100) : 0,
+        is_available: on[index] !== '0',
+        is_default: defaults[index] === '1',
+      };
+    })
+    .filter((option) => option.name_ar)
+    .slice(0, 60);
+  const id = await saveAddonGroup(merchant.id, { id: groupId, kind, name_ar: name, ...pickRule(formData), options });
+  done(`group-${id}`);
 }

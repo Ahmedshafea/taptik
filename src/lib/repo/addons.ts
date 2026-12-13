@@ -14,6 +14,8 @@ export interface AddonOption {
   name_en: string | null;
   price_delta: number;
   is_available: boolean;
+  /** starts ticked when the guest opens the item */
+  is_default: boolean;
 }
 
 /** 'addons': each choice adds its price; 'variants' (sizes, types): each choice is the item's price, set per item */
@@ -63,6 +65,7 @@ export async function listAddonGroups(merchantId: string): Promise<AddonGroup[]>
           name_en: (option.name_en as string) ?? null,
           price_delta: Number(option.price_delta ?? 0),
           is_available: Number(option.is_available ?? 1) === 1,
+          is_default: Number(option.is_default ?? 0) === 1,
         })),
       item_ids: links.filter((link) => String(link.group_id) === id && link.item_id).map((link) => String(link.item_id)),
       section_ids: links.filter((link) => String(link.group_id) === id && link.section_id).map((link) => String(link.section_id)),
@@ -110,6 +113,65 @@ export async function updateAddonGroup(
     groupId,
     merchantId,
   ]);
+}
+
+export interface AddonOptionRow {
+  /** the choice's id, or '' for a new one */
+  id: string;
+  name_ar: string;
+  price_delta: number;
+  is_available: boolean;
+  is_default: boolean;
+}
+
+/**
+ * Saves a whole group as the editor shows it: its name and rule, and its choices in order.
+ * Choices left out are removed; sizes and types carry no price here (it is set on each item)
+ * and at most one starts ticked, as does a group where only one is picked.
+ */
+export async function saveAddonGroup(
+  merchantId: string,
+  input: { id: string | null; kind: AddonKind; name_ar: string; min_pick: number; max_pick: number | null; options: AddonOptionRow[] }
+): Promise<string> {
+  let groupId = input.id;
+  let kind = input.kind;
+  if (groupId) {
+    await ownGroup(merchantId, groupId);
+    // a group keeps its kind: the item prices of sizes depend on it
+    const row = await one<{ kind: string; name_en: string | null }>('select kind, name_en from addon_groups where id = ? and merchant_id = ?', [groupId, merchantId]);
+    kind = row?.kind === 'variants' ? 'variants' : 'addons';
+    await updateAddonGroup(merchantId, groupId, { name_ar: input.name_ar, name_en: row?.name_en ?? null, min_pick: input.min_pick, max_pick: input.max_pick });
+  } else {
+    groupId = await createAddonGroup(merchantId, { name_ar: input.name_ar, name_en: null, min_pick: input.min_pick, max_pick: input.max_pick, kind });
+  }
+  const group = await one<{ max_pick: number | null }>('select max_pick from addon_groups where id = ?', [groupId]);
+  const onlyOne = kind === 'variants' || Number(group?.max_pick ?? 0) === 1;
+
+  const existing = new Set((await all<{ id: string }>('select id from addon_options where group_id = ? and merchant_id = ?', [groupId, merchantId])).map((row) => row.id));
+  const kept = new Set<string>();
+  let defaultTaken = false;
+  for (const [index, option] of input.options.entries()) {
+    const isDefault = option.is_default && option.is_available && !(onlyOne && defaultTaken);
+    if (isDefault) defaultTaken = true;
+    const price = kind === 'variants' ? 0 : option.price_delta;
+    if (option.id && existing.has(option.id)) {
+      kept.add(option.id);
+      await run(
+        'update addon_options set name_ar = ?, price_delta = ?, is_available = ?, is_default = ?, sort_order = ? where id = ? and merchant_id = ?',
+        [option.name_ar, price, option.is_available ? 1 : 0, isDefault ? 1 : 0, index + 1, option.id, merchantId]
+      );
+    } else {
+      await run(
+        `insert into addon_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_available, is_default, sort_order)
+         values (?, ?, ?, ?, null, ?, ?, ?, ?)`,
+        [newId(), merchantId, groupId, option.name_ar, price, option.is_available ? 1 : 0, isDefault ? 1 : 0, index + 1]
+      );
+    }
+  }
+  for (const id of existing) {
+    if (!kept.has(id)) await run('delete from addon_options where id = ? and merchant_id = ?', [id, merchantId]);
+  }
+  return groupId;
 }
 
 export async function deleteAddonGroup(merchantId: string, groupId: string): Promise<void> {
@@ -229,7 +291,7 @@ export async function libraryGroupsForItems(
         name_ar: String(option.name_ar),
         name_en: (option.name_en as string) ?? null,
         price_delta: Number(option.price_delta ?? 0),
-        is_default: false,
+        is_default: Number(option.is_default ?? 0) === 1,
       }));
     if (groupOptions.length === 0) continue;
     const min = Math.min(Number(group.min_pick ?? 0), groupOptions.length);
@@ -260,7 +322,7 @@ export async function libraryGroupsForItems(
           name_ar: String(option.name_ar),
           name_en: (option.name_en as string) ?? null,
           price_delta: priceOf.get(`${item.id}|${String(option.id)}`) ?? 0,
-          is_default: false,
+          is_default: Number(option.is_default ?? 0) === 1,
         }));
       // no price on this item for any choice: the group isn't offered on it
       if (priced.length === 0) continue;

@@ -14,6 +14,17 @@ async function signIn(page: Page, email: string, password: string) {
   return page;
 }
 
+/** Fills the add-ons group editor: its name and its choices, one table row each. */
+async function fillGroup(editor: import('@playwright/test').Locator, name: string, options: [string, string?][]) {
+  await editor.locator('input[name=name]').fill(name);
+  for (const [index, [option, price]] of options.entries()) {
+    if ((await editor.getByTestId('editor-row').count()) <= index) await editor.getByTestId('editor-add-row').click();
+    const row = editor.getByTestId('editor-row').nth(index);
+    await row.locator('input[name=opt_name]').fill(option);
+    if (price) await row.locator('input[name=opt_price]').fill(price);
+  }
+}
+
 async function status(request: APIRequestContext, path: string) {
   return (await request.get(path, { maxRedirects: 0 })).status();
 }
@@ -750,11 +761,11 @@ test.describe('add-ons library', () => {
       await page.goto('/menu/addons');
       const fresh = page.getByTestId('addon-new');
       if ((await fresh.getAttribute('open')) === null) await fresh.locator('summary').click();
-      await fresh.locator('input[name=name]').fill(groupName);
-      await fresh.locator('input[name=mode][value=multi]').check();
+      await fillGroup(fresh, groupName, [['طحينة', '5'], ['سلطة', '10'], ['بطاطس', '١٥']]);
+      await fresh.getByRole('button', { name: 'أكتر من حاجة' }).click();
       await fresh.locator('input[name=max]').fill('2');
-      await fresh.locator('textarea[name=options]').fill('طحينة 5\nسلطة 10\nبطاطس ١٥');
-      await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), fresh.getByRole('button', { name: 'اعمل المجموعة' }).click()]);
+      await expect(fresh.getByTestId('addon-rule-sentence')).toContainText('لحد 2');
+      await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), fresh.getByRole('button', { name: 'احفظ المجموعة' }).click()]);
       const group = page.getByTestId('addon-group').filter({ hasText: groupName });
       await expect(group.getByTestId('addon-option')).toHaveCount(3);
       await expect(group).toContainText('لحد 2');
@@ -796,8 +807,12 @@ test.describe('add-ons library', () => {
 
       // salad runs out: it leaves the guest menu
       await page.goto('/menu/addons');
-      const salad = page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-option').filter({ has: page.locator('input[value="سلطة"]') });
-      await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), salad.getByTestId('addon-toggle').click()]);
+      const card = page.getByTestId('addon-group').filter({ hasText: groupName });
+      await card.getByTestId('addon-edit').locator('summary').click();
+      const salad = card.getByTestId('editor-row').filter({ has: page.locator('input[value="سلطة"]') });
+      await salad.getByTestId('editor-available').click();
+      await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), card.getByRole('button', { name: 'احفظ المجموعة' }).click()]);
+      await expect(page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-option').filter({ hasText: 'سلطة' })).toHaveAttribute('data-available', '0');
       await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
       await guest.locator('article').getByText(DEMO.item).first().click();
       const again = guest.getByTestId('sheet-group').filter({ hasText: groupName });
@@ -1008,10 +1023,9 @@ test.describe('easier menu building', () => {
       await page.goto('/menu/addons');
       const fresh = page.getByTestId('addon-new');
       if ((await fresh.getAttribute('open')) === null) await fresh.locator('summary').click();
-      await fresh.locator('input[name=name]').fill(groupName);
-      await fresh.locator('textarea[name=options]').fill('كاتشب\nمايونيز 3');
+      await fillGroup(fresh, groupName, [['كاتشب'], ['مايونيز', '3']]);
       const before = page.url();
-      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'اعمل المجموعة' }).click()]);
+      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'احفظ المجموعة' }).click()]);
       // a group that shows nowhere yet says so, with its link panel open
       await expect(page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-links')).toBeVisible();
 
@@ -2159,10 +2173,13 @@ test.describe('sizes and types', () => {
       const fresh = page.getByTestId('addon-new');
       if ((await fresh.getAttribute('open')) === null) await fresh.locator('summary').click();
       await fresh.getByTestId('addon-kind').locator('input[value=variants]').check();
-      await fresh.locator('input[name=name]').fill(groupName);
-      await fresh.locator('textarea[name=options]').fill('صغير\nكبير');
+      await fillGroup(fresh, groupName, [['صغير'], ['كبير']]);
+      // the large one starts ticked for the guest
+      await fresh.getByTestId('editor-row').nth(1).getByTestId('editor-default').check();
+      await expect(fresh.getByTestId('addon-rule-sentence')).toContainText('واحد بس');
       const before = page.url();
-      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'اعمل المجموعة' }).click()]);
+      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'احفظ المجموعة' }).click()]);
+      expect(await withDb(async (db) => (await db.query<{ name_ar: string }>('select o.name_ar from addon_options o join addon_groups g on g.id = o.group_id where g.name_ar = $1 and o.is_default = 1', [groupName])).rows.map((row) => row.name_ar))).toEqual(['كبير']);
 
       // on the item: pick the group, price small 30 and large 50
       await page.goto('/menu/items');
@@ -2191,7 +2208,7 @@ test.describe('sizes and types', () => {
       const sizes = guest.getByTestId('sheet-group').filter({ hasText: groupName });
       // full prices after the offer, not "+"
       await expect(sizes.getByTestId('sheet-option').nth(1)).toContainText('40');
-      await sizes.getByTestId('sheet-option').nth(1).click();
+      await expect(sizes.getByTestId('sheet-option').nth(1)).toHaveAttribute('aria-pressed', 'true');
       await expect(guest.getByRole('button', { name: /أضف للسلة/ }).first()).toContainText('40');
       // the order is charged the same on the server
       await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
@@ -2240,10 +2257,9 @@ test.describe('qa round 4', () => {
       await page.goto('/menu/addons');
       const fresh = page.getByTestId('addon-new');
       if ((await fresh.getAttribute('open')) === null) await fresh.locator('summary').click();
-      await fresh.locator('input[name=name]').fill(groupName);
-      await fresh.locator('textarea[name=options]').fill('بدون سكر\nسكر زيادة');
+      await fillGroup(fresh, groupName, [['بدون سكر'], ['سكر زيادة']]);
       const before = page.url();
-      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'اعمل المجموعة' }).click()]);
+      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'احفظ المجموعة' }).click()]);
       await page.goto('/menu/items');
       await page.getByText('لاتيه', { exact: true }).first().click();
       await page.getByTestId('item-addons').getByTestId('add-addon-group').selectOption({ label: groupName });
