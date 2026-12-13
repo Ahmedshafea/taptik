@@ -126,11 +126,21 @@ export interface EmailSettings {
   digestHour: number;
 }
 
+/** The automatic «we miss you» message on Google Wallet cards, for customers who stopped coming. */
+export interface WinbackSettings {
+  enabled: boolean;
+  /** days without a visit before a card gets it */
+  days: number;
+  header: string;
+  body: string;
+}
+
 export interface AppSettings {
   menu: MenuSettings;
   cashier: CashierSettings;
   bookings: BookingSettings;
   email: EmailSettings;
+  winback: WinbackSettings;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -183,6 +193,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   // 6 in the morning: when the digest went out before it could be chosen
   email: { digestEnabled: true, digestHour: 6 },
+  winback: { enabled: false, days: 30, header: 'وحشتنا ☕', body: 'عدّي علينا النهارده، ختمك مستنيك.' },
 };
 
 export function parseSettings(raw: string | null | undefined): AppSettings {
@@ -200,6 +211,7 @@ export function parseSettings(raw: string | null | undefined): AppSettings {
     cashier: { ...DEFAULT_SETTINGS.cashier, ...(stored.cashier ?? {}) },
     bookings: { ...DEFAULT_SETTINGS.bookings, ...(stored.bookings ?? {}) },
     email: { ...DEFAULT_SETTINGS.email, ...(stored.email ?? {}) },
+    winback: { ...DEFAULT_SETTINGS.winback, ...(stored.winback ?? {}) },
   };
 }
 

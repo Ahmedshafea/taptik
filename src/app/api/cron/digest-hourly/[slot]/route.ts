@@ -1,5 +1,6 @@
 import { cronAllowed } from '@/lib/cron-auth';
 import { runDigestForAll } from '@/lib/digest';
+import { runWinbackForAll } from '@/lib/wallet/messages';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,9 @@ export const dynamic = 'force-dynamic';
 async function handle(request: Request) {
   if (!cronAllowed(request)) return Response.json({ error: 'forbidden' }, { status: 403 });
   const results = await runDigestForAll({ scheduled: true });
-  return Response.json({ ok: true, results });
+  // the same hourly runs send the «we miss you» wallet message, from 11 o'clock shop time
+  const winback = await runWinbackForAll();
+  return Response.json({ ok: true, results, winback });
 }
 
 export const GET = handle;

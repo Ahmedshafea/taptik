@@ -1399,7 +1399,22 @@
     "failedCount": "فشلت {n}",
     "noNotify": "من غير إشعار",
     "planFeature": "رسايل المحفظة مش موجودة في باقتك الحالية. رقّي الباقة من صفحة الاشتراك.",
-    "subscriptionBlocked": "الاشتراك منتهي. جدده الأول عشان تبعت رسايل."
+    "subscriptionBlocked": "الاشتراك منتهي. جدده الأول عشان تبعت رسايل.",
+    "audience": "تتبعت لمين؟",
+    "audienceAll": "كل العملاء ({n})",
+    "audienceAwayBefore": "اللي ما جوش من",
+    "audienceAwayAfter": "يوم",
+    "winbackTitle": "رسالة «وحشتنا» أوتوماتيك",
+    "winbackHint": "بتتبعت لوحدها على كارت Google Wallet للعميل اللي بقاله فترة ما جاش، الساعة {hour} الصبح بتوقيت المحل. نفس العميل مياخدهاش أكتر من مرة كل {gap} يوم.",
+    "winbackOn": "شغّل رسالة «وحشتنا»",
+    "winbackDaysBefore": "ابعتها للعميل اللي ما جاش من",
+    "winbackDaysAfter": "يوم",
+    "winbackAwayNow": "دلوقتي فيه {n} عميل على المحفظة ما جوش من {days} يوم.",
+    "winbackWaitsWallet": "الرسالة جاهزة، وهتبدأ تتبعت أول ما محفظة Google تشتغل.",
+    "winbackSave": "احفظ",
+    "winbackSaved": "اتحفظت رسالة «وحشتنا».",
+    "autoTag": "أوتوماتيك",
+    "awayTag": "للي ما جوش من {days} يوم"
   },
   "billing": {
     "title": "الاشتراك والباقات",

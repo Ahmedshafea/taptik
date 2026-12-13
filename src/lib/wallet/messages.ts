@@ -2,6 +2,8 @@ import { all, newId, nowIso, one, run } from '../db';
 import { featureBlockReason } from '../billing/entitlements';
 import { getWalletState } from './config';
 import { addMessage, patchObject, WalletApiError } from './google';
+import { parseSettings, type WinbackSettings } from '../app-settings';
+import { hourInZone } from '../hours';
 
 /**
  * Offers sent to every Google Wallet card with the addMessage API.
@@ -67,10 +69,23 @@ export async function messageQuota(merchantId: string, now = new Date()): Promis
   return { max: NOTIFY_MAX_PER_24H, used, remaining: Math.max(0, NOTIFY_MAX_PER_24H - used), resetsAt };
 }
 
-export async function recipientCount(merchantId: string): Promise<number> {
+/** Days a card may go without a visit before it counts as away: 7 to 365. */
+export const AWAY_MIN_DAYS = 7;
+export const AWAY_MAX_DAYS = 365;
+export const clampAwayDays = (value: number) => Math.min(AWAY_MAX_DAYS, Math.max(AWAY_MIN_DAYS, Math.round(Number.isFinite(value) ? value : 30)));
+/** a customer gets the automatic message at most once in this many days, however long they stay away */
+export const WINBACK_GAP_DAYS = 30;
+
+/** the moment before which the last visit (or the card's start, if never visited) makes a card "away" */
+const awaySince = (days: number, now: Date) => new Date(now.getTime() - days * DAY_MS).toISOString();
+const AWAY_SQL = `coalesce(last_visit_at, issued_at, created_at) < ?`;
+
+/** Cards with Google Wallet; with `awayDays`, only those with no visit for that many days. */
+export async function recipientCount(merchantId: string, awayDays: number | null = null, now = new Date()): Promise<number> {
   const row = await one<{ total: number }>(
-    `select count(*) as total from cards where merchant_id = ? and status = 'active' and wallet_object_id is not null`,
-    [merchantId]
+    `select count(*) as total from cards where merchant_id = ? and status = 'active' and wallet_object_id is not null
+     ${awayDays ? `and ${AWAY_SQL}` : ''}`,
+    awayDays ? [merchantId, awaySince(awayDays, now)] : [merchantId]
   );
   return Number(row?.total ?? 0);
 }
@@ -81,6 +96,8 @@ export async function createCampaign(input: {
   header: string;
   body: string;
   notify: boolean;
+  /** only cards with no visit for this many days (null: every card) */
+  awayDays?: number | null;
   now?: Date;
 }): Promise<{ id: string; recipients: number }> {
   const planBlock = await featureBlockReason(input.merchantId, 'wallet_messages');
@@ -97,27 +114,96 @@ export async function createCampaign(input: {
     if (quota.remaining < 1) throw new MessageError('limit_reached', quota.resetsAt);
   }
 
+  const awayDays = input.awayDays ? clampAwayDays(input.awayDays) : null;
   const cards = await all<{ id: string; wallet_object_id: string }>(
-    `select id, wallet_object_id from cards where merchant_id = ? and status = 'active' and wallet_object_id is not null`,
-    [input.merchantId]
+    `select id, wallet_object_id from cards where merchant_id = ? and status = 'active' and wallet_object_id is not null
+     ${awayDays ? `and ${AWAY_SQL}` : ''}`,
+    awayDays ? [input.merchantId, awaySince(awayDays, input.now ?? new Date())] : [input.merchantId]
   );
   if (cards.length === 0) throw new MessageError('no_recipients');
 
+  const id = await queueMessage(input.merchantId, { header, body, notify: input.notify, staffId: input.staffId, kind: 'manual', awayDays }, cards);
+  return { id, recipients: cards.length };
+}
+
+/** Records one message and a queued delivery per card; the deliveries go out with drainMessageDeliveries. */
+async function queueMessage(
+  merchantId: string,
+  input: { header: string; body: string; notify: boolean; staffId: string | null; kind: 'manual' | 'winback'; awayDays: number | null },
+  cards: { id: string; wallet_object_id: string }[]
+): Promise<string> {
   const id = newId();
   const time = nowIso();
   await run(
-    `insert into wallet_messages (id, merchant_id, header, body, notify, created_by, created_at) values (?, ?, ?, ?, ?, ?, ?)`,
-    [id, input.merchantId, header, body, input.notify ? 1 : 0, input.staffId, time]
+    `insert into wallet_messages (id, merchant_id, header, body, notify, created_by, created_at, kind, audience_days) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, merchantId, input.header, input.body, input.notify ? 1 : 0, input.staffId, time, input.kind, input.awayDays]
   );
   for (const card of cards) {
     await run(
       `insert into wallet_message_deliveries (id, merchant_id, message_id, card_id, object_id, message_type, status,
                                               created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, 'queued', ?, ?)`,
-      [newId(), input.merchantId, id, card.id, card.wallet_object_id, input.notify ? 'TEXT_AND_NOTIFY' : 'TEXT', time, time]
+      [newId(), merchantId, id, card.id, card.wallet_object_id, input.notify ? 'TEXT_AND_NOTIFY' : 'TEXT', time, time]
     );
   }
-  return { id, recipients: cards.length };
+  return id;
+}
+
+/**
+ * The cards due the automatic «we miss you» message: on Google Wallet, no visit for `days`,
+ * no such message in the last WINBACK_GAP_DAYS, and not already at Google's 3 notifications
+ * today (those wait for a later day).
+ */
+async function winbackCards(merchantId: string, days: number, now: Date) {
+  return all<{ id: string; wallet_object_id: string }>(
+    `select c.id, c.wallet_object_id from cards c
+     where c.merchant_id = ? and c.status = 'active' and c.wallet_object_id is not null and ${AWAY_SQL.replace(/last_visit_at|issued_at|created_at/g, (col) => `c.${col}`)}
+       and not exists (select 1 from wallet_message_deliveries d join wallet_messages m on m.id = d.message_id
+                       where d.card_id = c.id and m.kind = 'winback' and d.created_at >= ?)
+       and (select count(*) from wallet_message_deliveries d
+            where d.card_id = c.id and d.status = 'sent' and d.message_type = 'TEXT_AND_NOTIFY' and d.sent_at >= ?) < ?`,
+    [merchantId, awaySince(days, now), awaySince(WINBACK_GAP_DAYS, now), new Date(now.getTime() - DAY_MS).toISOString(), NOTIFY_MAX_PER_24H]
+  );
+}
+
+export type WinbackResult = { merchantId: string; status: 'queued' | 'none_due' | 'already_today' | 'not_configured' | 'plan'; cards: number };
+
+/** The «we miss you» message for one shop, at most once a day. */
+export async function runWinback(merchantId: string, settings: WinbackSettings, now = new Date()): Promise<WinbackResult> {
+  const days = clampAwayDays(settings.days);
+  const header = settings.header.trim().slice(0, HEADER_MAX);
+  const body = settings.body.trim().slice(0, BODY_MAX);
+  if (await featureBlockReason(merchantId, 'wallet_messages')) return { merchantId, status: 'plan', cards: 0 };
+  const today = await one<{ id: string }>(`select id from wallet_messages where merchant_id = ? and kind = 'winback' and created_at >= ?`, [
+    merchantId,
+    new Date(now.getTime() - 20 * 3600 * 1000).toISOString(),
+  ]);
+  if (today) return { merchantId, status: 'already_today', cards: 0 };
+  const cards = header && body ? await winbackCards(merchantId, days, now) : [];
+  // without Google Wallet set up nothing is queued, so no old message piles up for later
+  if (!(await getWalletState()).configured) return { merchantId, status: 'not_configured', cards: cards.length };
+  if (cards.length === 0) return { merchantId, status: 'none_due', cards: 0 };
+  await queueMessage(merchantId, { header, body, notify: true, staffId: null, kind: 'winback', awayDays: days }, cards);
+  return { merchantId, status: 'queued', cards: cards.length };
+}
+
+/** The hour, in each shop's own time, from which the automatic message goes out. */
+export const WINBACK_HOUR = 11;
+
+/** Every shop that switched it on and whose 11 o'clock has come; then the deliveries go out. */
+export async function runWinbackForAll(now = new Date()): Promise<WinbackResult[]> {
+  const shops = await all<{ id: string; timezone: string | null; app_settings: string | null }>(
+    `select id, timezone, app_settings from merchants where app_settings like '%"winback"%'`
+  );
+  const out: WinbackResult[] = [];
+  for (const shop of shops) {
+    const { winback } = parseSettings(shop.app_settings);
+    if (!winback.enabled) continue;
+    if (hourInZone(shop.timezone || 'Africa/Cairo', now) < WINBACK_HOUR) continue;
+    out.push(await runWinback(shop.id, winback, now));
+  }
+  if (out.some((result) => result.status === 'queued')) await drainMessageDeliveries(500);
+  return out;
 }
 
 export function buildMessageBody(input: { id: string; header: string; body: string; type: 'TEXT' | 'TEXT_AND_NOTIFY' }) {
@@ -221,12 +307,14 @@ export async function listCampaigns(merchantId: string, limit = 10) {
     body: string;
     notify: number;
     created_at: string;
+    kind: string;
+    audience_days: number | null;
     total: number;
     sent: number;
     failed: number;
     queued: number;
   }>(
-    `select m.id, m.header, m.body, m.notify, m.created_at,
+    `select m.id, m.header, m.body, m.notify, m.created_at, m.kind, m.audience_days,
             (select count(*) from wallet_message_deliveries d where d.message_id = m.id) as total,
             (select count(*) from wallet_message_deliveries d where d.message_id = m.id and d.status = 'sent') as sent,
             (select count(*) from wallet_message_deliveries d where d.message_id = m.id and d.status = 'failed') as failed,

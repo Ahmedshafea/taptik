@@ -1399,7 +1399,22 @@
     "failedCount": "Failed {n}",
     "noNotify": "no notification",
     "planFeature": "Wallet messages are not in your current plan. Upgrade on the Billing page.",
-    "subscriptionBlocked": "The subscription has expired. Renew first to send messages."
+    "subscriptionBlocked": "The subscription has expired. Renew first to send messages.",
+    "audience": "Send to",
+    "audienceAll": "All customers ({n})",
+    "audienceAwayBefore": "Customers away for",
+    "audienceAwayAfter": "days",
+    "winbackTitle": "Automatic «we miss you» message",
+    "winbackHint": "Sent by itself to the Google Wallet card of a customer who hasn't come for a while, at {hour}:00 shop time. The same customer gets it at most once every {gap} days.",
+    "winbackOn": "Turn on «we miss you»",
+    "winbackDaysBefore": "Send it to customers away for",
+    "winbackDaysAfter": "days",
+    "winbackAwayNow": "Right now {n} wallet customers have been away for {days} days.",
+    "winbackWaitsWallet": "The message is ready and starts going out once Google Wallet is live.",
+    "winbackSave": "Save",
+    "winbackSaved": "«We miss you» message saved.",
+    "autoTag": "Automatic",
+    "awayTag": "to customers away {days} days"
   },
   "billing": {
     "title": "Plan & billing",

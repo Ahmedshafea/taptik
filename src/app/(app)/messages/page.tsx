@@ -9,12 +9,17 @@ import {
   messageQuota,
   NOTIFY_MAX_PER_24H,
   recipientCount,
+  AWAY_MAX_DAYS,
+  AWAY_MIN_DAYS,
+  WINBACK_GAP_DAYS,
+  WINBACK_HOUR,
 } from '@/lib/wallet/messages';
+import { getAppSettings } from '@/lib/repo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { sendWalletMessageAction } from './actions';
+import { saveWinbackAction, sendWalletMessageAction } from './actions';
 import { featureBlockReason } from '@/lib/billing/entitlements';
 import { PlanLocked } from '@/components/plan-locked';
 
@@ -43,6 +48,8 @@ export default async function MessagesPage({
   const quota = await messageQuota(merchant.id);
   const recipients = await recipientCount(merchant.id);
   const campaigns = await listCampaigns(merchant.id);
+  const { winback } = await getAppSettings(merchant.id);
+  const awayNow = await recipientCount(merchant.id, winback.days);
 
   let banner: { text: string; tone: 'ok' | 'bad' } | null = null;
   if (sp.msg === 'sent') banner = { text: t('sent', { n: Number(sp.n ?? 0) }), tone: 'ok' };
@@ -57,6 +64,7 @@ export default async function MessagesPage({
   if (sp.msg === 'plan_feature') banner = { text: t('planFeature'), tone: 'bad' };
   if (sp.msg === 'subscription_blocked') banner = { text: t('subscriptionBlocked'), tone: 'bad' };
   if (sp.msg === 'no_recipients') banner = { text: t('noRecipients'), tone: 'bad' };
+  if (sp.msg === 'winback_saved') banner = { text: t('winbackSaved'), tone: 'ok' };
 
   return (
     <div className="space-y-5">
@@ -109,6 +117,19 @@ export default async function MessagesPage({
                     {t('body')}
                     <Textarea name="body" maxLength={BODY_MAX} rows={3} required className="mt-1" />
                   </label>
+                  <fieldset className="space-y-1.5 text-sm" data-testid="message-audience">
+                    <legend className="mb-1 text-xs text-muted-foreground">{t('audience')}</legend>
+                    <label className="flex items-center gap-2">
+                      <input type="radio" name="audience" value="all" defaultChecked />
+                      {t('audienceAll', { n: recipients })}
+                    </label>
+                    <label className="flex flex-wrap items-center gap-2">
+                      <input type="radio" name="audience" value="away" />
+                      {t('audienceAwayBefore')}
+                      <Input name="away_days" type="number" inputMode="numeric" min={AWAY_MIN_DAYS} max={AWAY_MAX_DAYS} defaultValue={winback.days} className="h-8 w-20" />
+                      {t('audienceAwayAfter')}
+                    </label>
+                  </fieldset>
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="notify" defaultChecked />
                     {t('notify')}
@@ -121,6 +142,37 @@ export default async function MessagesPage({
         </>
       )}
 
+      <Card id="winback" className="scroll-mt-20" data-testid="winback">
+        <CardHeader>
+          <CardTitle className="text-base">{t('winbackTitle')}</CardTitle>
+          <p className="text-xs leading-relaxed text-muted-foreground">{t('winbackHint', { hour: WINBACK_HOUR, gap: WINBACK_GAP_DAYS })}</p>
+        </CardHeader>
+        <CardContent>
+          <form action={saveWinbackAction} className="space-y-3">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" name="winback_enabled" defaultChecked={winback.enabled} data-testid="winback-enabled" />
+              {t('winbackOn')}
+            </label>
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              {t('winbackDaysBefore')}
+              <Input name="winback_days" type="number" inputMode="numeric" min={AWAY_MIN_DAYS} max={AWAY_MAX_DAYS} defaultValue={winback.days} className="h-8 w-20" />
+              {t('winbackDaysAfter')}
+            </label>
+            <label className="block text-xs text-muted-foreground">
+              {t('header')}
+              <Input name="winback_header" maxLength={HEADER_MAX} defaultValue={winback.header} required className="mt-1" />
+            </label>
+            <label className="block text-xs text-muted-foreground">
+              {t('body')}
+              <Textarea name="winback_body" maxLength={BODY_MAX} rows={2} defaultValue={winback.body} required className="mt-1" />
+            </label>
+            <p className="num text-xs text-muted-foreground" data-testid="winback-away">{t('winbackAwayNow', { n: awayNow, days: winback.days })}</p>
+            {!wallet.configured ? <p className="text-xs text-amber-800">{t('winbackWaitsWallet')}</p> : null}
+            <Button type="submit">{t('winbackSave')}</Button>
+          </form>
+        </CardContent>
+      </Card>
+
       {campaigns.length > 0 ? (
         <Card>
           <CardHeader>
@@ -129,13 +181,17 @@ export default async function MessagesPage({
           <CardContent className="space-y-3">
             {campaigns.map((c) => (
               <div key={c.id} className="border-b pb-3 text-sm last:border-0">
-                <p className="font-medium">{c.header}</p>
+                <p className="font-medium">
+                  {c.header}
+                  {c.kind === 'winback' ? <span className="ms-2 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">{t('autoTag')}</span> : null}
+                </p>
                 <p className="text-xs text-muted-foreground">{c.body}</p>
                 <p className="num mt-1 text-[11px] text-muted-foreground">
                   {formatDateTime(c.created_at, locale, merchant.timezone)} · {t('delivered', { sent: c.sent, total: c.total })}
                   {c.queued > 0 ? ` · ${t('pending', { n: c.queued })}` : ''}
                   {c.failed > 0 ? ` · ${t('failedCount', { n: c.failed })}` : ''}
                   {c.notify ? '' : ` · ${t('noNotify')}`}
+                  {c.audience_days ? ` · ${t('awayTag', { days: c.audience_days })}` : ''}
                 </p>
               </div>
             ))}

@@ -2437,3 +2437,52 @@ test.describe('menu promo box', () => {
     }
   });
 });
+
+test.describe('wallet win-back message', () => {
+  test('the owner turns on «we miss you»; the hourly run picks wallet cards away long enough, once a month', async ({ page, request }) => {
+    const merchant = await withDb(async (db) => (await db.query<{ id: string; timezone: string | null; app_settings: string | null }>(`select id, timezone, app_settings from merchants where slug = 'al-waha-demo'`)).rows[0]!);
+    const cards = await withDb(async (db) => (await db.query<{ id: string; last_visit_at: string | null }>('select id, last_visit_at from cards where merchant_id = $1 order by id limit 3', [merchant.id])).rows);
+    const messageId = newId();
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    // a zone where it is now past 11 o'clock, so the run is due
+    let offset = 14 - new Date().getUTCHours();
+    if (offset > 14) offset -= 24;
+    if (offset < -12) offset += 24;
+    const zone = offset === 0 ? 'Etc/GMT' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+    try {
+      await withDb(async (db) => {
+        // three wallet cards: two away 40 days (one already told 10 days ago), one here yesterday
+        await db.query('update cards set wallet_object_id = $1, last_visit_at = $2 where id = $3', ['e2e.wb-a', daysAgo(40), cards[0]!.id]);
+        await db.query('update cards set wallet_object_id = $1, last_visit_at = $2 where id = $3', ['e2e.wb-b', daysAgo(40), cards[1]!.id]);
+        await db.query('update cards set wallet_object_id = $1, last_visit_at = $2 where id = $3', ['e2e.wb-c', daysAgo(1), cards[2]!.id]);
+        await db.query(`insert into wallet_messages (id, merchant_id, header, body, notify, created_at, kind, audience_days) values ($1, $2, 'وحشتنا', 'تعالى', 1, $3, 'winback', 30)`, [messageId, merchant.id, daysAgo(10)]);
+        await db.query(
+          `insert into wallet_message_deliveries (id, merchant_id, message_id, card_id, object_id, status, sent_at, created_at, updated_at) values ($1, $2, $3, $4, 'e2e.wb-a', 'sent', $5, $5, $5)`,
+          [newId(), merchant.id, messageId, cards[0]!.id, daysAgo(10)]
+        );
+        await db.query('update merchants set timezone = $1 where id = $2', [zone, merchant.id]);
+      });
+
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/messages');
+      const box = page.getByTestId('winback');
+      await expect(box.getByTestId('winback-away')).toContainText('2');
+      await box.getByTestId('winback-enabled').check();
+      await box.locator('input[name=winback_days]').fill('30');
+      await Promise.all([page.waitForURL(/winback_saved/), box.getByRole('button', { name: 'احفظ' }).click()]);
+      const stored = await withDb(async (db) => JSON.parse((await db.query<{ s: string }>('select app_settings as s from merchants where id = $1', [merchant.id])).rows[0]!.s).winback);
+      expect(stored).toMatchObject({ enabled: true, days: 30 });
+
+      const run = await (await request.get('/api/cron/digest-hourly/12')).json();
+      const mine = (run.winback as { merchantId: string; status: string; cards: number }[]).find((entry) => entry.merchantId === merchant.id);
+      // no Google Wallet here: nothing is queued, but the one card due is counted
+      expect(mine).toEqual({ merchantId: merchant.id, status: 'not_configured', cards: 1 });
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from wallet_messages where id = $1', [messageId]);
+        for (const card of cards) await db.query('update cards set wallet_object_id = null, last_visit_at = $1 where id = $2', [card.last_visit_at, card.id]);
+        await db.query('update merchants set app_settings = $1, timezone = $2 where id = $3', [merchant.app_settings, merchant.timezone, merchant.id]);
+      });
+    }
+  });
+});
