@@ -8,6 +8,8 @@ let sent = 0;
 
 export function reportClientError(error: unknown, source: string): void {
   if (process.env.NODE_ENV !== 'production' || typeof window === 'undefined' || sent >= 5) return;
+  // a request cancelled because the guest left the page (Next aborts its fetches on pagehide): not a fault
+  if ((error as { name?: unknown } | null)?.name === 'AbortError') return;
   sent += 1;
   const err = error instanceof Error ? error : new Error(typeof error === 'string' ? error : 'Non-error thrown');
   const body = JSON.stringify({
