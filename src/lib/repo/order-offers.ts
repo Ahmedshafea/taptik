@@ -28,6 +28,7 @@ export interface OrderOfferInput {
   ends_on: string | null;
   daily_from: string | null;
   daily_to: string | null;
+  weekdays?: string | null;
   is_active: boolean;
   audience?: OfferAudience;
   audience_days?: number | null;
@@ -74,6 +75,7 @@ async function load(merchantId: string, activeOnly: boolean): Promise<OrderOffer
       ends_on: (row.ends_on as string) || null,
       daily_from: (row.daily_from as string) || null,
       daily_to: (row.daily_to as string) || null,
+      weekdays: (row.weekdays as string) || null,
       audience: (AUDIENCES as string[]).includes(String(row.audience)) ? (row.audience as OfferAudience) : 'all',
       audience_days: row.audience_days === null || row.audience_days === undefined ? null : Number(row.audience_days),
       audience_amount: row.audience_amount === null || row.audience_amount === undefined ? null : Number(row.audience_amount),
@@ -190,6 +192,7 @@ export async function createOrderOffer(merchantId: string, input: OrderOfferInpu
     [...quantity, id]
   );
   await saveAudience(merchantId, id, input);
+  await run('update order_offers set weekdays = ? where id = ? and merchant_id = ?', [input.weekdays || null, id, merchantId]);
   return id;
 }
 
@@ -227,6 +230,7 @@ export async function updateOrderOffer(merchantId: string, offerId: string, inpu
     [...quantity, offerId, merchantId]
   );
   await saveAudience(merchantId, offerId, input);
+  await run('update order_offers set weekdays = ? where id = ? and merchant_id = ?', [input.weekdays || null, offerId, merchantId]);
 }
 
 export async function setOrderOfferActive(merchantId: string, offerId: string, active: boolean): Promise<void> {

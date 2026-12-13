@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireApp } from '@/lib/auth';
 import { getEntitlement } from '@/lib/billing/entitlements';
-import { phonePlaceholder } from '@/lib/phone';
+import { phonePlaceholder, phoneRule } from '@/lib/phone';
+import { publicAppUrl } from '@/lib/app-url';
+import { MessageCircle } from 'lucide-react';
 import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
 import {
   findCustomerByCardCode,
@@ -118,6 +120,14 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
     : null;
   const cards = customer ? await listCustomerCards(merchant.id, customer.id) : [];
   const transactions = customer ? await listCardTransactions(merchant.id, cards.map((card) => card.id), 6) : [];
+  // A guest who lost their card's link gets it again from here, on WhatsApp to the
+  // number on file: the cashier sees who is asking, which the public page can't.
+  const cardWithCode = cards.find((card) => card.card_code);
+  const waNumber = customer ? guestWhatsapp(merchant.country, customer.phone) : '';
+  const cardLink =
+    cardWithCode && waNumber
+      ? `https://wa.me/${waNumber}?text=${encodeURIComponent(t('cardWhatsappText', { shop: merchant.name, link: `${publicAppUrl()}/card/${cardWithCode.card_code}` }))}`
+      : null;
 
   let flash: { tone: 'ok' | 'error'; text: string } | null = null;
   if (msg === 'ok') {
@@ -289,6 +299,18 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                 {customer.phone}
               </p>
             </div>
+            {cardLink ? (
+              <a
+                href={cardLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="send-card-whatsapp"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+              >
+                <MessageCircle className="h-4 w-4" />
+                {t('sendCardWhatsapp')}
+              </a>
+            ) : null}
             <div className="flex gap-5 text-sm">
               <div>
                 <p className="text-xs text-muted-foreground">{tCustomers('visits')}</p>
@@ -594,4 +616,15 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
       ) : null}
     </div>
   );
+}
+
+/** The customer's number as wa.me wants it: digits with the country code. */
+function guestWhatsapp(country: string | null | undefined, phone: string | null | undefined): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  const dial = phoneRule(country).dial;
+  if (digits.startsWith('00')) return digits.slice(2);
+  if (dial && digits.startsWith(dial) && digits.length > 9) return digits;
+  if (digits.startsWith('0')) return `${dial}${digits.slice(1)}`;
+  return `${dial}${digits}`;
 }

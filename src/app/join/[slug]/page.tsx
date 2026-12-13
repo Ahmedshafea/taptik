@@ -6,6 +6,7 @@ import { decodeSlug } from '@/lib/slug';
 import { rewardSummary } from '@/lib/program-text';
 import { Card, CardContent } from '@/components/ui/card';
 import { JoinForm } from './join-form';
+import { SavedCardLink } from '@/components/saved-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,13 @@ export default async function JoinPage({ params }: { params: Promise<{ slug: str
         </p>
         {program.terms ? <p className="mt-3 text-[11px] leading-relaxed opacity-60">{program.terms}</p> : null}
       </div>
+
+      <SavedCardLink
+        merchantId={merchant.id}
+        label={t('openMyCard')}
+        className="block rounded-xl px-4 py-3 text-center text-sm font-bold shadow-sm"
+        style={{ background: program.background_color, color: program.text_color }}
+      />
 
       <Card>
         <CardContent className="p-5">

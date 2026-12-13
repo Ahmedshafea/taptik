@@ -2040,3 +2040,108 @@ test.describe('email settings', () => {
     }
   });
 });
+
+test.describe('qa round 3', () => {
+  const merchantRow = async () =>
+    withDb(async (db) => (await db.query<{ id: string; timezone: string | null; app_settings: string | null }>(`select id, timezone, app_settings from merchants where slug = 'al-waha-demo'`)).rows[0]!);
+  const openCartWithLatte = async (guest: import('@playwright/test').Page) => {
+    await guest.locator('article').getByText('لاتيه', { exact: true }).first().click();
+    await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+    await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+  };
+
+  test('an offer set to another day of the week waits for its day', async ({ page }) => {
+    const merchant = await merchantRow();
+    const today = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: merchant.timezone || 'Africa/Cairo' }).format(new Date()) + 'T12:00:00Z').getUTCDay();
+    const otherDay = (today + 2) % 7;
+    const name = `عرض يوم ${Date.now().toString(36)}`;
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/offers');
+      await page.getByTestId('offer-type-order_discount').click();
+      const form = page.getByTestId('order-offer-form-order_discount');
+      await form.locator('input[name=name]').fill(name);
+      await form.locator('input[name=min_subtotal]').fill('0');
+      await form.locator('input[name=value]').fill('10');
+      await form.getByTestId('offer-weekdays').locator(`input[value="${otherDay}"]`).check({ force: true });
+      const before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before && url.search.includes('saved=1')), form.getByRole('button', { name: 'اعمل العرض' }).click()]);
+      const card = page.getByTestId('order-offer-card').filter({ hasText: name });
+      await expect(card).toHaveAttribute('data-state', 'other_day');
+      const stored = await withDb(async (db) => (await db.query<{ weekdays: string }>('select weekdays from order_offers where merchant_id = $1 and name_ar = $2', [merchant.id, name])).rows[0]!.weekdays);
+      expect(stored).toBe(String(otherDay));
+      // moved to today, it is on
+      await withDb((db) => db.query('update order_offers set weekdays = $3 where merchant_id = $1 and name_ar = $2', [merchant.id, name, String(today)]));
+      await page.reload();
+      await expect(page.getByTestId('order-offer-card').filter({ hasText: name })).toHaveAttribute('data-state', 'live');
+    } finally {
+      await withDb((db) => db.query('delete from order_offers where merchant_id = $1 and name_ar = $2', [merchant.id, name]));
+    }
+  });
+
+  test('delivery goes only to the listed areas, at each area fee', async ({ page, browser }) => {
+    const merchant = await merchantRow();
+    const settings = JSON.parse(merchant.app_settings || '{}');
+    await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify({ ...settings, menu: { ...(settings.menu ?? {}), ordersEnabled: true, deliveryEnabled: true, deliveryFee: 15, deliveryMin: 0, opensAt: '', closesAt: '' } }), merchant.id]));
+    const phone = `0552${String(Date.now()).slice(-6)}`;
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/orders/settings');
+      const zones = page.getByTestId('delivery-zones');
+      await zones.getByTestId('zone-add').click();
+      await zones.getByTestId('zone-row').nth(0).locator('input').nth(0).fill('العليا');
+      await zones.getByTestId('zone-row').nth(0).locator('input').nth(1).fill('12');
+      await zones.getByTestId('zone-add').click();
+      await zones.getByTestId('zone-row').nth(1).locator('input').nth(0).fill('الملز');
+      await zones.getByTestId('zone-row').nth(1).locator('input').nth(1).fill('20');
+      await page.getByTestId('orders-settings').getByRole('button', { name: /حفظ/ }).first().click();
+      await expect.poll(async () => (await merchantRow()).app_settings?.includes('الملز')).toBe(true);
+
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}`);
+      await openCartWithLatte(guest);
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      await guest.getByRole('button', { name: 'دليفري' }).click();
+      await guest.getByTestId('delivery-zone').selectOption('الملز');
+      await guest.locator('input[name=customer_name]').fill('ضيف المنطقة');
+      await guest.locator('input[name=customer_phone]').fill(phone);
+      await guest.locator('input[name=delivery_street]').fill('شارع 10 عمارة 4');
+      await guest.locator('input[name=delivery_floor]').fill('الدور 2 شقة 5');
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      await guest.close();
+      const fee = await withDb(async (db) => (await db.query<{ delivery_fee: string }>('select delivery_fee from orders where merchant_id = $1 and customer_phone = $2', [merchant.id, phone])).rows[0]!.delivery_fee);
+      expect(Number(fee)).toBe(20);
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from orders where merchant_id = $1 and customer_phone = $2', [merchant.id, phone]);
+        await db.query('update merchants set app_settings = $1 where id = $2', [merchant.app_settings, merchant.id]);
+      });
+    }
+  });
+
+  test('the back button closes the cart and keeps it; a card opened on this phone is offered again', async ({ page }) => {
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    await openCartWithLatte(page);
+    await expect(page.getByRole('button', { name: /كمّل الطلب/ }).first()).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/m/${DEMO.menuSlug}`));
+    await expect(page.getByRole('button', { name: /كمّل الطلب/ })).toHaveCount(0);
+    await page.getByRole('button', { name: /عرض السلة/ }).first().click();
+    await expect(page.getByRole('button', { name: /كمّل الطلب/ }).first()).toBeEnabled();
+
+    const code = await withDb(async (db) =>
+      (await db.query<{ card_code: string }>(`select c.card_code from cards c join customers cu on cu.id = c.customer_id where cu.full_name = $1 and c.card_code is not null limit 1`, [DEMO.customer])).rows[0]!.card_code
+    );
+    await page.goto(`/card/${code}`);
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    await expect(page.getByTestId('saved-card')).toHaveAttribute('href', `/card/${code}`);
+  });
+
+  test('the cashier can send a customer their card link on WhatsApp', async ({ page }) => {
+    await signIn(page, DEMO.cashier, DEMO.password);
+    await page.goto('/cashier?q=0551000001');
+    const link = page.getByTestId('send-card-whatsapp');
+    await expect(link).toBeVisible();
+    expect(await link.getAttribute('href')).toContain('https://wa.me/966551000001?text=');
+  });
+});

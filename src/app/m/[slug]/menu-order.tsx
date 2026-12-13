@@ -58,6 +58,7 @@ export function MenuOrder({
   offersOnBill = false,
   deliveryMin = 0,
   deliveryArea = '',
+  deliveryZones = [],
   charges = { taxRate: 0, serviceRate: 0, included: false },
   tables = [],
   initialTable = '',
@@ -85,6 +86,8 @@ export function MenuOrder({
   deliveryMin?: number;
   /** Where the shop delivers, in the owner's words. */
   deliveryArea?: string;
+  /** areas with their own fee; when set, the guest picks one and nowhere else is accepted */
+  deliveryZones?: { name: string; fee: number }[];
   /** The shop's VAT and service; the cart shows them before the order is sent. */
   charges?: ChargeRates;
   tables?: { id: string; label: string }[];
@@ -157,6 +160,31 @@ export function MenuOrder({
   const [sheetQty, setSheetQty] = useState(1);
   const [sheetOptions, setSheetOptions] = useState<string[]>([]);
   const [sheetError, setSheetError] = useState(false);
+
+  // The phone's back button closes the cart or an item instead of leaving the menu:
+  // an open layer adds one history entry, and going back closes it.
+  const layerOpen = open || sheet !== null;
+  const pushedLayer = useRef(false);
+  useEffect(() => {
+    if (layerOpen && !pushedLayer.current) {
+      window.history.pushState({ ...(window.history.state ?? {}), menuLayer: true }, '');
+      pushedLayer.current = true;
+    } else if (!layerOpen && pushedLayer.current) {
+      pushedLayer.current = false;
+      // closed by its own button: take back the entry it added
+      if (window.history.state?.menuLayer) window.history.back();
+    }
+  }, [layerOpen]);
+  useEffect(() => {
+    const onBack = () => {
+      if (!pushedLayer.current) return;
+      pushedLayer.current = false;
+      setSheet(null);
+      setOpen(false);
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, []);
 
   useEffect(() => {
     try {
@@ -262,7 +290,10 @@ export function MenuOrder({
     return (priceOf(item) + extras) * line.qty;
   };
   const subtotal = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
-  const baseFee = mode === 'delivery' ? deliveryFee : 0;
+  const [zoneName, setZoneName] = useState('');
+  const zone = deliveryZones.find((entry) => entry.name === zoneName) ?? null;
+  // with areas, the fee is the chosen area's (nothing until one is chosen)
+  const baseFee = mode === 'delivery' ? (deliveryZones.length ? zone?.fee ?? 0 : deliveryFee) : 0;
   // the order offer the server will apply, and the next one the guest is close to
   // each cart unit as quantity offers count it: its own price after item offers, without add-ons
   const offerLines = lines.flatMap(([key, line]) => {
@@ -305,6 +336,8 @@ export function MenuOrder({
   }, [cart, mode]);
   // delivery and a loyalty card both need to know who and where
   const contactRequired = mode === 'delivery' || wantsCard;
+  // a pickup order is called out by name at the counter
+  const nameRequired = contactRequired || mode === 'pickup';
 
   const add = (itemId: string, optionIds: string[] = [], qty = 1) =>
     setCart((current) => {
@@ -748,8 +781,8 @@ export function MenuOrder({
 
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="block text-xs">
-                  <span className={skin.muted}>{contactRequired ? t('nameRequired') : t('yourName')}</span>
-                  <input name="customer_name" required={contactRequired} minLength={contactRequired ? 2 : undefined} autoComplete="name" className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                  <span className={skin.muted}>{nameRequired ? t('nameRequired') : t('yourName')}</span>
+                  <input name="customer_name" required={nameRequired} minLength={nameRequired ? 2 : undefined} autoComplete="name" className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
                 </label>
                 <label className="block text-xs">
                   <span className={skin.muted}>{contactRequired ? t('phoneRequired') : t('yourPhone')}</span>
@@ -765,7 +798,7 @@ export function MenuOrder({
 
               {mode === 'delivery' ? (
                 <div className="space-y-2">
-                  {deliveryArea ? (
+                  {deliveryArea && !deliveryZones.length ? (
                     <p className={`rounded-lg border px-3 py-2 text-xs ${skin.chip}`}>
                       <span className="font-semibold">{t('deliveryAreaLabel')}:</span> {deliveryArea}
                     </p>
@@ -773,7 +806,28 @@ export function MenuOrder({
                   <div className="grid gap-2 sm:grid-cols-2">
                     <label className="block text-xs">
                       <span className={skin.muted}>{t('addrArea')}</span>
-                      <input name="delivery_area" maxLength={80} autoComplete="address-level2" onChange={() => setLocalError(null)} placeholder={t('addrAreaPh')} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                      {deliveryZones.length ? (
+                        <select
+                          name="delivery_area"
+                          required
+                          data-testid="delivery-zone"
+                          value={zoneName}
+                          onChange={(event) => {
+                            setLocalError(null);
+                            setZoneName(event.target.value);
+                          }}
+                          className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`}
+                        >
+                          <option value="">{t('zonePick')}</option>
+                          {deliveryZones.map((entry) => (
+                            <option key={entry.name} value={entry.name}>
+                              {entry.name} · {entry.fee > 0 ? money(entry.fee) : t('zoneFree')}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input name="delivery_area" maxLength={80} autoComplete="address-level2" onChange={() => setLocalError(null)} placeholder={t('addrAreaPh')} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                      )}
                     </label>
                     <label className="block text-xs">
                       <span className={skin.muted}>{t('addrStreet')}</span>
@@ -781,7 +835,7 @@ export function MenuOrder({
                     </label>
                     <label className="block text-xs">
                       <span className={skin.muted}>{t('addrFloor')}</span>
-                      <input name="delivery_floor" maxLength={60} placeholder={t('addrFloorPh')} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
+                      <input name="delivery_floor" required minLength={1} maxLength={60} placeholder={t('addrFloorPh')} className={`mt-1 w-full rounded-lg border px-3 py-2 text-sm ${skin.chip} bg-transparent`} />
                     </label>
                     <label className="block text-xs">
                       <span className={skin.muted}>{t('addrLandmark')}</span>

@@ -375,7 +375,9 @@
     "chooseBranchAction": "Choose",
     "chooseBranchHint": "You have more than one branch. Pick the branch you are working at.",
     "needMorePoints": "{n} more points needed",
-    "needMoreStamps": "{n} more stamps needed"
+    "needMoreStamps": "{n} more stamps needed",
+    "sendCardWhatsapp": "Send the card link on WhatsApp",
+    "cardWhatsappText": "Hi, here is your loyalty card at {shop}: {link}"
   },
   "settings": {
     "title": "Settings",
@@ -511,7 +513,7 @@
     "branch_not_found": "Branch not found",
     "reset_invalid": "This reset link is invalid or has expired.",
     "join": {
-      "verify_required": "That number is already registered. To protect the account we do not send the card from here: ask the cashier in the shop, or open the card link you already have."
+      "verify_required": "This number already has a card here. To protect your points we don't open it by number alone: open it on the phone you used before, or ask the cashier to send the link on WhatsApp."
     },
     "slug_invalid": "The menu link must use lowercase English letters, digits and dashes (3-40).",
     "slug_taken": "That menu link is taken; try another.",
@@ -1228,11 +1230,12 @@
     "phone": "Mobile number",
     "optIn": "I agree to receive offers and messages from the shop",
     "submit": "Join the program",
-    "alreadyHave": "Already have a card here? Use the same name and number and your card opens.",
+    "alreadyHave": "Already have a card? If you opened it on this phone, you'll find «Open my card» above. If not, ask the cashier to send you the link on WhatsApp.",
     "closed": "Joining this program is closed right now.",
     "notFound": "Program not found.",
     "terms": "Terms",
-    "reward": "Reward"
+    "reward": "Reward",
+    "openMyCard": "Open my card"
   },
   "card": {
     "title": "Loyalty card",
@@ -1985,7 +1988,10 @@
       "members": "Loyalty members"
     },
     "closedCantOrder": "The shop is closed now and opens at {time}. Browse the menu and order once it opens.",
-    "afterDiscount": "After discount"
+    "afterDiscount": "After discount",
+    "zonePick": "Choose your area",
+    "zoneFree": "Free delivery",
+    "myCard": "Open my card"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2034,7 +2040,7 @@
     "deliveryFee": "Delivery fee",
     "nameRequired": "Enter your name.",
     "phoneRequired": "Invalid mobile number. Use this format: {example}",
-    "addressRequired": "Enter the area, street and building number.",
+    "addressRequired": "Enter the area, street, building number, floor and apartment.",
     "deliveryOff": "Delivery is not available right now.",
     "ordersOff": "This place isn't taking online orders right now. Please order from the staff.",
     "tooManyOpen": "There are already several orders in progress for this table or number. Wait until one is done, or ask a waiter.",
@@ -2068,7 +2074,8 @@
     "bellNewOrders": "New orders not started",
     "bellAll": "All orders",
     "bellMore": "and {n} more",
-    "closedNow": "The shop is closed now. Please try again during opening hours."
+    "closedNow": "The shop is closed now. Please try again during opening hours.",
+    "zoneUnknown": "We don't deliver to that area. Pick your area from the list."
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -2170,7 +2177,14 @@
     "offersOnOrder": "On each order",
     "offersOnOrderHint": "Guests see the offer in the cart as they order. Two orders at a table count on their own.",
     "offersOnBill": "On the whole table bill",
-    "offersOnBillHint": "The offer counts on all the table ordered and shows at the cashier and on the receipt when paying. Pickup and delivery still count per order."
+    "offersOnBillHint": "The offer counts on all the table ordered and shows at the cashier and on the receipt when paying. Pickup and delivery still count per order.",
+    "zonesTitle": "Delivery areas and fees",
+    "zonesHint": "If you list areas here, the guest picks theirs from the list, pays that area's fee, and nowhere else is accepted. Leave it empty to accept any address at the one fee above.",
+    "zoneName": "Area name",
+    "zoneNamePh": "e.g. Nasr City",
+    "zoneFee": "Delivery fee",
+    "zoneRemove": "Remove area",
+    "zoneAdd": "Add an area"
   },
   "cashierSettings": {
     "title": "Order settings",
@@ -2619,7 +2633,8 @@
       "later_today": "On during its hours",
       "scheduled": "Not started",
       "ended": "Ended",
-      "off": "Stopped"
+      "off": "Stopped",
+      "other_day": "Runs on its days only"
     },
     "errors": {
       "name": "Write the offer name.",
@@ -2726,6 +2741,17 @@
       "lapsed": "Haven't ordered in {days} days",
       "spent": "Spent {amount} or more",
       "members": "Loyalty members"
+    },
+    "weekdaysTitle": "Offer days",
+    "weekdaysHint": "Pick days to repeat it every week by itself, like a Friday offer. With no days picked, it runs every day within its hours.",
+    "days": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     }
   },
   "meals": {

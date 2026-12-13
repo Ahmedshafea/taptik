@@ -1,6 +1,7 @@
 'use server';
 
 import { AUDIENCES, type OfferAudience } from '@/lib/order-offers';
+import { parseWeekdays } from '@/lib/offers';
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -61,6 +62,7 @@ function readOffer(formData: FormData): OfferInput | string {
     // both or neither: one time alone means nothing
     daily_from: from && to ? from : null,
     daily_to: from && to ? to : null,
+    weekdays: readWeekdays(formData),
     is_active: String(formData.get('is_active') ?? '') !== '',
   };
 }
@@ -151,6 +153,7 @@ function readOrderOffer(formData: FormData): OrderOfferInput | string {
     ends_on: endsOn,
     daily_from: from && to ? from : null,
     daily_to: from && to ? to : null,
+    weekdays: readWeekdays(formData),
     is_active: String(formData.get('is_active') ?? '') !== '',
     audience: (AUDIENCES as string[]).includes(String(formData.get('audience'))) ? (String(formData.get('audience')) as OfferAudience) : 'all',
     audience_days: Math.floor(Number(digits(String(formData.get('audience_days') ?? '30')) || 30)),
@@ -187,4 +190,10 @@ export async function deleteOrderOfferAction(formData: FormData): Promise<void> 
   const offerId = String(formData.get('offerId') ?? '');
   if (offerId) await deleteOrderOffer(merchant.id, offerId);
   back('saved=1');
+}
+
+/** The days of the week ticked on the form; all seven or none mean every day. */
+function readWeekdays(formData: FormData): string | null {
+  const days = parseWeekdays(formData.getAll('weekdays').map(String).join(','));
+  return days.length === 0 || days.length === 7 ? null : days.join(',');
 }

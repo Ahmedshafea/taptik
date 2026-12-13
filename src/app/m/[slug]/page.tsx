@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SavedCardLink } from '@/components/saved-card';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Sparkles } from 'lucide-react';
@@ -107,6 +108,7 @@ export default async function PublicMenuPage({
           offersOnBill={menuSettings.offersOnBill}
           deliveryMin={menuSettings.deliveryMin}
           deliveryArea={menuSettings.deliveryArea}
+          deliveryZones={menuSettings.deliveryZones}
           charges={{ taxRate: menuSettings.taxRate, serviceRate: menuSettings.serviceRate, included: menuSettings.chargesIncluded }}
           tables={tables}
           initialTable={tableParam}
@@ -138,13 +140,21 @@ export default async function PublicMenuPage({
               </p>
               <p className={`mt-1 text-sm leading-7 ${skin.muted}`}>{t('loyaltyText')}</p>
             </div>
-            <Link
-              href={joinPath(menu.loyalty_slug)}
-              className="inline-flex shrink-0 justify-center rounded-xl px-5 py-2.5 text-sm font-bold"
-              style={{ backgroundColor: brand, color: brandText }}
-            >
-              {t('loyaltyCta')}
-            </Link>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <SavedCardLink
+                merchantId={menu.merchant.id}
+                label={t('myCard')}
+                className="inline-flex justify-center rounded-xl border px-5 py-2.5 text-sm font-bold"
+                style={{ borderColor: brand, color: brand }}
+              />
+              <Link
+                href={joinPath(menu.loyalty_slug)}
+                className="inline-flex shrink-0 justify-center rounded-xl px-5 py-2.5 text-sm font-bold"
+                style={{ backgroundColor: brand, color: brandText }}
+              >
+                {t('loyaltyCta')}
+              </Link>
+            </div>
           </section>
           </div>
         ) : null}

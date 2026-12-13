@@ -110,6 +110,8 @@ export interface NewOrderInput {
   customer_phone: string | null;
   note: string | null;
   delivery_address?: string | null;
+  /** the delivery area the guest picked, when the shop lists areas */
+  delivery_zone?: string | null;
   /** The browser the order came from, so a guest who orders again is recognised. */
   device_id?: string | null;
   items: { item_id: string; qty: number; option_ids?: string[] }[];
@@ -171,8 +173,9 @@ export function guestMatchParams(key: GuestMatch): (string | number | null)[] {
 
 /**
  * Whether a new pickup or delivery order is the same guest as the open order it
- * would join. The same browser can be two people (a family phone, a tester), so a
- * different name, phone number or delivery address makes it a new order. At a table
+ * would join. The same browser can be two people (a family phone, a tester), so
+ * only the very same name, phone number and delivery address join; any difference,
+ * a missing one included, makes a new order. At a table
  * everyone shares the table's order, so dine-in always joins.
  */
 export function sameGuest(
@@ -184,7 +187,8 @@ export function sameGuest(
   const text = (value: string | null) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
   // the last 9 digits: the same number typed with or without the country code
   const digits = (value: string | null) => (value ?? '').replace(/\D/g, '').slice(-9);
-  const differs = (a: string, b: string) => a !== '' && b !== '' && a !== b;
+  // one with a name and one without are two people too: the kitchen must not mix them
+  const differs = (a: string, b: string) => a !== b;
   if (differs(digits(open.customer_phone), digits(incoming.phone))) return false;
   if (differs(text(open.customer_name), text(incoming.name))) return false;
   if (mode === 'delivery' && differs(text(open.delivery_address), text(incoming.address))) return false;
@@ -402,7 +406,11 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
   const settings = await getAppSettings(merchantId);
   // The delivery fee comes from the shop's settings, never from the request.
   if (input.mode === 'delivery' && !settings.menu.deliveryEnabled) throw new RepoError('orders.deliveryOff');
-  const deliveryFee = input.mode === 'delivery' ? Math.max(0, Number(settings.menu.deliveryFee) || 0) : 0;
+  // a shop that lists its areas delivers only there, each at its own fee
+  const zones = settings.menu.deliveryZones ?? [];
+  const zone = input.mode === 'delivery' && zones.length ? zones.find((entry) => entry.name === (input.delivery_zone ?? '').trim()) : null;
+  if (input.mode === 'delivery' && zones.length && !zone) throw new RepoError('orders.zoneUnknown');
+  const deliveryFee = input.mode === 'delivery' ? Math.max(0, Number(zone ? zone.fee : settings.menu.deliveryFee) || 0) : 0;
   const subtotal = lines.reduce((sum, line) => sum + line.unit_price * line.qty, 0);
   const deliveryMin = Math.max(0, Number(settings.menu.deliveryMin) || 0);
   if (input.mode === 'delivery' && deliveryMin > 0 && subtotal < deliveryMin) throw new RepoError('orders.deliveryMin');

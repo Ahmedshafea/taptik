@@ -81,7 +81,8 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
     if (name.length < 2) return { error: 'orders.nameRequired' };
     if (!isValidPhone(menu.merchant.country, normalizePhone(phone))) return { error: 'orders.phoneRequired' };
   }
-  if (mode === 'delivery' && (area.length < 2 || street.length < 3)) return { error: 'orders.addressRequired' };
+  if (mode === 'pickup' && name.length < 2) return { error: 'orders.nameRequired' };
+  if (mode === 'delivery' && (area.length < 2 || street.length < 3 || floor.length < 1)) return { error: 'orders.addressRequired' };
 
   // The browser this cart came from, so the same guest ordering again is recognised.
   // It is a random id the menu keeps in localStorage, never a fingerprint.
@@ -112,6 +113,7 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
       customer_phone: phone || null,
       note: note || null,
       delivery_address: mode === 'delivery' ? address : null,
+      delivery_zone: mode === 'delivery' ? area : null,
       device_id: deviceId,
       items: lines,
     });

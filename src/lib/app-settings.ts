@@ -1,5 +1,26 @@
 /** Menu and cashier settings, stored as one JSON blob per merchant. */
 
+export interface DeliveryZone {
+  name: string;
+  fee: number;
+}
+
+/** Cleans what the owner typed: names trimmed and unique, fees 0 or more, at most 60. */
+export function cleanZones(raw: unknown): DeliveryZone[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: DeliveryZone[] = [];
+  for (const entry of raw) {
+    const name = String((entry as DeliveryZone)?.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 60);
+    const fee = Math.max(0, Math.round(Number((entry as DeliveryZone)?.fee) * 100) / 100 || 0);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, fee });
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+
 export interface MenuSettings {
   welcome: string;
   currencyDisplay: 'symbol' | 'code';
@@ -14,6 +35,12 @@ export interface MenuSettings {
   deliveryMin: number;
   /** Where the shop delivers, shown to the customer, e.g. "سموحة وجليم". */
   deliveryArea: string;
+  /**
+   * The areas the shop delivers to, each with its own fee. When there is at least
+   * one, the guest picks from them (and nowhere else is accepted); when empty,
+   * any address with the one fee above.
+   */
+  deliveryZones: DeliveryZone[];
   /** VAT and service in percent (0 = none); service is charged on dine-in only. */
   taxRate: number;
   serviceRate: number;
@@ -95,6 +122,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     deliveryFee: 0,
     deliveryMin: 0,
     deliveryArea: '',
+    deliveryZones: [],
     taxRate: 0,
     serviceRate: 0,
     chargesIncluded: false,
@@ -141,7 +169,7 @@ export function parseSettings(raw: string | null | undefined): AppSettings {
     }
   }
   return {
-    menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}) },
+    menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}), deliveryZones: cleanZones(stored.menu?.deliveryZones) },
     cashier: { ...DEFAULT_SETTINGS.cashier, ...(stored.cashier ?? {}) },
     bookings: { ...DEFAULT_SETTINGS.bookings, ...(stored.bookings ?? {}) },
     email: { ...DEFAULT_SETTINGS.email, ...(stored.email ?? {}) },

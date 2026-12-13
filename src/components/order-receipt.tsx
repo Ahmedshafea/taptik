@@ -39,6 +39,10 @@ export async function OrderReceipt({
       <ReceiptPageSize width={width} />
       {autoPrint ? <PrintAuto /> : null}
       <style>{`
+        /* on a phone or computer screen the slip is shown larger, to be read; printing keeps the paper size */
+        @media screen {
+          .receipt { width: min(calc((100vw - 24px) / 1.35), 22rem) !important; zoom: 1.35; margin-top: 8px !important; }
+        }
         @media print {
           html, body { background: #fff !important; margin: 0 !important; }
           @page { margin: 0; }
@@ -86,7 +90,7 @@ export async function OrderReceipt({
                   </span>
                 ) : null}
               </td>
-              <td className="whitespace-nowrap px-1 py-0.5 text-center align-top">×{item.qty}</td>
+              <td dir="ltr" className="whitespace-nowrap px-1 py-0.5 text-center align-top">×{item.qty}</td>
               <td className="whitespace-nowrap py-0.5 text-end align-top">{money(item.unit_price * item.qty)}</td>
             </tr>
           ))}

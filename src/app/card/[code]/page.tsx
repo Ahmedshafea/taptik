@@ -8,6 +8,7 @@ import { balanceLabel } from '@/lib/program-text';
 import { Card as UiCard, CardContent } from '@/components/ui/card';
 import { getWalletState } from '@/lib/wallet/config';
 import { CardActions } from './card-actions';
+import { RememberCard } from '@/components/saved-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,8 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
   const { card, customer, program, merchant, rewards } = found;
   const logo = program.logo_url ?? merchant.logo_url;
   const stampsTotal = program.stamps_required ?? 0;
-  const firstName = customer.full_name.split(' ')[0];
+  // the whole name: a first word alone can be a title or a nickname ("أهلاً تجربة")
+  const firstName = customer.full_name.trim();
   const walletState = await getWalletState();
   const walletMode: 'on' | 'off' = walletState.configured ? 'on' : 'off';
   // a program whose balance expires: the customer sees the day, while there is a balance to lose
@@ -132,6 +134,7 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
       <UiCard>
         <CardContent className="space-y-3 p-4">
           <CardActions code={code} wallet={walletMode} />
+          <RememberCard merchantId={card.merchant_id} code={code} />
           {expiresOn ? (
             <p data-testid="card-expiry" className="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">
               {t('expiresOn', {

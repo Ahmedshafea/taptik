@@ -1,3 +1,4 @@
+import { ZonesEditor } from './zones-editor';
 import { getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
@@ -58,6 +59,7 @@ export default async function OrderSettingsPage({ searchParams }: { searchParams
             <input name="deliveryMin" type="number" min={0} step="1" defaultValue={menu.deliveryMin || ''} placeholder="0" className="input" dir="ltr" />
             <span className="hint-text">{t('deliveryMinHint')}</span>
           </label>
+          <ZonesEditor zones={menu.deliveryZones} currency={merchant.currency} />
           <label className="field md:col-span-2">
             <span className="text-sm font-medium">{t('deliveryArea')}</span>
             <input name="deliveryArea" maxLength={160} defaultValue={menu.deliveryArea} placeholder={t('deliveryAreaPlaceholder')} className="input" />

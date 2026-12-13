@@ -4,7 +4,7 @@ import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
 import Link from 'next/link';
 import { getAppSettings, listMenu, listOffers, listOrderOffers, type OfferRow, type OrderOfferRow } from '@/lib/repo';
-import { discountFor, offerBadge, offerCovers, offerState, shopClock } from '@/lib/offers';
+import { discountFor, offerBadge, offerCovers, offerState, parseWeekdays, shopClock } from '@/lib/offers';
 import type { OfferAudience, OrderOfferType } from '@/lib/order-offers';
 import { merchantTimeZone } from '@/lib/timezone';
 import type { MenuSectionWithItems } from '@/lib/types';
@@ -29,6 +29,7 @@ export const dynamic = 'force-dynamic';
 const STATE_STYLE: Record<string, string> = {
   live: 'bg-emerald-50 text-emerald-800',
   later_today: 'bg-sky-50 text-sky-800',
+  other_day: 'bg-sky-50 text-sky-800',
   scheduled: 'bg-sky-50 text-sky-800',
   ended: 'bg-muted text-muted-foreground',
   off: 'bg-muted text-muted-foreground',
@@ -56,12 +57,14 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
     if (offer.scope === 'sections') return sections.filter((section) => offer.section_ids.includes(section.id)).map((section) => section.name_ar).join('، ');
     return items.filter((item) => offer.item_ids.includes(item.id)).map((item) => item.name_ar).join('، ');
   };
-  const whenText = (offer: Pick<OfferRow, 'starts_on' | 'ends_on' | 'daily_from' | 'daily_to'>) => {
+  const whenText = (offer: Pick<OfferRow, 'starts_on' | 'ends_on' | 'daily_from' | 'daily_to' | 'weekdays'>) => {
     const parts: string[] = [];
     if (offer.starts_on && offer.ends_on) parts.push(t('fromTo', { from: offer.starts_on, to: offer.ends_on }));
     else if (offer.starts_on) parts.push(t('fromDay', { day: offer.starts_on }));
     else if (offer.ends_on) parts.push(t('untilDay', { day: offer.ends_on }));
     else parts.push(t('noEnd'));
+    const days = parseWeekdays(offer.weekdays);
+    if (days.length) parts.push(DAY_ORDER.filter((day) => days.includes(day)).map((day) => t(`days.${DAY_KEYS[day]}`)).join('، '));
     if (offer.daily_from && offer.daily_to) parts.push(t('hours', { from: offer.daily_from, to: offer.daily_to }));
     return parts.join(' · ');
   };
@@ -289,6 +292,7 @@ function OfferForm({
             <span className="text-sm font-medium">{t('dailyTo')}</span>
             <input type="time" name="daily_to" defaultValue={offer?.daily_to ?? ''} className="input" />
           </label>
+          <WeekdayPicker selected={offer?.weekdays ?? null} label={t('weekdaysTitle')} hint={t('weekdaysHint')} names={DAY_KEYS.map((key) => t(`days.${key}`))} />
           <p className="hint-text col-span-2">{t('whenHint')}</p>
         </div>
         <label className="flex items-center gap-2 text-sm">
@@ -536,6 +540,7 @@ function OrderOfferForm({
             <span className="text-sm font-medium">{t('dailyTo')}</span>
             <input type="time" name="daily_to" defaultValue={offer?.daily_to ?? ''} className="input" />
           </label>
+          <WeekdayPicker selected={offer?.weekdays ?? null} label={t('weekdaysTitle')} hint={t('weekdaysHint')} names={DAY_KEYS.map((key) => t(`days.${key}`))} />
           <p className="hint-text col-span-2">{t('whenHint')}</p>
         </div>
         <label className="flex items-center gap-2 text-sm">
@@ -548,5 +553,28 @@ function OrderOfferForm({
         <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{submit}</button>
       </div>
     </form>
+  );
+}
+
+// Saturday first: the week as shops in Egypt and the Gulf count it (values: 0 Sunday … 6 Saturday)
+const DAY_ORDER = [6, 0, 1, 2, 3, 4, 5] as const;
+const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+
+/** The days an offer repeats on; none ticked means every day. */
+function WeekdayPicker({ selected, label, hint, names }: { selected: string | null; label: string; hint: string; names: string[] }) {
+  const chosen = parseWeekdays(selected);
+  return (
+    <fieldset className="col-span-2 space-y-1" data-testid="offer-weekdays">
+      <legend className="text-sm font-medium">{label}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {DAY_ORDER.map((day) => (
+          <label key={day} className="cursor-pointer rounded-full border px-3 py-1 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground">
+            <input type="checkbox" name="weekdays" value={day} defaultChecked={chosen.includes(day)} className="sr-only" />
+            {names[day]}
+          </label>
+        ))}
+      </div>
+      <p className="hint-text">{hint}</p>
+    </fieldset>
   );
 }

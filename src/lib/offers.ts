@@ -24,11 +24,24 @@ export interface MenuOffer {
   ends_on: string | null;
   daily_from: string | null;
   daily_to: string | null;
+  /** days of the week it repeats on, "5" or "0,6"; null: every day */
+  weekdays?: string | null;
 }
 
 export interface ShopClock {
   day: string; // YYYY-MM-DD
   minutes: number; // minutes since midnight
+}
+
+/** 0 Sunday … 6 Saturday, for a shop day "YYYY-MM-DD". */
+export function weekdayOf(day: string): number {
+  return new Date(`${day}T12:00:00Z`).getUTCDay();
+}
+
+/** The days an offer repeats on, from "5" or "0,6"; empty means every day. */
+export function parseWeekdays(raw: string | null | undefined): number[] {
+  const parts = String(raw ?? '').split(',').map((part) => part.trim()).filter((part) => /^[0-6]$/.test(part));
+  return [...new Set(parts.map(Number))].sort();
 }
 
 export function shopClock(timeZone: string, now = new Date()): ShopClock {
@@ -57,17 +70,33 @@ const toMinutes = (clock: string | null) => {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 };
 
-export type OfferState = 'live' | 'later_today' | 'scheduled' | 'ended';
+export type OfferState = 'live' | 'later_today' | 'other_day' | 'scheduled' | 'ended';
 
-/** Where an offer stands right now (the switch on the offer is checked by the caller). */
-export function offerState(offer: Pick<MenuOffer, 'starts_on' | 'ends_on' | 'daily_from' | 'daily_to'>, clock: ShopClock): OfferState {
+/**
+ * Where an offer stands right now (the switch on the offer is checked by the caller).
+ * It repeats by itself: every day, or on its days of the week, within its hours.
+ * Hours past midnight (20:00-02:00) count for the day they started on.
+ */
+export function offerState(
+  offer: Pick<MenuOffer, 'starts_on' | 'ends_on' | 'daily_from' | 'daily_to'> & { weekdays?: string | null },
+  clock: ShopClock
+): OfferState {
   if (offer.ends_on && clock.day > offer.ends_on) return 'ended';
   if (offer.starts_on && clock.day < offer.starts_on) return 'scheduled';
+  const days = parseWeekdays(offer.weekdays);
   const from = toMinutes(offer.daily_from);
   const to = toMinutes(offer.daily_to);
-  if (from === null || to === null || from === to) return 'live';
-  const inside = from < to ? clock.minutes >= from && clock.minutes < to : clock.minutes >= from || clock.minutes < to;
-  return inside ? 'live' : 'later_today';
+  const today = weekdayOf(clock.day);
+  const onDay = (day: number) => days.length === 0 || days.includes(day);
+  if (from === null || to === null || from === to) return onDay(today) ? 'live' : 'other_day';
+  if (from < to) {
+    if (!onDay(today)) return 'other_day';
+    return clock.minutes >= from && clock.minutes < to ? 'live' : 'later_today';
+  }
+  // overnight hours: the late part belongs to yesterday's day of the week
+  if (clock.minutes < to) return onDay((today + 6) % 7) ? 'live' : onDay(today) ? 'later_today' : 'other_day';
+  if (!onDay(today)) return 'other_day';
+  return clock.minutes >= from ? 'live' : 'later_today';
 }
 
 export function offerCovers(offer: MenuOffer, item: { id: string; section_id: string; kind?: 'item' | 'meal' }): boolean {

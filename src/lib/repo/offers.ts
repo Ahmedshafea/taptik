@@ -19,6 +19,7 @@ export interface OfferInput {
   ends_on: string | null;
   daily_from: string | null;
   daily_to: string | null;
+  weekdays?: string | null;
   is_active: boolean;
 }
 
@@ -46,6 +47,7 @@ async function load(merchantId: string, activeOnly: boolean): Promise<OfferRow[]
       ends_on: (row.ends_on as string) || null,
       daily_from: (row.daily_from as string) || null,
       daily_to: (row.daily_to as string) || null,
+      weekdays: (row.weekdays as string) || null,
       is_active: Number(row.is_active ?? 1) === 1,
       created_at: String(row.created_at),
     };
@@ -78,9 +80,9 @@ export async function createOffer(merchantId: string, input: OfferInput): Promis
   const id = newId();
   const time = ts();
   await run(
-    `insert into offers (id, merchant_id, name_ar, name_en, kind, value, scope, starts_on, ends_on, daily_from, daily_to, is_active, sort_order, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
-    [id, merchantId, input.name_ar, input.name_en, input.kind, input.value, input.scope, input.starts_on, input.ends_on, input.daily_from, input.daily_to, input.is_active ? 1 : 0, time, time]
+    `insert into offers (id, merchant_id, name_ar, name_en, kind, value, scope, starts_on, ends_on, daily_from, daily_to, weekdays, is_active, sort_order, created_at, updated_at)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+    [id, merchantId, input.name_ar, input.name_en, input.kind, input.value, input.scope, input.starts_on, input.ends_on, input.daily_from, input.daily_to, input.weekdays ?? null, input.is_active ? 1 : 0, time, time]
   );
   await saveTargets(merchantId, id, input);
   return id;
@@ -90,9 +92,9 @@ export async function updateOffer(merchantId: string, offerId: string, input: Of
   const owns = await one<{ id: string }>('select id from offers where id = ? and merchant_id = ?', [offerId, merchantId]);
   if (!owns) throw new RepoError('offers.missing');
   await run(
-    `update offers set name_ar = ?, name_en = ?, kind = ?, value = ?, scope = ?, starts_on = ?, ends_on = ?, daily_from = ?, daily_to = ?,
+    `update offers set name_ar = ?, name_en = ?, kind = ?, value = ?, scope = ?, starts_on = ?, ends_on = ?, daily_from = ?, daily_to = ?, weekdays = ?,
             is_active = ?, updated_at = ? where id = ? and merchant_id = ?`,
-    [input.name_ar, input.name_en, input.kind, input.value, input.scope, input.starts_on, input.ends_on, input.daily_from, input.daily_to, input.is_active ? 1 : 0, ts(), offerId, merchantId]
+    [input.name_ar, input.name_en, input.kind, input.value, input.scope, input.starts_on, input.ends_on, input.daily_from, input.daily_to, input.weekdays ?? null, input.is_active ? 1 : 0, ts(), offerId, merchantId]
   );
   await saveTargets(merchantId, offerId, input);
 }

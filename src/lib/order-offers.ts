@@ -53,6 +53,8 @@ export interface OrderOffer {
   ends_on: string | null;
   daily_from: string | null;
   daily_to: string | null;
+  /** days of the week it repeats on, "5" or "0,6"; null: every day */
+  weekdays?: string | null;
   /** who it is for; missing means everyone */
   audience?: OfferAudience;
   /** lapsed: no order in this many days */
