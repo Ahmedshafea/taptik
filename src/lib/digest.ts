@@ -5,6 +5,8 @@ import { all, newId, nowIso, one, run } from './db';
 import { featureBlockReason, getEntitlement } from './billing/entitlements';
 import { addDays, dayStartIso, todayKey } from './insights';
 import { deliverMail, mailProvider } from './email';
+import { getAppSettings } from './repo/alerts';
+import { hourInZone } from './hours';
 
 /**
  * The daily summary for the merchant owner.
@@ -242,9 +244,11 @@ export interface DigestRun {
   error?: string;
 }
 
-export async function runDigest(merchantId: string, opts: { dayKey?: string; force?: boolean } = {}): Promise<DigestRun | null> {
+export async function runDigest(merchantId: string, opts: { dayKey?: string; force?: boolean; scheduled?: boolean } = {}): Promise<DigestRun | null> {
   // the daily digest is a plan feature, checked here on the server
   if (await featureBlockReason(merchantId, 'daily_digest')) return null;
+  // the owner may turn the email off: the digest is still kept for the dashboard
+  const emailOn = (await getAppSettings(merchantId)).email.digestEnabled;
   const built = await buildDigest(merchantId, opts.dayKey);
   if (!built) return null;
   const day = built.data.dayKey;
@@ -253,7 +257,8 @@ export async function runDigest(merchantId: string, opts: { dayKey?: string; for
     'select id, status, outbox_path from digests where merchant_id = ? and day_key = ?',
     [merchantId, day]
   );
-  if (existing?.status === 'sent' && !opts.force) {
+  // sent already; or, in the hourly runs, made already (a failed send is tried again next hour)
+  if (existing && !opts.force && (existing.status === 'sent' || (opts.scheduled && existing.status !== 'failed'))) {
     return { merchantId, dayKey: day, outboxPath: existing.outbox_path ?? '', status: 'skipped', recipient: built.recipient };
   }
 
@@ -276,7 +281,7 @@ export async function runDigest(merchantId: string, opts: { dayKey?: string; for
   // 2. Email, only when the mail account is set up
   let status: DigestRun['status'] = 'written';
   let error: string | undefined;
-  if ((await mailProvider()) && built.recipient) {
+  if (emailOn && (await mailProvider()) && built.recipient) {
     const result = await deliverMail({
       to: built.recipient,
       senderName: built.data.merchantName,
@@ -307,10 +312,16 @@ export async function runDigest(merchantId: string, opts: { dayKey?: string; for
   return { merchantId, dayKey: day, outboxPath: file, status, recipient: built.recipient, error };
 }
 
-export async function runDigestForAll(opts: { dayKey?: string; force?: boolean } = {}): Promise<DigestRun[]> {
-  const merchants = await all<{ id: string }>('select id from merchants order by created_at asc');
+export async function runDigestForAll(opts: { dayKey?: string; force?: boolean; scheduled?: boolean } = {}): Promise<DigestRun[]> {
+  const merchants = await all<{ id: string; timezone: string | null }>('select id, timezone from merchants order by created_at asc');
   const out: DigestRun[] = [];
   for (const m of merchants) {
+    // The hourly runs: a shop gets its digest once its chosen hour has come in its
+    // own time zone. A digest already sent today is skipped by runDigest itself.
+    if (opts.scheduled) {
+      const email = (await getAppSettings(m.id)).email;
+      if (hourInZone(m.timezone || 'Africa/Cairo') < email.digestHour) continue;
+    }
     const r = await runDigest(m.id, opts);
     if (r) out.push(r);
   }

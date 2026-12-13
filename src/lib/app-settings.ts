@@ -68,10 +68,19 @@ export interface BookingSettings {
   confirmMode: 'auto' | 'manual';
 }
 
+/** The emails the shop owner may turn off; account and subscription emails always go. */
+export interface EmailSettings {
+  /** the daily summary of yesterday, by email (it stays readable in the dashboard) */
+  digestEnabled: boolean;
+  /** the hour, in the shop's time zone, it is sent from (0-23) */
+  digestHour: number;
+}
+
 export interface AppSettings {
   menu: MenuSettings;
   cashier: CashierSettings;
   bookings: BookingSettings;
+  email: EmailSettings;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -117,6 +126,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     leadMinutes: 30,
     confirmMode: 'auto',
   },
+  // 6 in the morning: when the digest went out before it could be chosen
+  email: { digestEnabled: true, digestHour: 6 },
 };
 
 export function parseSettings(raw: string | null | undefined): AppSettings {
@@ -133,6 +144,7 @@ export function parseSettings(raw: string | null | undefined): AppSettings {
     menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}) },
     cashier: { ...DEFAULT_SETTINGS.cashier, ...(stored.cashier ?? {}) },
     bookings: { ...DEFAULT_SETTINGS.bookings, ...(stored.bookings ?? {}) },
+    email: { ...DEFAULT_SETTINGS.email, ...(stored.email ?? {}) },
   };
 }
 

@@ -1,14 +1,13 @@
 import { cronAllowed } from '@/lib/cron-auth';
 import { runDigestForAll } from '@/lib/digest';
-import { expirePointsForAll } from '@/lib/points-expiry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * Runs yesterday's digest for every merchant. Called by:
- *   - `npm run digest` on the owner's machine,
- *   - Vercel Cron after a deploy (vercel.json), which sends `Authorization: Bearer $CRON_SECRET`.
+ * Runs yesterday's digest for every merchant at once, whatever hour they chose.
+ * Called by `npm run digest` on the owner's machine (the scheduled run is
+ * /api/cron/digest-hourly). Vercel Cron sends `Authorization: Bearer $CRON_SECRET`.
  * Without CRON_SECRET only a request addressed to localhost is accepted.
  */
 function allowed(request: Request): boolean {
@@ -23,9 +22,7 @@ async function handle(request: Request) {
     dayKey: day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined,
     force: params.get('force') === '1',
   });
-  // the same daily run takes off balances that expired (programs that set it)
-  const expired = await expirePointsForAll();
-  return Response.json({ ok: true, results, expired });
+  return Response.json({ ok: true, results });
 }
 
 export const GET = handle;

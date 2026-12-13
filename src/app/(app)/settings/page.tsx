@@ -29,7 +29,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       <SettingsTabs />
 
-      <Card className="max-w-3xl">
+      <Card>
         <CardHeader>
           <CardTitle className="text-base">{t('merchant')}</CardTitle>
         </CardHeader>

@@ -77,6 +77,7 @@ export default async function AppShell({
     { href: '/messages', label: t('messages'), icon: 'messages', roles: ['owner', 'manager'] },
     { href: '/digest', label: t('digest'), icon: 'digest', roles: ['owner', 'manager'] },
     { href: '/settings/theme', label: t('dashboardTheme'), icon: 'settings', roles: ['owner'] },
+    { href: '/settings/emails', label: t('emailSettings'), icon: 'digest', roles: ['owner'] },
     { href: '/billing', label: t('billing'), icon: 'billing', roles: ['owner'] },
     { href: '/settings', label: t('shopDetails'), icon: 'settings', roles: ['owner'] },
     { href: '/orders/settings', label: t('orderSettings'), icon: 'settings', roles: ['owner'] },
@@ -111,7 +112,7 @@ export default async function AppShell({
         label: t('settings'),
         icon: 'settings',
         href: '/settings',
-        hrefs: ['/settings', '/settings/theme', '/billing', '/alerts', '/messages', '/digest'],
+        hrefs: ['/settings', '/settings/theme', '/settings/emails', '/billing', '/alerts', '/messages', '/digest'],
       },
     ] as const
   )

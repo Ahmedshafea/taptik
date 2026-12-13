@@ -1919,7 +1919,7 @@ test.describe('balance expiry', () => {
       await page.getByRole('button', { name: /حفظ/ }).first().click();
       await expect.poll(async () => withDb(async (db) => (await db.query<{ m: number | null }>('select points_expire_months as m from programs where id = $1', [setup.program.id])).rows[0]!.m)).toBe(12);
 
-      const run = await request.get('/api/cron/digest');
+      const run = await request.get('/api/cron/expiry');
       expect(run.status()).toBe(200);
       const cards = await withDb(async (db) => (await db.query<{ id: string; points: number }>('select id, points from cards where id = any($1)', [[setup.oldCard, setup.freshCard]])).rows);
       expect(Number(cards.find((c) => c.id === setup.oldCard)!.points)).toBe(0);
@@ -1996,6 +1996,45 @@ test.describe('guest order fixes', () => {
       await addLatte(page);
       await expect(page.getByTestId('closed-now')).toBeVisible();
       await expect(page.getByRole('button', { name: /كمّل الطلب/ }).first()).toBeDisabled();
+    } finally {
+      await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [merchant.app_settings, merchant.id]));
+    }
+  });
+});
+
+test.describe('email settings', () => {
+  test('the owner turns the digest email off and picks its hour; the hourly run waits for that hour', async ({ page, request }) => {
+    const merchant = await withDb(async (db) =>
+      (await db.query<{ id: string; timezone: string | null; app_settings: string | null }>(`select id, timezone, app_settings from merchants where slug = 'al-waha-demo'`)).rows[0]!
+    );
+    const zone = merchant.timezone || 'Africa/Cairo';
+    const hourNow = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+    const emailOf = async () => withDb(async (db) => JSON.parse((await db.query<{ s: string }>('select app_settings as s from merchants where id = $1', [merchant.id])).rows[0]!.s || '{}').email);
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/settings');
+      await page.getByTestId('settings-tabs').getByRole('link', { name: 'الإيميلات' }).click();
+      await page.getByTestId('digest-enabled').uncheck();
+      // an hour still to come today (or the last one, late at night)
+      const later = Math.min(hourNow + 1, 23);
+      await page.getByTestId('digest-hour').selectOption(String(later));
+      await page.getByTestId('email-settings').getByRole('button', { name: 'حفظ' }).click();
+      await page.waitForURL(/saved=1/);
+      expect(await emailOf()).toEqual({ digestEnabled: false, digestHour: later });
+
+      if (later > hourNow) {
+        await withDb((db) => db.query('delete from digests where merchant_id = $1', [merchant.id]));
+        const early = await request.get('/api/cron/digest-hourly/3');
+        expect(early.status()).toBe(200);
+        expect((await early.json()).results.some((r: { merchantId: string }) => r.merchantId === merchant.id)).toBe(false);
+      }
+      // once its hour has come the digest is made (kept for the dashboard; no email: turned off)
+      const settings = JSON.parse(merchant.app_settings || '{}');
+      await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify({ ...settings, email: { digestEnabled: false, digestHour: 0 } }), merchant.id]));
+      const due = await request.get('/api/cron/digest-hourly/3');
+      const mine = (await due.json()).results.find((r: { merchantId: string }) => r.merchantId === merchant.id);
+      expect(mine).toBeTruthy();
+      expect(mine.status).not.toBe('sent');
     } finally {
       await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [merchant.app_settings, merchant.id]));
     }

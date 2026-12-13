@@ -12,6 +12,7 @@ export function SettingsTabs() {
   const tabs = [
     { href: '/settings', label: t('tabDetails') },
     { href: '/settings/theme', label: t('tabTheme') },
+    { href: '/settings/emails', label: t('tabEmails') },
     { href: '/billing', label: t('tabBilling') },
   ];
   return (

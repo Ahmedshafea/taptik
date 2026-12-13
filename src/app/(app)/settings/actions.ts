@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/auth';
-import { RepoError, updateMenuAppearance, updateMerchant } from '@/lib/repo';
+import { getAppSettings, RepoError, saveAppSettings, updateMenuAppearance, updateMerchant } from '@/lib/repo';
+import { redirect } from 'next/navigation';
 import { isBrandColor, normaliseHex } from '@/lib/brand';
 import { isValidPhone } from '@/lib/phone';
 
@@ -50,4 +51,18 @@ export async function updateAppearanceAction(_prev: SettingsState, formData: For
   await updateMenuAppearance(merchant.id, { menu_theme: theme, brand_color: color });
   revalidatePath('/', 'layout');
   return { ok: true };
+}
+
+/** Settings → emails: the daily digest by email or not, and the hour it comes. */
+export async function saveEmailSettingsAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const settings = await getAppSettings(merchant.id);
+  const hour = Math.floor(Number(formData.get('digest_hour')));
+  settings.email = {
+    digestEnabled: formData.get('digest_enabled') === 'on',
+    digestHour: Number.isFinite(hour) && hour >= 0 && hour <= 23 ? hour : settings.email.digestHour,
+  };
+  await saveAppSettings(merchant.id, settings);
+  revalidatePath('/settings/emails');
+  redirect('/settings/emails?saved=1');
 }

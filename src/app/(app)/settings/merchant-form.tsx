@@ -16,13 +16,14 @@ export function MerchantFields({ merchant, locale }: { merchant: Merchant; local
   const t = useTranslations('settings');
 
   return (
-    <div className="space-y-4">
+    // two columns on wide screens, so the form fills the settings width evenly
+    <div className="grid items-start gap-4 md:grid-cols-2">
       <div className="field">
         <Label htmlFor="merchant-name">{t('name')}</Label>
         <Input id="merchant-name" name="name" defaultValue={merchant.name} required />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 md:order-3">
         <div className="field">
           <Label htmlFor="merchant-country">{t('country')}</Label>
           <select id="merchant-country" name="country" defaultValue={merchant.country} className={selectClass}>
@@ -45,7 +46,7 @@ export function MerchantFields({ merchant, locale }: { merchant: Merchant; local
         </div>
       </div>
 
-      <div className="field">
+      <div className="field md:order-2">
         <Label htmlFor="merchant-phone">{t('phone')}</Label>
         <Input
           id="merchant-phone"
@@ -61,7 +62,7 @@ export function MerchantFields({ merchant, locale }: { merchant: Merchant; local
         <p className="hint-text">{t('phoneHint')}</p>
       </div>
 
-      <div className="field">
+      <div className="field md:order-4">
         <Label htmlFor="merchant-timezone">{t('timezone')}</Label>
         <select id="merchant-timezone" name="timezone" defaultValue={merchant.timezone} className={selectClass}>
           {TIME_ZONES.map((zone) => (

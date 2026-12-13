@@ -98,7 +98,8 @@
     "shopDetails": "Shop details",
     "addons": "Add-ons",
     "offers": "Offers",
-    "meals": "Meals"
+    "meals": "Meals",
+    "emailSettings": "Emails"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -426,7 +427,14 @@
     "phoneHint": "The number we reach you on about the subscription. Guests never see it.",
     "tabDetails": "Shop details",
     "tabTheme": "Dashboard colours",
-    "tabBilling": "Plan and billing"
+    "tabBilling": "Plan and billing",
+    "tabEmails": "Emails",
+    "emailsTitle": "Emails you get",
+    "digestEmail": "Email me the daily summary",
+    "digestEmailHint": "Yesterday's sales, orders and customers. If you turn it off, it is still under “Daily summary” in the dashboard.",
+    "digestHour": "Summary time",
+    "digestHourHint": "In the shop's time zone. It may arrive up to an hour after this time.",
+    "emailsAlways": "Subscription, payment receipt, password reset and team invite emails always come, as they are about your account."
   },
   "invite": {
     "title": "Join the team",

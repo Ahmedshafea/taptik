@@ -41,3 +41,8 @@ export function openState(opensAt: string, closesAt: string, timeZone: string, n
   const open = end > start ? current >= start && current < end : current >= start || current < end;
   return open ? { open: true, time: closesAt } : { open: false, time: opensAt };
 }
+
+/** The hour (0-23) it is now in this time zone. */
+export function hourInZone(timeZone: string, now = new Date()): number {
+  return Math.floor(nowInZone(timeZone, now) / 60);
+}

@@ -107,7 +107,7 @@ export function NotificationBell({ initialCount, labels }: { initialCount: numbe
           role="dialog"
           aria-label={labels.title}
           data-testid="bell-panel"
-          className="z-40 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl max-sm:fixed max-sm:inset-x-3 max-sm:top-16 sm:absolute sm:end-0 sm:mt-2 sm:w-80"
+          className="z-40 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl max-sm:fixed max-sm:inset-x-3 max-sm:top-16 sm:absolute sm:end-0 sm:mt-2 sm:w-80 md:end-auto md:start-0"
         >
           <p className="border-b border-border/60 px-4 py-3 text-sm font-bold">{labels.title}</p>
           <div className="max-h-[65vh] overflow-y-auto">
