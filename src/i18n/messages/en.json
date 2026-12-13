@@ -1811,7 +1811,17 @@
     "addonsHint": "Tick the add-ons guests can choose with this item.",
     "addonsFromSection": "from the section",
     "addonsEmptyGroup": "No add-ons in it yet",
-    "optionsLinkOwn": "Options for this item only (like size)"
+    "optionsLinkOwn": "Options for this item only (like size)",
+    "variantsTitle": "Sizes and types",
+    "variantsCreate": "Make sizes or types",
+    "variantsHint": "Pick a group and set this item's price for each choice. It replaces the item's price, and the item's offer applies to it.",
+    "variantsNone": "No size or type groups yet. Make one once in the library, then pick it here.",
+    "variantsAdd": "+ Add a size or type",
+    "variantPrice": "{name} price",
+    "variantPricePh": "Price",
+    "variantBlankHint": "A choice left without a price isn't offered on this item.",
+    "addonsAdd": "+ Add add-ons",
+    "groupRemove": "Remove the group from this item"
   },
   "publicMenu": {
     "empty": "The menu is being set up. Ask the counter what is available.",
@@ -1991,7 +2001,8 @@
     "afterDiscount": "After discount",
     "zonePick": "Choose your area",
     "zoneFree": "Free delivery",
-    "myCard": "Open my card"
+    "myCard": "Open my card",
+    "fromPrice": "from {price}"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2587,7 +2598,15 @@
     "whereTitle": "Where it shows",
     "whereHint": "Tick a whole section to show it on all its items (including ones added later), or single items. You can also tick it on any item's screen under Items.",
     "saveWhere": "Save",
-    "editGroup": "Edit group"
+    "editGroup": "Edit group",
+    "kindTitle": "Group type",
+    "kindAddons": "Add-ons",
+    "kindAddonsHint": "Each choice adds a price on top of the item, like caramel sauce +10.",
+    "kindVariants": "Sizes or types",
+    "kindVariantsHint": "Each choice is the item's own price, like small and large. You set prices inside each item.",
+    "kindVariantsTag": "Sizes & types",
+    "variantsRule": "The guest picks one",
+    "variantsWhere": "Add this group to any item from the item's screen, and set each choice's price for that item there."
   },
   "offers": {
     "title": "Offers and discounts",

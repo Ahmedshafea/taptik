@@ -1018,10 +1018,10 @@ test.describe('easier menu building', () => {
       // tick it on the item's own screen
       await page.goto('/menu/items');
       await page.getByText('كلوب ساندوتش').first().click();
+      // picked from a closed list, then shown as a chip
       const addons = page.getByTestId('item-addons');
-      await expect(addons).toContainText(groupName);
-      await expect(addons).toContainText('كاتشب، مايونيز');
-      await addons.locator('label', { hasText: groupName }).getByTestId('item-addon').check();
+      await addons.getByTestId('add-addon-group').selectOption({ label: groupName });
+      await expect(addons.getByTestId('item-addon-chip').filter({ hasText: groupName })).toBeVisible();
       await page.getByRole('dialog').getByRole('button', { name: 'حفظ' }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
       const linked = await withDb(async (db) =>
@@ -2143,5 +2143,79 @@ test.describe('qa round 3', () => {
     const link = page.getByTestId('send-card-whatsapp');
     await expect(link).toBeVisible();
     expect(await link.getAttribute('href')).toContain('https://wa.me/966551000001?text=');
+  });
+});
+
+test.describe('sizes and types', () => {
+  test('a size group made once is priced on the item; the size is the item price and its offer applies', async ({ page, browser }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>(`select id from merchants where slug = 'al-waha-demo'`)).rows[0]!.id);
+    const groupName = `حجم ${Date.now().toString(36)}`;
+    const guestName = `ضيف ${groupName}`;
+    const itemName = 'لاتيه';
+    const offerId = newId();
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/addons');
+      const fresh = page.getByTestId('addon-new');
+      if ((await fresh.getAttribute('open')) === null) await fresh.locator('summary').click();
+      await fresh.getByTestId('addon-kind').locator('input[value=variants]').check();
+      await fresh.locator('input[name=name]').fill(groupName);
+      await fresh.locator('textarea[name=options]').fill('صغير\nكبير');
+      const before = page.url();
+      await Promise.all([page.waitForURL((url) => url.href !== before), fresh.getByRole('button', { name: 'اعمل المجموعة' }).click()]);
+
+      // on the item: pick the group, price small 30 and large 50
+      await page.goto('/menu/items');
+      await page.getByText(itemName, { exact: true }).first().click();
+      const variants = page.getByTestId('item-variants');
+      await variants.getByTestId('add-variant-group').selectOption({ index: 1 });
+      const group = variants.getByTestId('item-variant-group').filter({ hasText: groupName });
+      await group.getByTestId('variant-price').nth(0).fill('30');
+      await group.getByTestId('variant-price').nth(1).fill('50');
+      await page.getByRole('dialog').getByRole('button', { name: 'حفظ' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      // a 20% offer on the item
+      await withDb(async (db) => {
+        const item = (await db.query<{ id: string }>('select id from menu_items where merchant_id = $1 and name_ar = $2 limit 1', [merchantId, itemName])).rows[0]!;
+        await db.query(
+          `insert into offers (id, merchant_id, name_ar, kind, value, scope, is_active, sort_order, created_at, updated_at) values ($1, $2, 'عرض الحجم', 'percent', 20, 'items', 1, 0, now()::text, now()::text)`,
+          [offerId, merchantId]
+        );
+        await db.query('insert into offer_targets (id, merchant_id, offer_id, item_id) values ($1, $2, $3, $4)', [newId(), merchantId, offerId, item.id]);
+      });
+
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}`);
+      await guest.locator('article').getByText(itemName, { exact: true }).first().click();
+      const sizes = guest.getByTestId('sheet-group').filter({ hasText: groupName });
+      // full prices after the offer, not "+"
+      await expect(sizes.getByTestId('sheet-option').nth(1)).toContainText('40');
+      await sizes.getByTestId('sheet-option').nth(1).click();
+      await expect(guest.getByRole('button', { name: /أضف للسلة/ }).first()).toContainText('40');
+      // the order is charged the same on the server
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      await guest.getByRole('button', { name: 'استلام' }).click();
+      await guest.locator('input[name=customer_name]').fill(guestName);
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      const line = await withDb(async (db) =>
+        (await db.query<{ unit_price: string; original_price: string | null }>(
+          `select i.unit_price, i.original_price from order_items i join orders o on o.id = i.order_id where o.merchant_id = $1 and o.customer_name = $2`,
+          [merchantId, guestName]
+        )).rows[0]!
+      );
+      expect(Number(line.unit_price)).toBe(40);
+      expect(Number(line.original_price)).toBe(50);
+      await guest.close();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from offer_targets where offer_id = $1', [offerId]);
+        await db.query('delete from offers where id = $1', [offerId]);
+        await db.query('delete from addon_groups where merchant_id = $1 and name_ar = $2', [merchantId, groupName]);
+        await db.query('delete from orders where merchant_id = $1 and customer_name = $2', [merchantId, guestName]);
+      });
+    }
   });
 });

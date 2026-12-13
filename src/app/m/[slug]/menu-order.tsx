@@ -226,15 +226,17 @@ export function MenuOrder({
 
   const items = useMemo(() => menu.sections.flatMap((section) => section.items), [menu.sections]);
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  // options by item and id: a size or type choice is shared by many items, each at its own price
   const optionById = useMemo(() => {
     const map = new Map<string, { group: MenuOptionGroup; option: MenuOptionGroup['options'][number] }>();
     for (const item of items) {
       for (const group of item.option_groups ?? []) {
-        for (const option of group.options) map.set(option.id, { group, option });
+        for (const option of group.options) map.set(`${item.id}|${option.id}`, { group, option });
       }
     }
     return map;
   }, [items]);
+  const optionOf = (itemId: string, optionId: string) => optionById.get(`${itemId}|${optionId}`);
 
   // offers: checked against the shop's own clock, every minute, with the same rule the order is priced by
   const [clock, setClock] = useState(() => shopClock(menu.merchant.timezone));
@@ -251,6 +253,26 @@ export function MenuOrder({
     return map;
   }, [items, menu.offers, clock]);
   const priceOf = (item: MenuItem) => deals.get(item.id)?.price ?? item.price;
+  // Sizes and types: the chosen one is the item's price, and the item's offer applies to it.
+  const sizeGroup = (item: MenuItem) => (item.option_groups ?? []).find((group) => group.sets_price);
+  const dealAt = (item: MenuItem, price: number) => (price === item.price ? deals.get(item.id) ?? null : bestOffer({ ...item, price }, menu.offers ?? [], clock));
+  const unitOf = (item: MenuItem, optionIds: string[]) => {
+    const size = sizeGroup(item)?.options.find((option) => optionIds.includes(option.id));
+    const base = size ? size.price_delta : item.price;
+    const unit = dealAt(item, base)?.price ?? base;
+    const extras = optionIds.reduce((sum, id) => {
+      const entry = optionOf(item.id, id);
+      return entry && !entry.group.sets_price ? sum + entry.option.price_delta : sum;
+    }, 0);
+    return { unit, extras };
+  };
+  // the lowest size price after the offer, for "from 12" on the item card
+  const fromPrice = (item: MenuItem) => {
+    const size = sizeGroup(item);
+    if (!size) return null;
+    const prices = size.options.map((option) => ({ now: dealAt(item, option.price_delta)?.price ?? option.price_delta, was: option.price_delta }));
+    return prices.reduce((low, entry) => (entry.now < low.now ? entry : low), prices[0]);
+  };
   // items in a live quantity offer ("buy 2 get 1"), for a tag on their cards
   const quantityDeals = useMemo(() => {
     const map = new Map<string, OrderOffer>();
@@ -269,7 +291,7 @@ export function MenuOrder({
   const [cartTrimmed, setCartTrimmed] = useState(false);
   useEffect(() => {
     const stale = Object.entries(cart).filter(
-      ([key, line]) => !byId.has(key.split('|')[0]) || line.optionIds.some((id) => !optionById.has(id))
+      ([key, line]) => !byId.has(key.split('|')[0]) || line.optionIds.some((id) => !optionOf(key.split('|')[0], id))
     );
     if (stale.length === 0) return;
     setCart((current) => {
@@ -286,8 +308,8 @@ export function MenuOrder({
     const [itemId] = key.split('|');
     const item = byId.get(itemId);
     if (!item) return 0;
-    const extras = line.optionIds.reduce((sum, id) => sum + (optionById.get(id)?.option.price_delta ?? 0), 0);
-    return (priceOf(item) + extras) * line.qty;
+    const { unit, extras } = unitOf(item, line.optionIds);
+    return (unit + extras) * line.qty;
   };
   const subtotal = lines.reduce((sum, [key, line]) => sum + linePrice(key, line), 0);
   const [zoneName, setZoneName] = useState('');
@@ -298,7 +320,7 @@ export function MenuOrder({
   // each cart unit as quantity offers count it: its own price after item offers, without add-ons
   const offerLines = lines.flatMap(([key, line]) => {
     const item = byId.get(key.split('|')[0]);
-    return item ? [{ item_id: item.id, section_id: item.section_id, kind: item.kind, unit: priceOf(item), qty: line.qty }] : [];
+    return item ? [{ item_id: item.id, section_id: item.section_id, kind: item.kind, unit: unitOf(item, line.optionIds).unit, qty: line.qty }] : [];
   });
   // a shop that counts offers on the table bill: a table order gets them when the bill is paid
   const offersWaitForBill = offersOnBill && mode === 'dine_in';
@@ -427,8 +449,8 @@ export function MenuOrder({
     setSheetOptions(preselect);
   };
 
-  const sheetExtras = sheetOptions.reduce((sum, id) => sum + (optionById.get(id)?.option.price_delta ?? 0), 0);
-  const sheetTotal = ((sheet ? priceOf(sheet) : 0) + sheetExtras) * sheetQty;
+  const sheetPrice = sheet ? unitOf(sheet, sheetOptions) : { unit: 0, extras: 0 };
+  const sheetTotal = (sheetPrice.unit + sheetPrice.extras) * sheetQty;
 
   const confirmSheet = () => {
     if (!sheet) return;
@@ -494,7 +516,7 @@ export function MenuOrder({
         const [itemId] = key.split('|');
         const item = byId.get(itemId);
         if (!item) return null;
-        const chosen = line.optionIds.map((id) => optionById.get(id)).filter(Boolean);
+        const chosen = line.optionIds.map((id) => optionOf(itemId, id)).filter(Boolean);
         return (
           <div key={key} className={`flex items-start justify-between gap-3 rounded-xl p-3 ${skin.soft}`}>
             <div className="min-w-0 flex-1">
@@ -1367,6 +1389,17 @@ export function MenuOrder({
 
   // the price, and when an offer is on: the old price struck through and the offer's badge
   const priceTag = (item: MenuItem, className: string, color: string = brand) => {
+    const from = fromPrice(item);
+    if (from) {
+      return (
+        <span className="inline-flex shrink-0 flex-wrap items-baseline justify-end gap-x-1.5" data-testid="from-price">
+          <span className={className} style={{ color }}>
+            {t('fromPrice', { price: money(from.now) })}
+          </span>
+          {from.now < from.was ? <span dir="ltr" className={`text-[11px] line-through ${skin.muted}`}>{money(from.was)}</span> : null}
+        </span>
+      );
+    }
     const deal = deals.get(item.id);
     if (!deal) {
       return (
@@ -1910,7 +1943,11 @@ export function MenuOrder({
                           >
                             <span className="block text-sm">{optionName(option)}</span>
                             <span dir="ltr" className="mt-0.5 block text-[11px]" style={{ color: brand }}>
-                              {option.price_delta ? `+${money(option.price_delta)}` : t('noExtra')}
+                              {group.sets_price
+                                ? money(dealAt(sheet, option.price_delta)?.price ?? option.price_delta)
+                                : option.price_delta
+                                  ? `+${money(option.price_delta)}`
+                                  : t('noExtra')}
                             </span>
                           </button>
                         );

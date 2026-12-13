@@ -47,14 +47,16 @@ export async function createAddonGroupAction(formData: FormData): Promise<void> 
   const { merchant } = await requireRole(['owner', 'manager']);
   const name = text(formData, 'name', 40);
   if (!name) redirect('/menu/addons?error=name');
-  const id = await createAddonGroup(merchant.id, { name_ar: name, name_en: text(formData, 'name_en', 40) || null, ...pickRule(formData) });
+  const kind = String(formData.get('kind') ?? '') === 'variants' ? ('variants' as const) : ('addons' as const);
+  const id = await createAddonGroup(merchant.id, { name_ar: name, name_en: text(formData, 'name_en', 40) || null, ...pickRule(formData), kind });
   // the first add-ons can be typed right away, one per line: "طحينة 5"
   const lines = String(formData.get('options') ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 40);
   for (const line of lines) {
     const match = /^(.*?)[\s:=+-]*([0-9٠-٩]+(?:[.,][0-9٠-٩]+)?)?\s*$/.exec(line);
     const optionName = (match?.[1] ?? line).trim().slice(0, 40);
     const optionPrice = match?.[2] ? Number(digits(match[2])) : 0;
-    if (optionName) await addAddonOption(merchant.id, id, { name_ar: optionName, name_en: null, price_delta: Number.isFinite(optionPrice) ? optionPrice : 0 });
+    // sizes and types are priced on each item, not here
+    if (optionName) await addAddonOption(merchant.id, id, { name_ar: optionName, name_en: null, price_delta: kind === 'variants' || !Number.isFinite(optionPrice) ? 0 : optionPrice });
   }
   done(`group-${id}`);
 }

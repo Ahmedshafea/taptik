@@ -215,6 +215,8 @@ export interface MenuOptionGroup {
   /** library groups: how many the guest may pick (single = max 1; required = min 1 or more) */
   min_pick?: number;
   max_pick?: number | null;
+  /** sizes and types: the chosen option's price_delta is the item's whole price, not an add-on */
+  sets_price?: boolean;
   options: MenuOption[];
 }
 

@@ -339,7 +339,13 @@ export async function priceOrderLines(
       if (picked.length < range.min || picked.length > range.max) throw new RepoError('orders.optionsInvalid');
       for (const option of picked) {
         chosenIds.delete(option.id);
-        options.push({ group_name: group.name_ar, option_name: option.name_ar, price_delta: option.price_delta });
+        if (group.sets_price) {
+          // a size or type is the item's own price: the offer applies to it, and it adds nothing on top
+          line.unit_price = option.price_delta;
+          options.push({ group_name: group.name_ar, option_name: option.name_ar, price_delta: 0 });
+        } else {
+          options.push({ group_name: group.name_ar, option_name: option.name_ar, price_delta: option.price_delta });
+        }
       }
     }
     // an id that is not an option of this item: an add-on that ran out or was removed after the cart was filled

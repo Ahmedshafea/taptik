@@ -25,12 +25,14 @@ export function ItemsGrid({
   initialSection,
   locale = 'ar',
   addonGroups = [],
+  variantPrices = {},
 }: {
   sections: MenuSectionWithItems[];
   currency: string;
   initialSection?: string;
   locale?: string;
   addonGroups?: AddonGroupChoice[];
+  variantPrices?: Record<string, Record<string, number>>;
 }) {
   const t = useTranslations('menu');
   const tCommon = useTranslations('common');
@@ -276,6 +278,7 @@ export function ItemsGrid({
           item={modal.item}
           defaultSectionId={modal.sectionId}
           addonGroups={addonGroups}
+          variantPrices={modal.item ? variantPrices[modal.item.id] ?? {} : {}}
           onClose={() => setModal(null)}
         />
       ) : null}

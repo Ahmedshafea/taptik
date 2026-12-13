@@ -16,8 +16,12 @@ export interface AddonOption {
   is_available: boolean;
 }
 
+/** 'addons': each choice adds its price; 'variants' (sizes, types): each choice is the item's price, set per item */
+export type AddonKind = 'addons' | 'variants';
+
 export interface AddonGroup {
   id: string;
+  kind: AddonKind;
   name_ar: string;
   name_en: string | null;
   min_pick: number;
@@ -46,6 +50,7 @@ export async function listAddonGroups(merchantId: string): Promise<AddonGroup[]>
     const id = String(group.id);
     return {
       id,
+      kind: group.kind === 'variants' ? ('variants' as const) : ('addons' as const),
       name_ar: String(group.name_ar),
       name_en: (group.name_en as string) ?? null,
       min_pick: Number(group.min_pick ?? 0),
@@ -72,16 +77,18 @@ async function ownGroup(merchantId: string, groupId: string) {
 
 export async function createAddonGroup(
   merchantId: string,
-  input: { name_ar: string; name_en: string | null; min_pick: number; max_pick: number | null }
+  input: { name_ar: string; name_en: string | null; min_pick: number; max_pick: number | null; kind?: AddonKind }
 ): Promise<string> {
-  const pick = clampPick(input.min_pick, input.max_pick);
+  const kind: AddonKind = input.kind === 'variants' ? 'variants' : 'addons';
+  // a size or type: exactly one is picked
+  const pick = kind === 'variants' ? { min: 1, max: 1 } : clampPick(input.min_pick, input.max_pick);
   const last = await one<{ n: number }>('select coalesce(max(sort_order), 0) as n from addon_groups where merchant_id = ?', [merchantId]);
   const id = newId();
   const time = ts();
   await run(
-    `insert into addon_groups (id, merchant_id, name_ar, name_en, min_pick, max_pick, sort_order, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, merchantId, input.name_ar, input.name_en, pick.min, pick.max, Number(last?.n ?? 0) + 1, time, time]
+    `insert into addon_groups (id, merchant_id, kind, name_ar, name_en, min_pick, max_pick, sort_order, created_at, updated_at)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, merchantId, kind, input.name_ar, input.name_en, pick.min, pick.max, Number(last?.n ?? 0) + 1, time, time]
   );
   return id;
 }
@@ -92,7 +99,8 @@ export async function updateAddonGroup(
   input: { name_ar: string; name_en: string | null; min_pick: number; max_pick: number | null }
 ): Promise<void> {
   await ownGroup(merchantId, groupId);
-  const pick = clampPick(input.min_pick, input.max_pick);
+  const row = await one<{ kind: string }>('select kind from addon_groups where id = ? and merchant_id = ?', [groupId, merchantId]);
+  const pick = row?.kind === 'variants' ? { min: 1, max: 1 } : clampPick(input.min_pick, input.max_pick);
   await run('update addon_groups set name_ar = ?, name_en = ?, min_pick = ?, max_pick = ?, updated_at = ? where id = ? and merchant_id = ?', [
     input.name_ar,
     input.name_en,
@@ -197,9 +205,23 @@ export async function libraryGroupsForItems(
       [merchantId, ...groupIds]
     ),
   ]);
+  // sizes and types: each item's own price for each choice
+  const variantIds = groups.filter((group) => group.kind === 'variants').map((group) => String(group.id));
+  const priceRows = variantIds.length
+    ? await all<{ item_id: string; option_id: string; price: number }>(
+        `select item_id, option_id, price from addon_item_prices where merchant_id = ? and item_id in (${items.map(() => '?').join(',')})`,
+        [merchantId, ...items.map((item) => item.id)]
+      )
+    : [];
+  const priceOf = new Map(priceRows.map((row) => [`${row.item_id}|${row.option_id}`, Number(row.price)]));
+  const variantGroups = new Map<string, Record<string, unknown>>();
   const shaped = new Map<string, MenuOptionGroup>();
   for (const group of groups) {
     const id = String(group.id);
+    if (group.kind === 'variants') {
+      variantGroups.set(id, group);
+      continue;
+    }
     const groupOptions = options
       .filter((option) => String(option.group_id) === id)
       .map((option) => ({
@@ -227,11 +249,80 @@ export async function libraryGroupsForItems(
     const ids = new Set(
       links.filter((link) => String(link.item_id ?? '') === item.id || String(link.section_id ?? '') === item.section_id).map((link) => String(link.group_id))
     );
-    // in the library's order
-    const list = [...shaped.values()].filter((group) => ids.has(group.id));
+    // in the library's order; sizes and types first, each with this item's prices
+    const list: MenuOptionGroup[] = [];
+    for (const [id, group] of variantGroups) {
+      if (!ids.has(id)) continue;
+      const priced = options
+        .filter((option) => String(option.group_id) === id && priceOf.has(`${item.id}|${String(option.id)}`))
+        .map((option) => ({
+          id: String(option.id),
+          name_ar: String(option.name_ar),
+          name_en: (option.name_en as string) ?? null,
+          price_delta: priceOf.get(`${item.id}|${String(option.id)}`) ?? 0,
+          is_default: false,
+        }));
+      // no price on this item for any choice: the group isn't offered on it
+      if (priced.length === 0) continue;
+      list.push({
+        id,
+        name_ar: String(group.name_ar),
+        name_en: (group.name_en as string) ?? null,
+        kind: 'single',
+        is_required: true,
+        min_pick: 1,
+        max_pick: 1,
+        sets_price: true,
+        options: priced,
+      });
+    }
+    list.push(...[...shaped.values()].filter((group) => ids.has(group.id)));
     if (list.length) result.set(item.id, list);
   }
   return result;
+}
+
+/** Every item's size/type prices: item id → option id → price. */
+export async function allVariantPrices(merchantId: string): Promise<Record<string, Record<string, number>>> {
+  const rows = await all<{ item_id: string; option_id: string; price: number }>('select item_id, option_id, price from addon_item_prices where merchant_id = ?', [merchantId]);
+  const out: Record<string, Record<string, number>> = {};
+  for (const row of rows) (out[row.item_id] ??= {})[row.option_id] = Number(row.price);
+  return out;
+}
+
+/** This item's price for each size or type choice (option id → price). */
+export async function itemVariantPrices(merchantId: string, itemId: string): Promise<Record<string, number>> {
+  const rows = await all<{ option_id: string; price: number }>('select option_id, price from addon_item_prices where merchant_id = ? and item_id = ?', [merchantId, itemId]);
+  return Object.fromEntries(rows.map((row) => [row.option_id, Number(row.price)]));
+}
+
+/**
+ * Replaces this item's size/type prices. Only the shop's own variant choices are
+ * kept; a choice left without a price is not offered on this item.
+ */
+export async function setItemVariantPrices(merchantId: string, itemId: string, prices: { option_id: string; price: number }[]): Promise<void> {
+  const owned = prices.length
+    ? new Set(
+        (
+          await all<{ id: string }>(
+            `select o.id from addon_options o join addon_groups g on g.id = o.group_id
+              where o.merchant_id = ? and g.kind = 'variants' and o.id in (${prices.map(() => '?').join(',')})`,
+            [merchantId, ...prices.map((entry) => entry.option_id)]
+          )
+        ).map((row) => row.id)
+      )
+    : new Set<string>();
+  await run('delete from addon_item_prices where merchant_id = ? and item_id = ?', [merchantId, itemId]);
+  for (const entry of prices) {
+    if (!owned.has(entry.option_id) || !Number.isFinite(entry.price) || entry.price < 0) continue;
+    await run('insert into addon_item_prices (id, merchant_id, item_id, option_id, price) values (?, ?, ?, ?, ?)', [
+      newId(),
+      merchantId,
+      itemId,
+      entry.option_id,
+      Math.round(entry.price * 100) / 100,
+    ]);
+  }
 }
 
 export { pickRange } from '../addon-picks';

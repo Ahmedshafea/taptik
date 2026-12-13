@@ -32,6 +32,7 @@ export default async function AddonsPage({ searchParams }: { searchParams: Promi
   const sectionName = new Map(sections.map((section) => [section.id, section.name_ar] as const));
 
   const ruleText = (group: AddonGroup) => {
+    if (group.kind === 'variants') return t('variantsRule');
     if (group.max_pick === 1) return group.min_pick > 0 ? t('ruleOneRequired') : t('ruleOneOptional');
     if (group.min_pick === 0) return group.max_pick ? t('ruleUpTo', { n: group.max_pick }) : t('ruleAny');
     if (group.max_pick) return group.min_pick === group.max_pick ? t('ruleExactly', { n: group.max_pick }) : t('ruleBetween', { min: group.min_pick, max: group.max_pick });
@@ -90,6 +91,23 @@ export default async function AddonsPage({ searchParams }: { searchParams: Promi
         <summary className="cursor-pointer text-base font-semibold">{t('newGroup')}</summary>
         <form action={createAddonGroupAction} className="mt-3 grid gap-3 lg:grid-cols-2">
           <div className="space-y-3">
+            <fieldset className="grid gap-2 sm:grid-cols-2" data-testid="addon-kind">
+              <legend className="mb-1 text-sm font-medium">{t('kindTitle')}</legend>
+              <label className="flex items-start gap-2 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="radio" name="kind" value="addons" defaultChecked className="mt-1" />
+                <span>
+                  <span className="font-semibold">{t('kindAddons')}</span>
+                  <span className="block text-xs text-muted-foreground">{t('kindAddonsHint')}</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 rounded-lg border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <input type="radio" name="kind" value="variants" className="mt-1" />
+                <span>
+                  <span className="font-semibold">{t('kindVariants')}</span>
+                  <span className="block text-xs text-muted-foreground">{t('kindVariantsHint')}</span>
+                </span>
+              </label>
+            </fieldset>
             <label className="field">
               <span className="text-sm font-medium">{t('groupName')}</span>
               <input name="name" required maxLength={40} placeholder={t('groupNamePlaceholder')} className="input" />
@@ -113,7 +131,10 @@ export default async function AddonsPage({ searchParams }: { searchParams: Promi
         <section key={group.id} id={`group-${group.id}`} className="scroll-mt-20 rounded-xl border bg-card p-4" data-testid="addon-group">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold">{group.name_ar}</h2>
+              <h2 className="text-base font-semibold">
+                {group.name_ar}
+                {group.kind === 'variants' ? <span className="ms-2 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary">{t('kindVariantsTag')}</span> : null}
+              </h2>
               <p className="text-xs text-muted-foreground">
                 {ruleText(group)} · {t('showsOn')}: <span data-testid="addon-where">{whereText(group)}</span>
               </p>
@@ -134,7 +155,9 @@ export default async function AddonsPage({ searchParams }: { searchParams: Promi
                   <input type="hidden" name="groupId" value={group.id} />
                   <input type="hidden" name="optionId" value={option.id} />
                   <input name="name" defaultValue={option.name_ar} required maxLength={40} aria-label={t('optionName')} className={`input h-8 min-w-0 flex-1 ${option.is_available ? '' : 'line-through'}`} />
-                  <input name="price" defaultValue={option.price_delta || ''} placeholder="0" inputMode="decimal" dir="ltr" aria-label={t('optionPrice')} className="input h-8 w-24" />
+                  {group.kind === 'variants' ? null : (
+                    <input name="price" defaultValue={option.price_delta || ''} placeholder="0" inputMode="decimal" dir="ltr" aria-label={t('optionPrice')} className="input h-8 w-24" />
+                  )}
                   <button type="submit" className="h-8 rounded-md border px-2 text-xs hover:bg-muted">{t('save')}</button>
                 </form>
                 <form action={toggleAddonOptionAction}>
@@ -164,11 +187,15 @@ export default async function AddonsPage({ searchParams }: { searchParams: Promi
           <form action={addAddonOptionAction} className="mt-2 flex flex-wrap items-center gap-2">
             <input type="hidden" name="groupId" value={group.id} />
             <input name="name" required maxLength={40} placeholder={t('newOption')} className="input h-9 min-w-0 flex-1" data-testid="addon-new-option" />
-            <input name="price" inputMode="decimal" dir="ltr" placeholder={t('pricePlaceholder', { example: money(5) })} className="input h-9 w-32" />
+            {group.kind === 'variants' ? null : (
+              <input name="price" inputMode="decimal" dir="ltr" placeholder={t('pricePlaceholder', { example: money(5) })} className="input h-9 w-32" />
+            )}
             <button type="submit" className="h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground">{t('addOption')}</button>
           </form>
 
+          {group.kind === 'variants' ? <p className="mt-2 text-xs text-muted-foreground">{t('variantsWhere')}</p> : null}
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            {group.kind === 'variants' ? null : (
             <details
               className={`rounded-lg border p-3 ${group.item_ids.length + group.section_ids.length === 0 ? 'border-amber-300 bg-amber-50/60' : ''}`}
               open={group.item_ids.length + group.section_ids.length === 0}
@@ -202,6 +229,7 @@ export default async function AddonsPage({ searchParams }: { searchParams: Promi
                 </div>
               </form>
             </details>
+            )}
 
             <details className="rounded-lg border p-3">
               <summary className="cursor-pointer text-sm font-semibold">{t('editGroup')}</summary>
@@ -211,7 +239,7 @@ export default async function AddonsPage({ searchParams }: { searchParams: Promi
                   <span className="text-sm font-medium">{t('groupName')}</span>
                   <input name="name" required maxLength={40} defaultValue={group.name_ar} className="input" />
                 </label>
-                {ruleFields(group)}
+                {group.kind === 'variants' ? null : ruleFields(group)}
                 <div className="flex justify-end">
                   <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">{t('save')}</button>
                 </div>

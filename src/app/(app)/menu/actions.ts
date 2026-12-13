@@ -16,7 +16,7 @@ import {
   setMenuItemAvailability,
   setMenuItemImage,
   updateMenuItem,
-  updateMenuSection, setItemAddonGroups } from '@/lib/repo';
+  updateMenuSection, setItemAddonGroups, setItemVariantPrices } from '@/lib/repo';
 
 export type MenuState = { ok?: boolean; error?: string | null; id?: string };
 
@@ -136,6 +136,16 @@ export async function saveItemAction(_prev: MenuState, formData: FormData): Prom
   if (itemId && formData.has('addons_shown')) {
     const groupIds = [...new Set(formData.getAll('addon_ids').map(String).filter((value) => /^[A-Za-z0-9-]{1,64}$/.test(value)))].slice(0, 50);
     await setItemAddonGroups(staff.merchant_id, itemId, groupIds);
+    // sizes and types: this item's price for each choice ("variant_price:<option id>"); blank = not offered
+    const prices: { option_id: string; price: number }[] = [];
+    for (const [key, raw] of formData.entries()) {
+      if (!key.startsWith('variant_price:')) continue;
+      const optionId = key.slice('variant_price:'.length);
+      const text = String(raw).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(',', '.').trim();
+      const value = Number(text);
+      if (/^[A-Za-z0-9-]{1,64}$/.test(optionId) && text !== '' && Number.isFinite(value) && value >= 0) prices.push({ option_id: optionId, price: Math.min(100000, value) });
+    }
+    await setItemVariantPrices(staff.merchant_id, itemId, prices.slice(0, 100));
   }
 
   // The image is optional on every save: a new upload replaces it, no upload

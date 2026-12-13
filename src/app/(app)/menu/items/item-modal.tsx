@@ -27,8 +27,11 @@ const fieldClass =
  */
 export interface AddonGroupChoice {
   id: string;
+  /** 'variants': sizes and types, priced on each item */
+  kind?: 'addons' | 'variants';
   name_ar: string;
   options: string[];
+  choices?: { id: string; name_ar: string; price: number }[];
   item_ids: string[];
   section_ids: string[];
 }
@@ -39,6 +42,7 @@ export function ItemModal({
   item,
   defaultSectionId,
   addonGroups = [],
+  variantPrices = {},
   onClose,
 }: {
   sections: { id: string; name_ar: string }[];
@@ -46,6 +50,8 @@ export function ItemModal({
   item?: MenuItem | null;
   defaultSectionId?: string;
   addonGroups?: AddonGroupChoice[];
+  /** this item's size/type prices: option id → price */
+  variantPrices?: Record<string, number>;
   onClose: () => void;
 }) {
   const t = useTranslations('menu');
@@ -59,7 +65,17 @@ export function ItemModal({
   const [sectionValue, setSectionValue] = useState(item?.section_id ?? defaultSectionId ?? sections[0]?.id ?? '');
   // the add-on groups this item has on its own; groups of its section show ticked and fixed
   const [addonIds, setAddonIds] = useState<string[]>(() => (item ? addonGroups.filter((group) => group.item_ids.includes(item.id)).map((group) => group.id) : []));
+  const [prices, setPrices] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(variantPrices).map(([id, price]) => [id, String(price)]))
+  );
   const formRef = useRef<HTMLFormElement>(null);
+  const variantGroups = addonGroups.filter((group) => group.kind === 'variants');
+  const extraGroups = addonGroups.filter((group) => group.kind !== 'variants');
+  const chosenVariants = variantGroups.filter((group) => addonIds.includes(group.id));
+  const fromSectionExtras = extraGroups.filter((group) => group.section_ids.includes(sectionValue));
+  const chosenExtras = extraGroups.filter((group) => !group.section_ids.includes(sectionValue) && addonIds.includes(group.id));
+  const addGroup = (id: string) => id && setAddonIds((current) => (current.includes(id) ? current : [...current, id]));
+  const dropGroup = (id: string) => setAddonIds((current) => current.filter((entry) => entry !== id));
 
   useEffect(() => {
     if (state.ok) {
@@ -213,54 +229,108 @@ export function ItemModal({
             </select>
           </div>
 
+          {/* Sizes and types: picked from a closed list, then priced for this item */}
+          <div className="rounded-xl border border-border/70 p-3" data-testid="item-variants">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-xs font-semibold">{t('variantsTitle')}</p>
+              <Link href="/menu/addons" className="text-[11px] text-primary hover:underline">
+                {variantGroups.length ? t('addonsManage') : t('variantsCreate')}
+              </Link>
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">{variantGroups.length ? t('variantsHint') : t('variantsNone')}</p>
+            {chosenVariants.map((group) => (
+              <div key={group.id} className="mt-2 rounded-lg border border-primary/40 bg-primary/5 p-2.5" data-testid="item-variant-group">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold">{group.name_ar}</span>
+                  <button type="button" onClick={() => dropGroup(group.id)} aria-label={t('groupRemove')} className="grid h-6 w-6 place-items-center rounded border text-muted-foreground hover:bg-accent">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="mt-2 space-y-1.5">
+                  {(group.choices ?? []).map((choice) => (
+                    <label key={choice.id} className="flex items-center gap-2 text-xs">
+                      <span className="min-w-0 flex-1 truncate">{choice.name_ar}</span>
+                      <input
+                        name={`variant_price:${choice.id}`}
+                        value={prices[choice.id] ?? ''}
+                        onChange={(event) => setPrices((current) => ({ ...current, [choice.id]: event.target.value }))}
+                        inputMode="decimal"
+                        dir="ltr"
+                        placeholder={t('variantPricePh')}
+                        aria-label={t('variantPrice', { name: choice.name_ar })}
+                        data-testid="variant-price"
+                        className="h-8 w-24 rounded-md border border-border bg-background px-2 text-center text-xs"
+                      />
+                      <span className="w-8 text-[10px] text-muted-foreground">{currency}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[10px] text-muted-foreground">{t('variantBlankHint')}</p>
+              </div>
+            ))}
+            {variantGroups.some((group) => !addonIds.includes(group.id)) ? (
+              <select
+                value=""
+                onChange={(event) => addGroup(event.target.value)}
+                data-testid="add-variant-group"
+                className="mt-2 w-full rounded-lg border border-dashed border-border bg-background px-3 py-2 text-xs font-semibold"
+              >
+                <option value="">{t('variantsAdd')}</option>
+                {variantGroups.filter((group) => !addonIds.includes(group.id)).map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name_ar} ({group.options.join('، ')})
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+
+          {/* Add-ons: picked from a closed list; the ones of the item's section come with it */}
           <div className="rounded-xl border border-border/70 p-3" data-testid="item-addons">
             <input type="hidden" name="addons_shown" value="1" />
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-xs font-semibold">{t('addonsTitle')}</p>
               <Link href="/menu/addons" className="text-[11px] text-primary hover:underline">
-                {addonGroups.length ? t('addonsManage') : t('addonsCreate')}
+                {extraGroups.length ? t('addonsManage') : t('addonsCreate')}
               </Link>
             </div>
-            {addonGroups.length === 0 ? (
-              <p className="mt-1 text-[11px] text-muted-foreground">{t('addonsNone')}</p>
-            ) : (
-              <>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">{t('addonsHint')}</p>
-                <div className="mt-2 space-y-1.5">
-                  {addonGroups.map((group) => {
-                    const fromSection = group.section_ids.includes(sectionValue);
-                    const checked = fromSection || addonIds.includes(group.id);
-                    return (
-                      <label
-                        key={group.id}
-                        className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 text-xs ${checked ? 'border-primary bg-primary/5' : 'border-border'} ${fromSection ? 'opacity-80' : 'cursor-pointer'}`}
-                      >
-                        <input
-                          type="checkbox"
-                          className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
-                          checked={checked}
-                          disabled={fromSection}
-                          onChange={(event) =>
-                            setAddonIds((current) => (event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id)))
-                          }
-                          data-testid="item-addon"
-                        />
-                        <span className="min-w-0">
-                          <span className="block font-semibold">
-                            {group.name_ar}
-                            {fromSection ? <span className="ms-1 font-normal text-muted-foreground">({t('addonsFromSection')})</span> : null}
-                          </span>
-                          <span className="line-clamp-1 block text-muted-foreground">{group.options.join('، ') || t('addonsEmptyGroup')}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                {addonIds.filter((id) => !addonGroups.find((group) => group.id === id)?.section_ids.includes(sectionValue)).map((id) => (
-                  <input key={id} type="hidden" name="addon_ids" value={id} />
+            {extraGroups.length === 0 ? <p className="mt-1 text-[11px] text-muted-foreground">{t('addonsNone')}</p> : null}
+            {fromSectionExtras.length + chosenExtras.length ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {fromSectionExtras.map((group) => (
+                  <span key={group.id} className="inline-flex items-center gap-1 rounded-full border bg-muted px-2.5 py-1 text-[11px]" title={group.options.join('، ')}>
+                    {group.name_ar}
+                    <span className="text-muted-foreground">({t('addonsFromSection')})</span>
+                  </span>
                 ))}
-              </>
-            )}
+                {chosenExtras.map((group) => (
+                  <span key={group.id} data-testid="item-addon-chip" className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/5 px-2.5 py-1 text-[11px] font-semibold" title={group.options.join('، ')}>
+                    {group.name_ar}
+                    <button type="button" onClick={() => dropGroup(group.id)} aria-label={t('groupRemove')} className="text-muted-foreground hover:text-foreground">
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {extraGroups.some((group) => !addonIds.includes(group.id) && !group.section_ids.includes(sectionValue)) ? (
+              <select
+                value=""
+                onChange={(event) => addGroup(event.target.value)}
+                data-testid="add-addon-group"
+                className="mt-2 w-full rounded-lg border border-dashed border-border bg-background px-3 py-2 text-xs font-semibold"
+              >
+                <option value="">{t('addonsAdd')}</option>
+                {extraGroups.filter((group) => !addonIds.includes(group.id) && !group.section_ids.includes(sectionValue)).map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name_ar}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {addonIds.filter((id) => !addonGroups.find((group) => group.id === id)?.section_ids.includes(sectionValue)).map((id) => (
+              <input key={id} type="hidden" name="addon_ids" value={id} />
+            ))}
           </div>
 
           <details className="rounded-xl border border-border/70 p-3" open={Boolean(item)}>

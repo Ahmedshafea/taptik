@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
-import { listAddonGroups, listMenu } from '@/lib/repo';
+import { allVariantPrices, listAddonGroups, listMenu } from '@/lib/repo';
 import { MenuTabs } from '../tabs';
 import { ItemsGrid } from './items-grid';
 
@@ -15,11 +15,13 @@ export default async function MenuItemsPage({
   const sp = await searchParams;
   const t = await getTranslations('menu');
 
-  const [sections, groups] = await Promise.all([listMenu(merchant.id), listAddonGroups(merchant.id)]);
+  const [sections, groups, variantPrices] = await Promise.all([listMenu(merchant.id), listAddonGroups(merchant.id), allVariantPrices(merchant.id)]);
   const addonGroups = groups.map((group) => ({
     id: group.id,
+    kind: group.kind,
     name_ar: group.name_ar,
     options: group.options.map((option) => option.name_ar),
+    choices: group.options.map((option) => ({ id: option.id, name_ar: option.name_ar, price: option.price_delta })),
     item_ids: group.item_ids,
     section_ids: group.section_ids,
   }));
@@ -42,7 +44,7 @@ export default async function MenuItemsPage({
           {t('noSections')}
         </div>
       ) : (
-        <ItemsGrid sections={sections} currency={merchant.currency} initialSection={sp.section} locale={await getLocale()} addonGroups={addonGroups} />
+        <ItemsGrid sections={sections} currency={merchant.currency} initialSection={sp.section} locale={await getLocale()} addonGroups={addonGroups} variantPrices={variantPrices} />
       )}
     </div>
   );
