@@ -1975,7 +1975,9 @@
       "lapsed": "Haven't ordered in {days} days",
       "spent": "Spent {amount} or more",
       "members": "Loyalty members"
-    }
+    },
+    "closedCantOrder": "The shop is closed now and opens at {time}. Browse the menu and order once it opens.",
+    "afterDiscount": "After discount"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2057,7 +2059,8 @@
     "bellCalls": "Table calls",
     "bellNewOrders": "New orders not started",
     "bellAll": "All orders",
-    "bellMore": "and {n} more"
+    "bellMore": "and {n} more",
+    "closedNow": "The shop is closed now. Please try again during opening hours."
   },
   "menuSettings": {
     "title": "Menu settings",

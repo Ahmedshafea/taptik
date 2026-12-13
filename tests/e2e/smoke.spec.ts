@@ -1179,6 +1179,8 @@ test.describe('quantity offers', () => {
       await add('شاي بالنعناع');
       await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
       await expect(guest.locator('[data-testid=order-offer-applied]:visible')).toContainText(offerName);
+      // the cart step already shows the discount and what is left to pay
+      await expect(guest.locator('[data-testid=cart-step-discount]:visible')).toContainText('9');
       await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
       // the cheapest of the three (mint tea, 9) is free
       await expect(guest.getByTestId('cart-order-discount')).toContainText('9');
@@ -1937,6 +1939,65 @@ test.describe('balance expiry', () => {
         await db.query('delete from cards where id = any($1)', [[setup.oldCard, setup.freshCard]]);
         await db.query('delete from customers where id = any($1)', [[`${setup.customerId}-a`, `${setup.customerId}-b`]]);
       });
+    }
+  });
+});
+
+test.describe('guest order fixes', () => {
+  const merchantOf = async () =>
+    withDb(async (db) => (await db.query<{ id: string; timezone: string | null; app_settings: string | null }>(`select id, timezone, app_settings from merchants where slug = 'al-waha-demo'`)).rows[0]!);
+  const addLatte = async (guest: import('@playwright/test').Page) => {
+    await guest.locator('article').getByText('لاتيه', { exact: true }).first().click();
+    await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+    await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+  };
+
+  test('two different people ordering pickup from the same phone get two orders', async ({ browser }) => {
+    const merchant = await merchantOf();
+    await withDb((db) => db.query('delete from rate_limits'));
+    const tag = String(Date.now()).slice(-6);
+    const people = [
+      { name: `أحمد ${tag}`, phone: `0554${tag}` },
+      { name: `منى ${tag}`, phone: `0553${tag}` },
+    ];
+    const guest = await browser.newPage();
+    try {
+      for (const person of people) {
+        await guest.goto(`/m/${DEMO.menuSlug}`);
+        await addLatte(guest);
+        await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+        await guest.getByRole('button', { name: 'استلام' }).click();
+        await guest.locator('input[name=customer_name]').fill(person.name);
+        await guest.locator('input[name=customer_phone]').fill(person.phone);
+        await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      }
+      const rows = await withDb(async (db) =>
+        (await db.query<{ customer_name: string }>(`select customer_name from orders where merchant_id = $1 and customer_phone = any($2)`, [merchant.id, people.map((p) => p.phone)])).rows
+      );
+      expect(rows.map((r) => r.customer_name).sort()).toEqual(people.map((p) => p.name).sort());
+    } finally {
+      await guest.close();
+      await withDb((db) => db.query(`delete from orders where merchant_id = $1 and customer_phone = any($2)`, [merchant.id, people.map((p) => p.phone)]));
+    }
+  });
+
+  test('outside opening hours the menu can be browsed but no order is sent', async ({ page }) => {
+    const merchant = await merchantOf();
+    const zone = merchant.timezone || 'Africa/Cairo';
+    const clockIn = (hoursAhead: number) => {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(Date.now() + hoursAhead * 3_600_000));
+      return `${parts.find((p) => p.type === 'hour')!.value}:${parts.find((p) => p.type === 'minute')!.value}`;
+    };
+    const settings = JSON.parse(merchant.app_settings || '{}');
+    const closed = { ...settings, menu: { ...(settings.menu ?? {}), ordersEnabled: true, opensAt: clockIn(2), closesAt: clockIn(3) } };
+    await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(closed), merchant.id]));
+    try {
+      await page.goto(`/m/${DEMO.menuSlug}`);
+      await addLatte(page);
+      await expect(page.getByTestId('closed-now')).toBeVisible();
+      await expect(page.getByRole('button', { name: /كمّل الطلب/ }).first()).toBeDisabled();
+    } finally {
+      await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [merchant.app_settings, merchant.id]));
     }
   });
 });

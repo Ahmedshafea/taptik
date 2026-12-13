@@ -169,6 +169,28 @@ export function guestMatchParams(key: GuestMatch): (string | number | null)[] {
   return [key.table, key.table, key.device, key.device, key.phone, key.phone];
 }
 
+/**
+ * Whether a new pickup or delivery order is the same guest as the open order it
+ * would join. The same browser can be two people (a family phone, a tester), so a
+ * different name, phone number or delivery address makes it a new order. At a table
+ * everyone shares the table's order, so dine-in always joins.
+ */
+export function sameGuest(
+  mode: OrderMode,
+  open: { customer_name: string | null; customer_phone: string | null; delivery_address: string | null },
+  incoming: { name: string | null; phone: string | null; address: string | null }
+): boolean {
+  if (mode === 'dine_in') return true;
+  const text = (value: string | null) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  // the last 9 digits: the same number typed with or without the country code
+  const digits = (value: string | null) => (value ?? '').replace(/\D/g, '').slice(-9);
+  const differs = (a: string, b: string) => a !== '' && b !== '' && a !== b;
+  if (differs(digits(open.customer_phone), digits(incoming.phone))) return false;
+  if (differs(text(open.customer_name), text(incoming.name))) return false;
+  if (mode === 'delivery' && differs(text(open.delivery_address), text(incoming.address))) return false;
+  return true;
+}
+
 export function hasGuestKey(key: GuestMatch): boolean {
   return Boolean(key.table || key.device || key.phone);
 }
@@ -181,12 +203,19 @@ export function hasGuestKey(key: GuestMatch): boolean {
 export async function findOpenOrderForGuest(
   merchantId: string,
   branchId: string,
-  who: { mode: OrderMode; table: string | null; phone: string | null; device: string | null }
+  who: { mode: OrderMode; table: string | null; phone: string | null; device: string | null; name?: string | null; address?: string | null }
 ): Promise<{ id: string; order_number: number; tracking_token: string } | null> {
   const key = guestMatch(who.mode, who.table, who.phone, who.device);
   if (!hasGuestKey(key)) return null;
-  const row = await one<{ id: string; order_number: number; tracking_token: string }>(
-    `select id, order_number, tracking_token
+  const row = await one<{
+    id: string;
+    order_number: number;
+    tracking_token: string;
+    customer_name: string | null;
+    customer_phone: string | null;
+    delivery_address: string | null;
+  }>(
+    `select id, order_number, tracking_token, customer_name, customer_phone, delivery_address
        from orders
       where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and paid_at is null and created_at >= ?
         and ${GUEST_MATCH_SQL}
@@ -194,7 +223,8 @@ export async function findOpenOrderForGuest(
       limit 1`,
     [merchantId, branchId, who.mode, mergeWindowStart(), ...guestMatchParams(key)]
   );
-  return row ?? null;
+  if (!row || !sameGuest(who.mode, row, { name: who.name ?? null, phone: who.phone, address: who.address ?? null })) return null;
+  return { id: row.id, order_number: row.order_number, tracking_token: row.tracking_token };
 }
 
 /**
@@ -513,7 +543,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
 
     // An order of this guest that is still waiting to be started takes these items.
     // A shop that auto-accepts has no such order: its orders are in the kitchen at once.
-    const mergeable =
+    const candidate =
       initialStatus === 'new' && hasGuestKey(key)
         ? await selectOne<{
             id: string;
@@ -539,6 +569,15 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
               for update`,
             [merchantId, input.branch_id, input.mode, windowStart, ...guestMatchParams(key)]
           )
+        : null;
+    const mergeable =
+      candidate &&
+      sameGuest(input.mode, candidate, {
+        name: input.customer_name ?? null,
+        phone: input.customer_phone ?? null,
+        address: input.mode === 'delivery' ? input.delivery_address ?? null : null,
+      })
+        ? candidate
         : null;
 
     if (mergeable) {

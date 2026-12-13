@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { offerInLine } from '@/lib/offer-label';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { BellRing, Bike, Star, CheckCircle2, Clock, CreditCard, MapPin, Receipt, Sparkles, Utensils, Printer } from 'lucide-react';
@@ -197,7 +198,7 @@ export default async function OrderStatusPage({
                 ) : null}
                 {item.discount ? (
                   <span className="mt-0.5 block text-[11px] font-semibold text-red-600" data-testid="track-discount">
-                    {item.is_gift ? t('giftFrom', { offer: item.offer_name ?? '' }) : t('lineDiscount', { offer: item.offer_name ?? '', amount: formatMoney(item.discount * item.qty, order.currency ?? 'EGP', locale) })}
+                    {item.is_gift ? t('giftFrom', { offer: item.offer_name ?? '' }) : t('lineDiscount', { offer: offerInLine(item.offer_name), amount: formatMoney(item.discount * item.qty, order.currency ?? 'EGP', locale) })}
                   </span>
                 ) : null}
               </span>
@@ -224,7 +225,7 @@ export default async function OrderStatusPage({
         ) : null}
         {order.order_discount ? (
           <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs font-semibold text-emerald-700" style={{ borderColor: theme.menu.border }} data-testid="track-order-discount">
-            <span>{t('orderDiscountLine', { name: order.order_offer_name ?? '' })}</span>
+            <span>{t('orderDiscountLine', { name: offerInLine(order.order_offer_name) })}</span>
             <span dir="ltr">-{formatMoney(order.order_discount, order.currency ?? 'EGP', locale)}</span>
           </div>
         ) : null}

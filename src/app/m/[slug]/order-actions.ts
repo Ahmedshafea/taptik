@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { openState } from '@/lib/hours';
 import {
   findOpenOrderForGuest,
   getAppSettings,
@@ -34,7 +35,10 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   const menu = await getPublicMenu(slug);
   if (!menu) return { error: 'orders.branchMissing' };
   // the switch in menu settings is enforced here too, not only by hiding the button
-  if (!(await getAppSettings(menu.merchant.id)).menu.ordersEnabled) return { error: 'orders.ordersOff' };
+  const menuSettings = (await getAppSettings(menu.merchant.id)).menu;
+  if (!menuSettings.ordersEnabled) return { error: 'orders.ordersOff' };
+  // outside the shop's opening hours (when it set them) no order goes to the kitchen
+  if (openState(menuSettings.opensAt, menuSettings.closesAt, menu.merchant.timezone)?.open === false) return { error: 'orders.closedNow' };
   // ordering is a paid extra: a menu-only plan shows the menu and takes no orders
   const plan = await getEntitlement(menu.merchant.id);
   if (!plan.features.includes('orders')) return { error: 'orders.ordersOff' };
@@ -88,6 +92,8 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
     table: mode === 'dine_in' ? table : null,
     phone: phone ? normalizePhone(phone) : null,
     device: deviceId,
+    name: name || null,
+    address: mode === 'delivery' ? address : null,
   };
 
   // Adding to an order the kitchen has not started is not another open order, so the

@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { offerInLine } from '@/lib/offer-label';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import type { Order } from '@/lib/types';
 import { PrintAuto } from './print-auto';
@@ -81,7 +82,7 @@ export async function OrderReceipt({
                 ) : null}
                 {item.discount ? (
                   <span className="block text-[10px]" data-testid="receipt-discount">
-                    {item.is_gift ? t('giftFrom', { offer: item.offer_name ?? '' }) : t('lineDiscount', { offer: item.offer_name ?? '', amount: money(item.discount * item.qty) })}
+                    {item.is_gift ? t('giftFrom', { offer: item.offer_name ?? '' }) : t('lineDiscount', { offer: offerInLine(item.offer_name), amount: money(item.discount * item.qty) })}
                   </span>
                 ) : null}
               </td>
@@ -116,7 +117,7 @@ export async function OrderReceipt({
       ) : null}
       {order.order_discount ? (
         <p className="mt-1 flex items-center justify-between border-t border-dashed border-black/60 pt-1 text-[11px]" data-testid="receipt-order-discount">
-          <span>{t('orderDiscount', { name: order.order_offer_name ?? '' })}</span>
+          <span>{t('orderDiscount', { name: offerInLine(order.order_offer_name) })}</span>
           <span>-{money(order.order_discount)}</span>
         </p>
       ) : null}

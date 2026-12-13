@@ -1,5 +1,6 @@
 'use client';
 
+import { offerInLine } from '@/lib/offer-label';
 import { isMenuIcon, menuIcon } from '@/lib/menu-icons';
 import { formatMoney } from '@/lib/format';
 import { hasCharges, orderCharges, type ChargeRates } from '@/lib/charges';
@@ -561,20 +562,44 @@ export function MenuOrder({
       </p>
     ) : null;
 
+  // outside opening hours the menu can be browsed, but nothing is sent
+  const closedNow = info.hours?.open === false;
   const cartSummary = (
     <div className="space-y-3">
       {billOfferNote}
       {orderOfferBanner}
-      <div className="flex items-center justify-between text-base font-extrabold">
-        <span>{t('subtotal')}</span>
-        <span dir="ltr" style={{ color: brand }}>{money(subtotal)}</span>
-      </div>
+      {orderDiscount > 0 ? (
+        <div className="space-y-1" data-testid="cart-step-discount">
+          <div className={`flex items-center justify-between text-sm ${skin.muted}`}>
+            <span>{t('subtotal')}</span>
+            <span dir="ltr" className="line-through">{money(subtotal)}</span>
+          </div>
+          <div className="flex items-center justify-between text-sm font-bold text-emerald-700">
+            <span>{orderOffer.applied?.offer.name_ar && locale !== 'en' ? orderOffer.applied.offer.name_ar : orderOffer.applied?.offer.name_en || orderOffer.applied?.offer.name_ar}</span>
+            <span dir="ltr">-{money(orderDiscount)}</span>
+          </div>
+          <div className="flex items-center justify-between text-base font-extrabold">
+            <span>{t('afterDiscount')}</span>
+            <span dir="ltr" style={{ color: brand }}>{money(subtotal - orderDiscount)}</span>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between text-base font-extrabold">
+          <span>{t('subtotal')}</span>
+          <span dir="ltr" style={{ color: brand }}>{money(subtotal)}</span>
+        </div>
+      )}
       {chargesNote ? (
         <p className={`text-xs ${skin.muted}`} data-testid="charges-note">{chargesNote}</p>
       ) : null}
+      {closedNow ? (
+        <p data-testid="closed-now" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+          {t('closedCantOrder', { time: info.hours?.time ?? '' })}
+        </p>
+      ) : null}
       <button
         type="button"
-        disabled={count === 0}
+        disabled={count === 0 || closedNow}
         onClick={openCheckout}
         className="w-full rounded-xl px-4 py-3 text-sm font-extrabold shadow-md transition disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
         style={{ backgroundColor: brand, color: onBrandText }}
@@ -817,7 +842,7 @@ export function MenuOrder({
               {orderOfferBanner}
               {orderDiscount > 0 ? (
                 <div className="flex items-center justify-between text-xs font-bold text-emerald-700" data-testid="cart-order-discount">
-                  <span>{t('orderDiscountLine', { name: orderOffer.applied?.offer.name_ar ?? '' })}</span>
+                  <span>{t('orderDiscountLine', { name: offerInLine(orderOffer.applied?.offer.name_ar) })}</span>
                   <span dir="ltr">-{formatMoney(orderDiscount, menu.merchant.currency, locale)}</span>
                 </div>
               ) : null}

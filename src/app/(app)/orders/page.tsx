@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import { offerInLine } from '@/lib/offer-label';
 import { Banknote, Bike, Clock, Download, MapPin, Phone, PlusCircle, Receipt, Utensils } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { formatMoney } from '@/lib/format';
@@ -264,7 +265,7 @@ export default async function OrdersPage() {
                         ) : null}
                         {item.discount ? (
                           <span className="block text-[11px] font-semibold text-red-600" data-testid="order-discount">
-                            {item.is_gift ? t('giftFrom', { offer: item.offer_name ?? '' }) : t('lineDiscount', { offer: item.offer_name ?? '', amount: formatMoney(item.discount * item.qty, order.currency ?? merchant.currency, locale) })}
+                            {item.is_gift ? t('giftFrom', { offer: item.offer_name ?? '' }) : t('lineDiscount', { offer: offerInLine(item.offer_name), amount: formatMoney(item.discount * item.qty, order.currency ?? merchant.currency, locale) })}
                           </span>
                         ) : null}
                       </span>
@@ -308,7 +309,7 @@ export default async function OrdersPage() {
                 ) : null}
                 {order.order_discount ? (
                   <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800" data-testid="order-level-discount">
-                    {t('orderDiscount', { name: order.order_offer_name ?? '', amount: money(order.order_discount) })}
+                    {t('orderDiscount', { name: offerInLine(order.order_offer_name), amount: money(order.order_discount) })}
                   </p>
                 ) : null}
                 {order.note ? <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">{t('note')}: {order.note}</p> : null}
