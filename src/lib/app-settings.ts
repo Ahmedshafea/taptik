@@ -83,6 +83,8 @@ export interface MenuSettings {
   promoTitle: string;
   promoText: string;
   promoSectionId: string;
+  /** an offer the box follows: shown only while that offer is on ('' = always shown) */
+  promoOfferId: string;
   /** Public menu template (see lib/menu-templates). */
   template: string;
   /** Optional header picture for templates with a cover or split header. */
@@ -158,6 +160,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     promoTitle: '',
     promoText: '',
     promoSectionId: '',
+    promoOfferId: '',
     template: 'classic',
     coverUrl: '',
   },

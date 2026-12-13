@@ -7,6 +7,10 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
 import {
+  getAppSettings,
+  listOffers,
+  listOrderOffers,
+  saveAppSettings,
   createOffer,
   createOrderOffer,
   deleteOffer,
@@ -196,4 +200,23 @@ export async function deleteOrderOfferAction(formData: FormData): Promise<void> 
 function readWeekdays(formData: FormData): string | null {
   const days = parseWeekdays(formData.getAll('weekdays').map(String).join(','));
   return days.length === 0 || days.length === 7 ? null : days.join(',');
+}
+
+/** The box at the top of the menu that announces an offer; it may follow one offer and show only while it is on. */
+export async function saveMenuPromoAction(formData: FormData) {
+  const { merchant } = await requireRole(['owner', 'manager']);
+  const [settings, offers, orderOffers] = await Promise.all([getAppSettings(merchant.id), listOffers(merchant.id), listOrderOffers(merchant.id)]);
+  const wanted = String(formData.get('promoOfferId') ?? '');
+  const promoOfferId = [...offers, ...orderOffers].some((offer) => offer.id === wanted) ? wanted : '';
+  await saveAppSettings(merchant.id, {
+    ...settings,
+    menu: {
+      ...settings.menu,
+      promoTitle: String(formData.get('promoTitle') ?? '').trim().slice(0, 60),
+      promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
+      promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
+      promoOfferId,
+    },
+  });
+  back('saved=1', 'menu-promo');
 }

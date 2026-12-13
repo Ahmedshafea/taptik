@@ -65,9 +65,6 @@ export async function saveMenuSettingsAction(formData: FormData): Promise<void> 
         tiktok: socialText(formData, 'tiktok'),
         whatsapp: socialText(formData, 'whatsapp'),
       },
-      promoTitle: String(formData.get('promoTitle') ?? '').trim().slice(0, 60),
-      promoText: String(formData.get('promoText') ?? '').trim().slice(0, 160),
-      promoSectionId: String(formData.get('promoSectionId') ?? '').trim().slice(0, 64),
     },
   });
   revalidatePath('/', 'layout');

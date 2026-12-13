@@ -2223,7 +2223,15 @@
       "facebook": "Facebook",
       "tiktok": "TikTok",
       "whatsapp": "WhatsApp"
-    }
+    },
+    "promoBoxHint": "A box at the top of the guest menu announcing an offer.",
+    "promoFollow": "When does it show?",
+    "promoAlways": "Always",
+    "promoFollowHint": "Pick an offer and the box shows only on the days and hours that offer runs, and hides when it ends or is switched off.",
+    "promoShownAlways": "Always shown",
+    "promoShownNow": "Showing now",
+    "promoHiddenNow": "Hidden now: the offer isn't running",
+    "promoSave": "Save box"
   },
   "cashierSettings": {
     "title": "Order settings",

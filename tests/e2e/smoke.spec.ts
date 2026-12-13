@@ -2391,3 +2391,49 @@ test.describe('qa round 4', () => {
     }
   });
 });
+
+test.describe('menu promo box', () => {
+  test('the box lives on the offers page and, linked to an offer, shows only while that offer runs', async ({ page, browser }) => {
+    const merchant = await withDb(async (db) => (await db.query<{ id: string; timezone: string | null; app_settings: string | null }>(`select id, timezone, app_settings from merchants where slug = 'al-waha-demo'`)).rows[0]!);
+    const today = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: merchant.timezone || 'Africa/Cairo' }).format(new Date()) + 'T12:00:00Z').getUTCDay();
+    const offerId = newId();
+    const title = `إعلان ${Date.now().toString(36)}`;
+    await withDb((db) =>
+      db.query(
+        `insert into order_offers (id, merchant_id, name_ar, type, min_subtotal, kind, value, modes, is_active, weekdays, created_at, updated_at)
+         values ($1, $2, 'عرض الإعلان', 'order_discount', 0, 'percent', 10, 'table,pickup,delivery', 1, $3, now()::text, now()::text)`,
+        [offerId, merchant.id, String((today + 2) % 7)]
+      )
+    );
+    try {
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/menu/details');
+      await expect(page.locator('input[name=promoTitle]')).toHaveCount(0);
+
+      await page.goto('/menu/offers');
+      const box = page.getByTestId('menu-promo');
+      await box.locator('input[name=promoTitle]').fill(title);
+      await box.getByTestId('menu-promo-offer').selectOption(offerId);
+      await Promise.all([page.waitForURL(/saved=1/), box.getByRole('button', { name: 'احفظ المربع' }).click()]);
+      await expect(page.getByTestId('menu-promo-status')).toHaveAttribute('data-status', 'promoHiddenNow');
+
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}`);
+      await expect(guest.getByText(title)).toHaveCount(0);
+
+      // the offer moved to today (saving the box again clears the menu cache): the box shows
+      await withDb((db) => db.query('update order_offers set weekdays = $1 where id = $2', [String(today), offerId]));
+      await page.goto('/menu/offers');
+      await Promise.all([page.waitForURL(/saved=1/), page.getByTestId('menu-promo').getByRole('button', { name: 'احفظ المربع' }).click()]);
+      await expect(page.getByTestId('menu-promo-status')).toHaveAttribute('data-status', 'promoShownNow');
+      await guest.reload();
+      await expect(guest.getByText(title).first()).toBeVisible();
+      await guest.close();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from order_offers where id = $1', [offerId]);
+        await db.query('update merchants set app_settings = $1 where id = $2', [merchant.app_settings, merchant.id]);
+      });
+    }
+  });
+});

@@ -15,6 +15,7 @@ import {
   deleteOfferAction,
   deleteOrderOfferAction,
   toggleOfferAction,
+  saveMenuPromoAction,
   toggleOrderOfferAction,
   updateOfferAction,
   updateOrderOfferAction,
@@ -39,6 +40,7 @@ const STATE_STYLE: Record<string, string> = {
 export default async function OffersPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string; new?: string }> }) {
   const { merchant, staff } = await requireRole(['owner', 'manager']);
   const t = await getTranslations('offers');
+  const tp = await getTranslations('menuSettings');
   const query = await searchParams;
   const [offers, sections, orderOffers, settings] = await Promise.all([
     listOffers(merchant.id),
@@ -136,6 +138,16 @@ export default async function OffersPage({ searchParams }: { searchParams: Promi
           />
         ) : null}
       </section>
+
+      <MenuPromoBox
+        promo={settings.menu}
+        sections={sections}
+        offers={[
+          ...orderOffers.map((offer) => ({ id: offer.id, name: offer.name_ar, state: offer.is_active ? offerState(offer, clock) : 'off' })),
+          ...offers.map((offer) => ({ id: offer.id, name: offer.name_ar, state: stateOf(offer) })),
+        ]}
+        t={tp}
+      />
 
       {offers.length === 0 && orderOffers.length === 0 ? <p className="text-sm text-muted-foreground">{t('empty')}</p> : null}
 
@@ -576,5 +588,71 @@ function WeekdayPicker({ selected, label, hint, names }: { selected: string | nu
       </div>
       <p className="hint-text">{hint}</p>
     </fieldset>
+  );
+}
+
+/** The box at the top of the guest menu announcing an offer; it can follow one offer and show only while it is on. */
+function MenuPromoBox({
+  promo,
+  sections,
+  offers,
+  t,
+}: {
+  promo: { promoTitle: string; promoText: string; promoSectionId: string; promoOfferId: string };
+  sections: MenuSectionWithItems[];
+  offers: { id: string; name: string; state: string }[];
+  t: Awaited<ReturnType<typeof getTranslations<'menuSettings'>>>;
+}) {
+  const followed = offers.find((offer) => offer.id === promo.promoOfferId);
+  const status = !promo.promoTitle ? null : !promo.promoOfferId ? 'promoShownAlways' : followed?.state === 'live' ? 'promoShownNow' : 'promoHiddenNow';
+  return (
+    <section id="menu-promo" className="scroll-mt-20 rounded-xl border bg-card p-4" data-testid="menu-promo">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">{t('promoTitleLabel')}</h2>
+        {status ? (
+          <span
+            data-testid="menu-promo-status"
+            data-status={status}
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status === 'promoHiddenNow' ? 'bg-muted text-muted-foreground' : 'bg-emerald-50 text-emerald-800'}`}
+          >
+            {t(status)}
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">{t('promoBoxHint')}</p>
+      <form action={saveMenuPromoAction} className="mt-3 grid gap-3 md:grid-cols-2">
+        <label className="field">
+          <span className="text-sm font-medium">{t('promoTitle')}</span>
+          <input name="promoTitle" maxLength={60} defaultValue={promo.promoTitle} placeholder={t('promoTitlePlaceholder')} className="input" />
+        </label>
+        <label className="field">
+          <span className="text-sm font-medium">{t('promoSection')}</span>
+          <select name="promoSectionId" defaultValue={promo.promoSectionId} className="input">
+            <option value="">{t('promoNoSection')}</option>
+            {sections.map((section) => (
+              <option key={section.id} value={section.id}>{section.name_ar}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field md:col-span-2">
+          <span className="text-sm font-medium">{t('promoText')}</span>
+          <input name="promoText" maxLength={160} defaultValue={promo.promoText} placeholder={t('promoTextPlaceholder')} className="input" />
+        </label>
+        <label className="field md:col-span-2">
+          <span className="text-sm font-medium">{t('promoFollow')}</span>
+          <select name="promoOfferId" defaultValue={followed ? promo.promoOfferId : ''} className="input" data-testid="menu-promo-offer">
+            <option value="">{t('promoAlways')}</option>
+            {offers.map((offer) => (
+              <option key={offer.id} value={offer.id}>{offer.name}</option>
+            ))}
+          </select>
+          <span className="hint-text">{t('promoFollowHint')}</span>
+        </label>
+        <div className="flex items-center justify-between gap-3 md:col-span-2">
+          <span className="hint-text">{t('promoHint')}</span>
+          <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{t('promoSave')}</button>
+        </div>
+      </form>
+    </section>
   );
 }

@@ -10,6 +10,8 @@ import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { getAppSettings, getMerchantTheme, listBranchTables } from '@/lib/repo';
 import { themeById } from '@/lib/themes';
 import { clock12, menuOpenState, weekdayName } from '@/lib/hours';
+import { offerState, shopClock } from '@/lib/offers';
+import { merchantTimeZone } from '@/lib/timezone';
 
 import { isMenuTemplateId, menuTemplateById, menuTemplateCss } from '@/lib/menu-templates';
 import { joinPath } from '@/lib/slug';
@@ -81,6 +83,9 @@ export default async function PublicMenuPage({
   const canBook = canOrder && bookingSettings.enabled;
   const canJoin = plan.features.includes('loyalty');
   const hours = menuOpenState(menuSettings, menu.merchant.timezone);
+  // a box that follows an offer shows only while that offer is switched on and running
+  const promoOffer = menuSettings.promoOfferId ? [...(menu.offers ?? []), ...(menu.order_offers ?? [])].find((offer) => offer.id === menuSettings.promoOfferId) : null;
+  const promoShown = Boolean(menuSettings.promoTitle) && (!menuSettings.promoOfferId || (promoOffer ? offerState(promoOffer, shopClock(merchantTimeZone(menu.merchant))) === 'live' : false));
   // The owner's chosen template; ?preview=<id> shows another one without saving it.
   const template = menuTemplateById(isMenuTemplateId(query.preview) ? query.preview : menuSettings.template);
   // A custom brand colour wins; otherwise the template's own colour (the classic one uses the theme).
@@ -136,7 +141,7 @@ export default async function PublicMenuPage({
                   time: hours.day === undefined ? clock12(hours.time, locale) : `${weekdayName(hours.day, locale)} ${clock12(hours.time, locale)}`,
                 }
               : null,
-            promo: menuSettings.promoTitle
+            promo: promoShown
               ? { title: menuSettings.promoTitle, text: menuSettings.promoText, sectionId: menuSettings.promoSectionId || null }
               : null,
           }}

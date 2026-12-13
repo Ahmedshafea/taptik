@@ -2223,7 +2223,15 @@
       "facebook": "فيسبوك",
       "tiktok": "تيك توك",
       "whatsapp": "واتساب"
-    }
+    },
+    "promoBoxHint": "مربع بيظهر للعميل في أول المنيو يعلن عن عرض.",
+    "promoFollow": "يظهر إمتى؟",
+    "promoAlways": "دايمًا",
+    "promoFollowHint": "لو اخترت عرض، المربع يظهر بس في الأيام والساعات اللي العرض شغال فيها، ويختفي لما العرض يخلص أو يتقفل.",
+    "promoShownAlways": "ظاهر دايمًا",
+    "promoShownNow": "ظاهر دلوقتي",
+    "promoHiddenNow": "مخفي دلوقتي: العرض مش شغال",
+    "promoSave": "احفظ المربع"
   },
   "cashierSettings": {
     "title": "إعدادات الطلبات",
