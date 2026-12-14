@@ -1,57 +1,74 @@
-# Daily digest and subscription renewals for hosts without their own cron
-# (Netlify). Same times as vercel.json.
+# The scheduled jobs for a host without its own cron (the Cloudflare copy).
+# Vercel runs the same jobs from vercel.json, so this stays off until the
+# repository variable CRON_BASE_URL is set (Settings > Secrets and variables >
+# Actions > Variables), e.g. https://menuos.<account>.workers.dev. Never set it
+# while Vercel Cron also calls the same site: the jobs would run twice.
+# Needs the CRON_SECRET repository secret (the same value as the host's CRON_SECRET).
 #
-# Off until the repository variable CRON_BASE_URL is set (Settings > Secrets
-# and variables > Actions > Variables), e.g. https://menuos-f6f1.netlify.app,
-# so the jobs do not run twice while Vercel Cron still calls them.
-# Needs the CRON_SECRET repository secret (same value as the host's CRON_SECRET).
+# Same schedule as vercel.json:
+#   every hour   /api/cron/digest-hourly/<hour>  (digests at each shop's hour, win-back,
+#                                                  and retrying Wallet and push sends)
+#   04:00 UTC    /api/cron/expiry                 (balance expiry, old sign-in rows)
+#   05:00 UTC    /api/cron/billing                (renewals and reminders)
 
 name: Scheduled jobs
 
 on:
   schedule:
-    - cron: '0 4 * * *' # digest, 04:00 UTC
-    - cron: '0 5 * * *' # billing, 05:00 UTC
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       job:
-        description: Which job to run
+        description: Which job to run now
         type: choice
-        options: [digest, billing]
-        default: digest
+        options: [digest-hourly, expiry, billing]
+        default: digest-hourly
 
 permissions:
   contents: read
+
+concurrency:
+  group: scheduled-jobs
+  cancel-in-progress: false
 
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Call the job
+      - name: Call the jobs due now
         env:
           BASE_URL: ${{ vars.CRON_BASE_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          SCHEDULE: ${{ github.event.schedule }}
           CHOSEN: ${{ github.event.inputs.job }}
         run: |
           set -euo pipefail
           if [ -z "$BASE_URL" ]; then
-            echo "CRON_BASE_URL is not set, so Vercel Cron still runs these jobs. Nothing to do."
+            echo "CRON_BASE_URL is not set, so Vercel Cron runs these jobs. Nothing to do."
             exit 0
           fi
           if [ -z "$CRON_SECRET" ]; then
             echo "::error::Add the CRON_SECRET repository secret first."
             exit 1
           fi
-          case "$SCHEDULE" in
-            '0 4 * * *') JOB=digest ;;
-            '0 5 * * *') JOB=billing ;;
-            *) JOB="${CHOSEN:-digest}" ;;
-          esac
-          echo "Running $JOB on $BASE_URL"
-          status=$(curl -sS -o response.json -w '%{http_code}' --max-time 120 \
-            -X POST -H "Authorization: Bearer $CRON_SECRET" "${BASE_URL%/}/api/cron/$JOB")
-          echo "HTTP $status"
-          head -c 2000 response.json; echo
-          [ "$status" = "200" ]
+          HOUR="$(date -u +%-H)"
+          if [ -n "${CHOSEN:-}" ]; then
+            case "$CHOSEN" in
+              digest-hourly) JOBS="digest-hourly/$HOUR" ;;
+              *) JOBS="$CHOSEN" ;;
+            esac
+          else
+            JOBS="digest-hourly/$HOUR"
+            [ "$HOUR" = "4" ] && JOBS="$JOBS expiry"
+            [ "$HOUR" = "5" ] && JOBS="$JOBS billing"
+          fi
+          failed=0
+          for JOB in $JOBS; do
+            echo "Running $JOB on $BASE_URL"
+            status=$(curl -sS -o response.json -w '%{http_code}' --max-time 120 \
+              -X POST -H "Authorization: Bearer $CRON_SECRET" "${BASE_URL%/}/api/cron/$JOB") || status=000
+            echo "HTTP $status"
+            head -c 2000 response.json 2>/dev/null || true; echo
+            [ "$status" = "200" ] || failed=1
+          done
+          exit $failed

@@ -31,11 +31,16 @@ export function maskPhone(value: string | null | undefined): string | null {
 /**
  * Client IP for rate limiting. Forwarding headers can be typed by anyone, so
  * they are only read where a proxy in front of the app sets them itself:
- * on Vercel (which overwrites X-Forwarded-For and X-Real-IP on every request),
- * or when TRUST_PROXY=1 says a reverse proxy does the same. Anywhere else the
- * headers are ignored and every caller shares one bucket.
+ * on Cloudflare Workers (CF-Connecting-IP, set by Cloudflare on every request and
+ * not passed through from the client), on Vercel (which overwrites X-Forwarded-For
+ * and X-Real-IP on every request), or when TRUST_PROXY=1 says a reverse proxy does
+ * the same. Anywhere else the headers are ignored and every caller shares one bucket.
  */
 export function clientIp(headers: Headers): string {
+  if (typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers') {
+    const cf = headers.get('cf-connecting-ip');
+    if (cf) return cf.trim();
+  }
   const behindTrustedProxy = process.env.VERCEL === '1' || process.env.TRUST_PROXY === '1';
   if (!behindTrustedProxy) return 'direct';
   const real = headers.get('x-vercel-forwarded-for') ?? headers.get('x-real-ip') ?? headers.get('x-forwarded-for');

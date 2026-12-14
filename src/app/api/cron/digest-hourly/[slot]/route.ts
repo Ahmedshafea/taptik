@@ -1,6 +1,7 @@
 import { cronAllowed } from '@/lib/cron-auth';
 import { runDigestForAll } from '@/lib/digest';
-import { runWinbackForAll } from '@/lib/wallet/messages';
+import { drainMessageDeliveries, drainPushDeliveries, runWinbackForAll } from '@/lib/wallet/messages';
+import { drainWalletQueue } from '@/lib/wallet/sync';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,14 @@ async function handle(request: Request) {
   const results = await runDigestForAll({ scheduled: true });
   // the same hourly runs send the «we miss you» wallet message, from 11 o'clock shop time
   const winback = await runWinbackForAll();
-  return Response.json({ ok: true, results, winback });
+  // and retry what is waiting: card updates on Google Wallet, and message deliveries
+  // put off (Google's three notifications a day) or failed for a while
+  const retries = {
+    wallet: await drainWalletQueue(50),
+    messages: await drainMessageDeliveries(200),
+    push: await drainPushDeliveries(200),
+  };
+  return Response.json({ ok: true, results, winback, retries });
 }
 
 export const GET = handle;

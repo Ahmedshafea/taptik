@@ -99,8 +99,12 @@ function workerClient(context: WorkerContext): Client {
   const hyperdrive = context.env?.HYPERDRIVE?.connectionString;
   const connectionString = hyperdrive ?? databaseUrl();
   // Through Hyperdrive, Cloudflare makes the TLS connection to the database itself.
-  // Straight from a Worker, its socket cannot be given a custom CA, so that
-  // fallback keeps unchecked TLS: use Hyperdrive in production on Cloudflare.
+  // Straight from a Worker, its socket cannot be given a custom CA, so the only TLS
+  // possible is unchecked: that is refused unless DATABASE_SSL=no-verify says so on
+  // purpose (the same emergency switch as on Vercel). Use the HYPERDRIVE binding.
+  if (!hyperdrive && !isLocal(connectionString) && process.env.DATABASE_SSL !== 'no-verify') {
+    throw new Error('[db] on Cloudflare the database is reached through the HYPERDRIVE binding (or set DATABASE_SSL=no-verify knowingly)');
+  }
   const client = new Client({
     connectionString,
     ssl: hyperdrive || isLocal(connectionString) ? undefined : { rejectUnauthorized: false },

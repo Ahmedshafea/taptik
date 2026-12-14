@@ -187,3 +187,18 @@ export async function consumePasswordReset(rawToken: string): Promise<string | n
 export async function setUserPassword(userId: string, passwordHash: string): Promise<void> {
   await run('update users set password_hash = ? where id = ?', [passwordHash, userId]);
 }
+
+/**
+ * Daily clean-up (the expiry cron): ended sessions, used or expired password links,
+ * and expired two-step challenges. A session is otherwise only removed when its own
+ * token comes back, so a closed browser would leave it forever.
+ */
+export async function deleteExpiredAuthRows(): Promise<{ sessions: number; resets: number; challenges: number }> {
+  const now = ts();
+  const counted = async (sql: string, params: string[]) => Number((await one<{ n: number }>(sql, params))?.n ?? 0);
+  const sessions = await counted('with gone as (delete from sessions where expires_at < ? returning 1) select count(*) as n from gone', [now]);
+  const resets = await counted('with gone as (delete from password_resets where expires_at < ? or used_at is not null returning 1) select count(*) as n from gone', [now]);
+  const challenges = await counted('with gone as (delete from login_challenges where expires_at < ? returning 1) select count(*) as n from gone', [now]);
+  return { sessions, resets, challenges };
+}
+
