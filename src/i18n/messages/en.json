@@ -99,7 +99,9 @@
     "addons": "Add-ons",
     "offers": "Offers",
     "meals": "Meals",
-    "emailSettings": "Emails"
+    "emailSettings": "Emails",
+    "adminUsage": "Shops at a glance",
+    "reports": "Reports"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -230,7 +232,8 @@
     "publicMenuCard": "Public menu link",
     "openPublicMenu": "Open menu",
     "noMenuLink": "No menu link yet",
-    "addBranchFirst": "Add a branch first"
+    "addBranchFirst": "Add a branch first",
+    "quickReports": "Full reports"
   },
   "branches": {
     "title": "Branches",
@@ -2992,5 +2995,100 @@
     "change": "Change",
     "balanceAfter": "Balance after",
     "who": "Who and where"
+  },
+  "adminUsage": {
+    "title": "Shops at a glance",
+    "subtitle": "Each shop: how much of its plan's limits it uses, and what it sold in the last 30 days against the 30 before.",
+    "export": "Download table (Excel)",
+    "filter": {
+      "all": "All",
+      "over": "Over plan limits",
+      "near": "Near a limit",
+      "idle": "No orders for 14 days",
+      "trialEnding": "Trial ending soon"
+    },
+    "col": {
+      "shop": "Shop",
+      "branches": "Branches",
+      "items": "Items",
+      "tables": "Tables",
+      "staff": "Team",
+      "customers": "Loyalty customers",
+      "orders": "Orders 30d",
+      "sales": "Sales 30d",
+      "cards": "Loyalty cards",
+      "lastOrder": "Last order"
+    },
+    "status": {
+      "trialing": "Trial",
+      "active": "Active",
+      "pending": "Awaiting activation",
+      "past_due": "Payment late",
+      "canceled": "Stopped",
+      "none": "No subscription"
+    },
+    "trendNew": "New",
+    "trialEndsOn": "ends {date}",
+    "never": "None yet",
+    "empty": "No shops match this filter.",
+    "legend": "Numbers: used / plan limit. Green fine, amber from 80% of the limit, red over it. Arrows compare the last 30 days with the 30 before."
+  },
+  "reports": {
+    "title": "Reports",
+    "range": "{from} to {to}",
+    "period": "Period",
+    "periods": {
+      "7": "Last 7 days",
+      "30": "Last 30 days",
+      "90": "Last 90 days",
+      "month": "This month",
+      "lastMonth": "Last month"
+    },
+    "branch": "Branch",
+    "allBranches": "All branches",
+    "sales": "Sales",
+    "orders": "Orders",
+    "avgTicket": "Average ticket",
+    "perDay": "Per day",
+    "vsBefore": "{pct} vs the period before",
+    "vsNew": "First period with sales",
+    "empty": "No orders in this period.",
+    "emptyCta": "Go to orders",
+    "salesByDay": "Sales day by day",
+    "bestDay": "Best day",
+    "bestWeek": "Best week",
+    "bestMonth": "Best month",
+    "inPeriod": "in this period",
+    "inYear": "in the last year",
+    "weekOf": "Week of {date}",
+    "ordersCount": "{n} orders",
+    "whenBusy": "When the shop is busy",
+    "busiestDay": "Busiest day: {day}. Each cell is the orders in that hour.",
+    "howOrdered": "How orders come in",
+    "mode": {
+      "dine_in": "In the shop (table)",
+      "pickup": "Pickup",
+      "delivery": "Delivery"
+    },
+    "customers": "Customers",
+    "newGuests": "New customers",
+    "returning": "Came back",
+    "newCards": "New loyalty cards",
+    "customersHint": "A customer is known by phone: new means their first order with you was in this period.",
+    "topItems": "Most ordered",
+    "mostMoney": "Most money: {name} ({sales})",
+    "slowItems": "Least ordered",
+    "slowHint": "Menu items ordered little or not at all in this period.",
+    "notSold": "Not ordered",
+    "offers": "Offers",
+    "noOffers": "No offers were used in this period.",
+    "noOffersCta": "Make an offer",
+    "offerOnOrder": "on the order",
+    "offerOnItem": "on an item",
+    "usedTimes": "used {n} times",
+    "discountTotal": "{amount} off",
+    "zones": "Delivery areas",
+    "noZones": "No delivery orders with an area yet. Areas are recorded on new orders from today.",
+    "moreOffers": "and {n} more offers used less."
   }
 }

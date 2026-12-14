@@ -2599,3 +2599,70 @@ test.describe('wallet button switch and card notifications', () => {
     }
   });
 });
+
+test.describe('shop reports and platform shop tracking', () => {
+  test('the owner reads the reports: totals, modes, items and the delivery area of a new order', async ({ page, browser }) => {
+    const merchant = await withDb(async (db) => (await db.query<{ id: string; app_settings: string | null }>(`select id, app_settings from merchants where slug = 'al-waha-demo'`)).rows[0]!);
+    const zone = `حي التقارير ${Date.now().toString(36)}`;
+    const phone = `0553${String(Date.now()).slice(-6)}`;
+    const settings = JSON.parse(merchant.app_settings || '{}');
+    await withDb((db) =>
+      db.query('update merchants set app_settings = $1 where id = $2', [
+        JSON.stringify({ ...settings, menu: { ...(settings.menu ?? {}), ordersEnabled: true, deliveryEnabled: true, deliveryFee: 15, deliveryMin: 0, opensAt: '', closesAt: '', weekHours: null, deliveryZones: [] } }),
+        merchant.id,
+      ])
+    );
+    try {
+      // the area is added from the order settings (which also refreshes the menu)
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/orders/settings');
+      const zones = page.getByTestId('delivery-zones');
+      await zones.getByTestId('zone-add').click();
+      await zones.getByTestId('zone-row').last().locator('input').nth(0).fill(zone);
+      await zones.getByTestId('zone-row').last().locator('input').nth(1).fill('10');
+      await page.getByTestId('orders-settings').getByRole('button', { name: /حفظ/ }).first().click();
+      await expect.poll(async () => withDb(async (db) => (await db.query<{ s: string }>('select app_settings as s from merchants where id = $1', [merchant.id])).rows[0]!.s.includes(zone))).toBe(true);
+
+      const guest = await browser.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}`);
+      await guest.locator('article').getByText('لاتيه', { exact: true }).first().click();
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      await guest.getByRole('button', { name: 'دليفري' }).click();
+      await guest.getByTestId('delivery-zone').selectOption(zone);
+      await guest.locator('input[name=customer_name]').fill('ضيف التقارير');
+      await guest.locator('input[name=customer_phone]').fill(phone);
+      await guest.locator('input[name=delivery_street]').fill('شارع التقارير');
+      await guest.locator('input[name=delivery_floor]').fill('الدور 1');
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      await guest.close();
+      expect(await withDb(async (db) => (await db.query<{ z: string }>('select delivery_zone as z from orders where merchant_id = $1 and customer_phone = $2', [merchant.id, phone])).rows[0]?.z)).toBe(zone);
+
+      await page.goto('/reports?period=7');
+      await expect(page.getByTestId('report-totals')).toBeVisible();
+      await expect(page.getByTestId('report-zones')).toContainText(zone);
+      await expect(page.getByTestId('report-modes')).toContainText('دليفري');
+      await expect(page.getByTestId('report-items')).toContainText('لاتيه');
+      await expect(page.getByTestId('report-heat')).toBeVisible();
+    } finally {
+      await withDb(async (db) => {
+        await db.query('delete from orders where merchant_id = $1 and customer_phone = $2', [merchant.id, phone]);
+        await db.query('update merchants set app_settings = $1 where id = $2', [merchant.app_settings, merchant.id]);
+      });
+    }
+  });
+
+  test('the platform admin sees every shop against its plan limits, and downloads the table', async ({ page }) => {
+    await signIn(page, DEMO.owner, DEMO.password);
+    await page.goto('/admin/usage');
+    const row = page.getByTestId('usage-row').filter({ hasText: 'مقهى الواحة' });
+    await expect(row).toHaveCount(1);
+    await expect(row.getByTestId('usage-branches')).toBeVisible();
+    await page.getByTestId('usage-filter-idle').click();
+    await expect(page).toHaveURL(/f=idle/);
+    const download = await page.request.get('/admin/usage/export');
+    expect(download.headers()['content-type']).toContain('text/csv');
+    expect(await download.text()).toContain('مقهى الواحة');
+  });
+});

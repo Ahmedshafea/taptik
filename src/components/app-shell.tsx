@@ -9,6 +9,7 @@ import { NavLinks, type NavItem, type NavSection } from '@/components/nav-links'
 import { ProductMark } from '@/components/product-mark';
 import { productName } from '@/lib/product';
 import type { Merchant, Staff } from '@/lib/types';
+import { pushConfigured } from '@/lib/push';
 import { getWalletState } from '@/lib/wallet/config';
 
 type RoleItem = NavItem & { roles: string[] };
@@ -55,6 +56,7 @@ export default async function AppShell({
 
   const all: RoleItem[] = [
     { href: '/dashboard', label: t('dashboard'), icon: 'dashboard', roles: ['owner', 'manager'] },
+    { href: '/reports', label: t('reports'), icon: 'digest', roles: ['owner', 'manager'] },
     { href: '/orders', label: t('orders'), icon: 'orders', roles: ['owner', 'manager', 'cashier'] },
     { href: '/orders/floor', label: t('floor'), icon: 'orders', roles: ['owner', 'manager', 'cashier'] },
     { href: '/orders/tables', label: t('tableBills'), icon: 'orders', roles: ['owner', 'manager', 'cashier'] },
@@ -84,7 +86,7 @@ export default async function AppShell({
   ];
 
   // wallet messages make sense only once Google Wallet is set up on the platform
-  const walletReady = (await getWalletState()).configured;
+  const walletReady = (await getWalletState()).configured || pushConfigured();
   const pick = (hrefs: string[]): NavItem[] =>
     hrefs
       .filter((href) => href !== '/messages' || walletReady)
@@ -95,7 +97,7 @@ export default async function AppShell({
   // Six primary entries; the extra screens live inside their parent's submenu.
   const sections: NavSection[] = (
     [
-      { key: 'home', label: t('dashboard'), icon: 'dashboard', href: '/dashboard', hrefs: ['/dashboard'] },
+      { key: 'home', label: t('dashboard'), icon: 'dashboard', href: '/dashboard', hrefs: ['/dashboard', '/reports'] },
       { key: 'orders', label: t('orders'), icon: 'orders', href: '/orders', hrefs: ['/orders', '/orders/floor', '/orders/tables', '/bookings', '/orders/settings'] },
       { key: 'menu', label: t('menu'), icon: 'menu', href: '/menu', hrefs: ['/menu', '/menu/items', '/menu/addons', '/menu/offers', '/menu/meals', '/menu/design', '/menu/details', '/menu/qr'] },
       { key: 'branches', label: t('branches'), icon: 'branches', href: '/branches', hrefs: ['/branches'] },
@@ -133,6 +135,7 @@ export default async function AppShell({
     ? [
         { href: '/admin', label: t('adminHome'), icon: 'dashboard' },
         { href: '/admin/merchants', label: t('adminMerchants'), icon: 'merchants' },
+        { href: '/admin/usage', label: t('adminUsage'), icon: 'dashboard' },
         { href: '/admin/trial', label: t('adminTrial'), icon: 'trial' },
         { href: '/admin/plans', label: t('adminPlans'), icon: 'billing' },
         { href: '/admin/payments', label: t('adminPayments'), icon: 'log' },

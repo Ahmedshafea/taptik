@@ -12,10 +12,12 @@ export function VisitsChart({
   const series = compact ? allSeries.slice(-7) : allSeries;
   const W = compact ? 360 : 720;
   const H = compact ? 200 : 240;
-  const pad = compact ? { l: 30, r: 10, t: 14, b: 30 } : { l: 40, r: 16, t: 16, b: 36 };
   const font = compact ? 12 : 11;
   const max = Math.max(1, ...series.map((s) => s.visits));
   const niceMax = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
+  // room on the left for the widest axis number (sales run to 5 or 6 digits)
+  const axisRoom = String(Math.round(niceMax)).length * font * 0.62 + 10;
+  const pad = compact ? { l: Math.max(30, axisRoom), r: 10, t: 14, b: 30 } : { l: Math.max(40, axisRoom), r: 16, t: 16, b: 36 };
   const innerW = W - pad.l - pad.r;
   const innerH = H - pad.t - pad.b;
   const x = (i: number) => pad.l + (series.length <= 1 ? innerW / 2 : (i / (series.length - 1)) * innerW);

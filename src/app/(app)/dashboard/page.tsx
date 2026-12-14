@@ -70,6 +70,9 @@ export default async function DashboardPage({
           <Button asChild size="sm" variant="outline">
             <Link href="/menu">{t('quickMenu')}</Link>
           </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/reports" data-testid="dashboard-reports">{t('quickReports')}</Link>
+          </Button>
         </div>
       </div>
 

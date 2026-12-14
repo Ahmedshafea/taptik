@@ -653,8 +653,8 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
       `insert into orders (id, merchant_id, branch_id, order_number, mode, table_label, customer_name, customer_phone,
                            note, status, total, tracking_token, delivery_address, delivery_fee,
                            service_amount, tax_amount, service_rate, tax_rate, charges_included,
-                           device_id, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           device_id, created_at, updated_at, delivery_zone)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         merchantId,
@@ -678,6 +678,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         deviceId,
         time,
         time,
+        zone ? zone.name.slice(0, 80) : null,
       ]
     );
     await insertLines(orderId, false);
