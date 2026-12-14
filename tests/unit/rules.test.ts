@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isValidPhone, phoneKey } from '@/lib/phone';
 import { safeNextPath } from '@/lib/security';
-import { guestMatch, sameGuest } from '@/lib/repo/orders';
+import { guestMatch, sameGuest } from '@/lib/repo/guest-orders';
 
 describe('phone numbers', () => {
   it('accepts a local Egyptian number, with the country code, and in Arabic digits', () => {

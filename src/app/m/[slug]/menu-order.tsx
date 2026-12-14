@@ -1,7 +1,7 @@
 'use client';
 
 import { offerInLine } from '@/lib/offer-label';
-import { CENTRED_COVER, MenuCover, type CoverLook } from '@/components/menu-cover';
+import { CENTRED_COVER, type CoverLook } from '@/components/menu-cover';
 import { isMenuIcon, menuIcon } from '@/lib/menu-icons';
 import { formatMoney } from '@/lib/format';
 import { hasCharges, orderCharges, type ChargeRates } from '@/lib/charges';
@@ -35,6 +35,8 @@ import { pickRange } from '@/lib/addon-picks';
 import { bestOffer, offerBadge, shopClock, type AppliedOffer } from '@/lib/offers';
 import { QUANTITY_TYPES, evaluateOrderOffers, inOfferSet, liveOrderOffers, type OrderOffer } from '@/lib/order-offers';
 import { placeOrderAction, type OrderState } from './order-actions';
+import { MenuHero } from './menu-hero';
+import { MenuCategoryNav, MenuCategorySidebar } from './menu-nav';
 import { rewardDiscount, type RewardGives } from '@/lib/reward-gives';
 
 /** A reward the saved card can use, as /api/my-rewards sends it. */
@@ -1211,237 +1213,33 @@ export function MenuOrder({
       </div>
     ) : null;
 
-  /* ---------------- headers ---------------- */
-  const heroCover = (
-    <section className="border-b border-[var(--menu-border)] bg-[var(--menu-card)]">
-      {/* on a computer the photo sits at the content's width (about 3:1), so far less of it is cut */}
-      <div className={cover ? 'mx-auto w-full max-w-6xl sm:px-8 sm:pt-5' : ''}>
-        <div
-          className={`relative w-full overflow-hidden ${cover ? 'h-44 sm:aspect-[3/1] sm:h-auto sm:rounded-2xl' : 'h-36 sm:h-48'}`}
-          style={{ background: heroGradient }}
-        >
-          {cover ? (
-            <>
-              <MenuCover src={cover} look={coverLook} />
-              {/* a light shade at the top only, so the buttons there stay readable */}
-              <div aria-hidden className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/35 to-transparent" />
-            </>
-          ) : (
-            <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
-          )}
-          <div className={`absolute inset-x-0 top-3.5 mx-auto flex w-full items-center justify-between px-4 ${cover ? '' : 'max-w-6xl sm:px-8'}`}>
-            {tableBadge ?? <span />}
-            <span className="rounded-full bg-white/95 text-slate-800 shadow-sm [&_button]:border-0 [&_button]:bg-transparent [&_button]:text-slate-800">{localeSwitcher}</span>
-          </div>
-        </div>
-      </div>
-      <div className="mx-auto w-full max-w-6xl px-4 pb-5 sm:px-8">
-        <div className="relative z-10 -mt-10 flex flex-col gap-3.5 sm:-mt-12">
-          <div className="flex items-end gap-3.5">
-            {logo('h-20 w-20 sm:h-24 sm:w-24')}
-            <h1 className={`min-w-0 flex-1 pb-1 text-xl font-black leading-snug sm:text-3xl ${display}`}>{menu.merchant.name}</h1>
-          </div>
-          {welcome ? <p className={`text-sm font-semibold leading-7 ${skin.muted}`}>{welcome}</p> : null}
-          {infoChips ? <div className="border-t border-[var(--menu-border)] pt-3">{infoChips}</div> : null}
-          {searchBox}
-        </div>
-      </div>
-    </section>
+  /* ---------------- headers (menu-hero.tsx) ---------------- */
+  const hero = (
+    <MenuHero
+      template={template}
+      name={menu.merchant.name}
+      welcome={welcome}
+      cover={cover}
+      coverLook={coverLook}
+      heroGradient={heroGradient}
+      tableBadge={tableBadge}
+      localeSwitcher={localeSwitcher}
+      logo={logo}
+      display={display}
+      radius={radius}
+      muted={skin.muted}
+      brand={brand}
+      onBrandText={onBrandText}
+      promo={info.promo}
+      infoChips={infoChips}
+      searchBox={searchBox}
+    />
   );
 
-  const heroCentered = (
-    <section className={`border-b border-[var(--menu-border)] ${template.framed ? '' : 'bg-[var(--menu-card)]'}`}>
-      {cover ? (
-        <div className="mx-auto w-full max-w-6xl sm:px-8 sm:pt-5">
-          <div className="relative h-40 w-full overflow-hidden sm:aspect-[3/1] sm:h-auto sm:rounded-2xl">
-            <MenuCover src={cover} look={coverLook} />
-          </div>
-        </div>
-      ) : null}
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:px-8">
-        {tableBadge ?? <span />}
-        <span className="[&_button]:border-[var(--menu-border)] [&_button]:text-[var(--menu-fg)]">{localeSwitcher}</span>
-      </div>
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 px-4 pb-8 pt-4 text-center sm:px-8">
-        <div className={cover ? '-mt-14' : ''}>{logo('h-20 w-20', true)}</div>
-        <div>
-          <h1 className={`${display} text-4xl font-bold leading-tight sm:text-5xl`} style={{ color: template.numbered || template.card === 'list' ? brand : undefined }}>
-            {menu.merchant.name}
-          </h1>
-          {welcome ? <p className={`mx-auto mt-3 max-w-xl text-sm leading-7 ${skin.muted}`}>{welcome}</p> : null}
-        </div>
-        {template.card === 'list' ? <span aria-hidden className="h-px w-24" style={{ backgroundColor: 'var(--menu-accent)' }} /> : null}
-        {infoChips}
-        {searchBox ? <div className="w-full max-w-xl">{searchBox}</div> : null}
-      </div>
-    </section>
-  );
-
-  const heroSplit = (
-    <section className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-8 sm:pt-8">
-      <div className="mb-4 flex items-center justify-between">
-        {tableBadge ?? <span />}
-        <span className="[&_button]:border-[var(--menu-border)] [&_button]:text-[var(--menu-fg)]">{localeSwitcher}</span>
-      </div>
-      <div className={`grid overflow-hidden border border-[var(--menu-border)] bg-[var(--menu-card)] md:grid-cols-12 ${radius}`}>
-        <div className="flex flex-col justify-center gap-4 p-6 md:col-span-7 md:p-10">
-          <div className="flex items-center gap-3">
-            {logo('h-14 w-14')}
-            {welcome ? <span className="text-xs font-bold" style={{ color: brand }}>{welcome}</span> : null}
-          </div>
-          <h1 className={`${display} text-3xl font-bold leading-tight sm:text-4xl`}>{menu.merchant.name}</h1>
-          {infoChips}
-          {searchBox}
-        </div>
-        <div className={`relative order-first min-h-44 md:order-none md:col-span-5 md:min-h-56 ${cover ? 'block' : 'hidden md:block'}`} style={{ background: heroGradient }}>
-          {cover ? (
-            <MenuCover src={cover} look={coverLook} />
-          ) : (
-            <>
-              <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
-              <span className="absolute inset-0 grid place-items-center text-[120px] font-black text-white/25">{menu.merchant.name.trim().slice(0, 1)}</span>
-            </>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-
-  const heroCompact = (
-    <section className="border-b border-[var(--menu-border)] bg-[var(--menu-card)]">
-      {info.promo && template.nav === 'tiles' ? (
-        <p className="px-4 py-2 text-center text-xs font-bold" style={{ backgroundColor: brand, color: onBrandText }}>
-          {info.promo.title}
-          {info.promo.text ? ` · ${info.promo.text}` : ''}
-        </p>
-      ) : null}
-      {cover ? (
-        <div className="mx-auto w-full max-w-6xl sm:px-8 sm:pt-4">
-          <div className="relative h-32 w-full overflow-hidden sm:aspect-[4/1] sm:h-auto sm:rounded-2xl">
-            <MenuCover src={cover} look={coverLook} />
-          </div>
-        </div>
-      ) : null}
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          {logo('h-11 w-11')}
-          <div className="min-w-0">
-            <h1 className={`${display} truncate text-lg font-extrabold leading-tight`}>{menu.merchant.name}</h1>
-            {welcome ? <p className={`truncate text-[11px] ${skin.muted}`}>{welcome}</p> : null}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {tableBadge}
-          <span className="[&_button]:border-[var(--menu-border)] [&_button]:text-[var(--menu-fg)]">{localeSwitcher}</span>
-        </div>
-      </div>
-      {infoChips || searchBox ? (
-        <div className="mx-auto w-full max-w-6xl space-y-3 px-4 pb-4 sm:px-8">
-          {infoChips}
-          {searchBox}
-        </div>
-      ) : null}
-    </section>
-  );
-
-  const hero = { cover: heroCover, centered: heroCentered, split: heroSplit, compact: heroCompact }[template.header];
-
-  /* ---------------- category navigation ---------------- */
-  const navPills = (
-    <nav aria-label={t('categories')} className={`sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-card)] shadow-sm ${template.nav === 'sidebar' ? 'lg:hidden' : ''}`}>
-      <div className="no-scrollbar mx-auto flex w-full max-w-6xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-8">
-        {categories.map(({ id, label, Icon }) => {
-          const current = id === category;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={current}
-              onClick={() => pickCategory(id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-extrabold transition ${current ? 'shadow-sm' : 'bg-[var(--menu-soft)] text-[var(--menu-fg)] hover:opacity-80'}`}
-              style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
-  );
-
-  const navUnderline = (
-    <nav aria-label={t('categories')} className="sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-bg)]">
-      <div className="no-scrollbar mx-auto flex w-full max-w-4xl justify-start gap-7 overflow-x-auto px-4 sm:justify-center sm:px-8">
-        {categories.map(({ id, label }) => {
-          const current = id === category;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={current}
-              onClick={() => pickCategory(id)}
-              className={`relative shrink-0 whitespace-nowrap py-3.5 text-sm transition ${current ? 'font-bold' : `font-medium ${skin.muted}`}`}
-            >
-              {label}
-              <span aria-hidden className="absolute inset-x-0 -bottom-px h-0.5" style={{ backgroundColor: brand, opacity: current ? 1 : 0 }} />
-            </button>
-          );
-        })}
-      </div>
-    </nav>
-  );
-
-  const navTiles = (
-    <nav aria-label={t('categories')} className="sticky top-0 z-20 border-b border-[var(--menu-border)] bg-[var(--menu-bg)]">
-      <div className="no-scrollbar mx-auto flex w-full max-w-6xl gap-3 overflow-x-auto px-4 py-3 sm:px-8">
-        {categories.map(({ id, label, Icon }) => {
-          const current = id === category;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={current}
-              onClick={() => pickCategory(id)}
-              className={`flex min-w-[8.5rem] shrink-0 items-center gap-3 border p-3 text-start transition ${radius} ${current ? 'border-transparent shadow-md' : 'border-[var(--menu-border)] bg-[var(--menu-card)]'}`}
-              style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
-            >
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${current ? 'bg-white/15' : 'bg-[var(--menu-soft)]'}`}>
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className={`${display} text-sm font-extrabold leading-tight`}>{label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
-  );
-
-  const sidebar = (
-    <aside className={`sticky top-4 hidden self-start border border-[var(--menu-border)] bg-[var(--menu-card)] p-4 lg:block ${radius}`}>
-      <p className={`mb-3 text-xs font-bold ${skin.muted}`}>{t('categories')}</p>
-      <div className="space-y-1">
-        {categories.map(({ id, label, count: n }) => {
-          const current = id === category;
-          return (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={current}
-              onClick={() => pickCategory(id)}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition ${current ? 'font-bold' : 'hover:bg-[var(--menu-soft)]'}`}
-              style={current ? { backgroundColor: brand, color: onBrandText } : undefined}
-            >
-              <span>{label}</span>
-              <span className="num text-xs opacity-70">{n}</span>
-            </button>
-          );
-        })}
-      </div>
-    </aside>
-  );
-
-  const nav = template.nav === 'underline' ? navUnderline : template.nav === 'tiles' ? navTiles : navPills;
+  /* ---------------- category navigation (menu-nav.tsx) ---------------- */
+  const navProps = { template, categories, category, onPick: pickCategory, brand, onBrandText, muted: skin.muted, radius, display };
+  const nav = <MenuCategoryNav {...navProps} />;
+  const sidebar = <MenuCategorySidebar {...navProps} />;
 
   /* ---------------- items ---------------- */
   const itemExtras = (item: MenuItem, center = false) => {

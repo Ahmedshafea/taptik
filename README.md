@@ -237,7 +237,7 @@ Provider keys can also be saved in the console (`/admin-console/settings`); secr
 
 **Unit tests** (`tests/unit`, Vitest, `npm run test:unit`) cover the pure money and rule logic: service and VAT, order and quantity offers, guest audiences, reminder stages, the upgrade pro-rata, phone numbers, safe redirects and guest order matching. They need no database and run in about a second.
 
-The e2e suite (`tests/e2e/smoke.spec.ts`) runs against a production build and a real Postgres. It covers:
+The e2e suite (`tests/e2e/NN-*.spec.ts`, one file per area, run in file order; shared steps in `helpers.ts`) runs against a production build and a real Postgres. It covers:
 
 - sign-in and roles;
 - isolation between two shops, and the RLS scope;

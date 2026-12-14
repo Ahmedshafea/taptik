@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { all, mutate, newId, one, selectOne, withTransaction, type Tx } from '../db';
 import type { Card, Transaction } from '../types';
 import { RepoError, bool, mapCard, ts } from './core';
-import { startOfLocalDay } from './orders';
+import { startOfLocalDay } from './guest-orders';
 import { getActiveProgram, getProgramById } from './programs';
 
 /* ------------------------------------------------------------ cards + ledger */

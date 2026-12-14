@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { noticeState, reminderStage, upgradeQuote } from '@/lib/billing/service';
+import { noticeState, reminderStage } from '@/lib/billing/renewals';
+import { upgradeQuote } from '@/lib/billing/service';
 
 const DAY = 86_400_000;
 const rules = { reminderDays: [7, 3, 1], afterReminderDays: [1, 4, 7], graceDays: 7 };

@@ -1,5 +1,5 @@
 import { cronAllowed } from '@/lib/cron-auth';
-import { runRenewals } from '@/lib/billing/service';
+import { runRenewals } from '@/lib/billing/renewals';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

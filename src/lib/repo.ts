@@ -18,6 +18,7 @@ export * from './repo/platform';
 export * from './repo/join';
 export * from './repo/menu';
 export * from './repo/orders';
+export * from './repo/guest-orders';
 export * from './repo/alerts';
 export * from './repo/tables';
 export * from './repo/plans';
