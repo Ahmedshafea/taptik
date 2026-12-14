@@ -54,13 +54,17 @@ export function phoneDigits(input: string): string {
  */
 export function isValidPhone(country: string | null | undefined, input: string): boolean {
   const rule = phoneRule(country);
-  let digits = phoneDigits(input);
+  const digits = phoneDigits(input);
   if (!digits) return false;
   if (rule.dial && digits.startsWith(rule.dial) && !rule.pattern.test(digits)) {
     const local = digits.slice(rule.dial.length);
-    if (rule.pattern.test(local)) return true;
+    // +20 1012345678: written with the country code, the local leading 0 is dropped
+    if (rule.pattern.test(local) || rule.pattern.test(`0${local}`)) return true;
   }
-  if (digits.startsWith('00') && rule.dial) digits = digits.slice(2 + rule.dial.length);
+  if (digits.startsWith('00') && rule.dial) {
+    const local = digits.slice(2 + rule.dial.length);
+    return rule.pattern.test(local) || rule.pattern.test(`0${local}`);
+  }
   return rule.pattern.test(digits);
 }
 

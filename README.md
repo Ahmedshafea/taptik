@@ -226,6 +226,7 @@ Provider keys can also be saved in the console (`/admin-console/settings`); secr
 | `npm run dev` / `dev:demo` | dev server (`dev:demo` seeds the demo shop first) |
 | `npm run build` / `start` | migration check + production build / serve it |
 | `npm run lint` / `typecheck` | ESLint / TypeScript |
+| `npm run test:unit` | Vitest unit tests for pure logic (`tests/unit`) |
 | `npm run test:e2e` | Playwright end-to-end tests (see [Testing](#testing)) |
 | `npm run db:migrate` / `db:seed` / `db:check` | apply migrations / demo data / check all migrations are applied |
 | `npm run admin:create` / `admin:grant -- email` | create a platform admin account / grant the role to an existing account |
@@ -233,6 +234,8 @@ Provider keys can also be saved in the console (`/admin-console/settings`); secr
 | `npm run cf:build` / `cf:preview` / `cf:deploy` | Cloudflare build / local preview / deploy |
 
 ## Testing
+
+**Unit tests** (`tests/unit`, Vitest, `npm run test:unit`) cover the pure money and rule logic: service and VAT, order and quantity offers, guest audiences, reminder stages, the upgrade pro-rata, phone numbers, safe redirects and guest order matching. They need no database and run in about a second.
 
 The e2e suite (`tests/e2e/smoke.spec.ts`) runs against a production build and a real Postgres. It covers:
 
@@ -256,7 +259,7 @@ APP_DATABASE_URL=postgresql://menuos_app:menuos_app@localhost:5432/<db> \
 E2E_BASE_URL=http://localhost:3000 npx playwright test
 ```
 
-CI runs the same steps in `.github/workflows/e2e.yml`: lint, types, migrate, seed, build, start and test.
+CI runs the same steps in `.github/workflows/e2e.yml`: lint, types, unit tests, migrate, seed, build, start and e2e.
 
 ## Deployment
 

@@ -57,6 +57,9 @@ jobs:
           npm run lint
           npx tsc --noEmit
 
+      - name: Unit tests
+        run: npm run test:unit
+
       - name: Database
         run: |
           # the roles a Supabase database has, which the migrations grant to and revoke from
