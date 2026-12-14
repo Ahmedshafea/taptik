@@ -44,18 +44,18 @@ const str = (formData: FormData, name: string) => String(formData.get(name) ?? '
 const TAB_OF: Record<string, string> = { exceptions: 'exceptions', data: 'data', branches: 'data', danger: 'data', audit: 'audit' };
 
 function back(id: string, msg: string, anchor = ''): never {
-  revalidatePath('/admin/merchants');
-  revalidatePath(`/admin/merchants/${id}`);
+  revalidatePath('/admin-console/merchants');
+  revalidatePath(`/admin-console/merchants/${id}`);
   const tab = TAB_OF[anchor] ? `&tab=${TAB_OF[anchor]}` : '';
   // the time makes every result a new address, so the same message twice still shows as new
-  redirect(`/admin/merchants/${encodeURIComponent(id)}?msg=${msg}${tab}&at=${Date.now()}${anchor ? `#${anchor}` : ''}`);
+  redirect(`/admin-console/merchants/${encodeURIComponent(id)}?msg=${msg}${tab}&at=${Date.now()}${anchor ? `#${anchor}` : ''}`);
 }
 
 async function context(formData: FormData, level: 'any' | 'full' = 'full') {
   const { user } = await requirePlatformAdmin(level);
   const id = str(formData, 'merchant_id');
   const view = id ? await getMerchantAdmin(id) : null;
-  if (!view) redirect('/admin/merchants');
+  if (!view) redirect('/admin-console/merchants');
   return { admin: { id: user.id, email: user.email }, id, view };
 }
 
@@ -249,8 +249,8 @@ export async function adminDeleteAction(formData: FormData): Promise<void> {
   if (!reason) back(id, 'reason_required', 'danger');
   await logAdmin({ admin, merchantId: id, action: 'delete', detail: `${view.merchant.name} (${view.owner?.email ?? '-'})`, reason });
   await deleteMerchantFully(id);
-  revalidatePath('/admin/merchants');
-  redirect('/admin/merchants?deleted=1');
+  revalidatePath('/admin-console/merchants');
+  redirect('/admin-console/merchants?deleted=1');
 }
 
 /**
@@ -265,7 +265,7 @@ export async function adminBulkDeleteAction(formData: FormData): Promise<void> {
   const ids = [...new Set(formData.getAll('ids').map((value) => String(value)).filter((value) => /^[A-Za-z0-9-]{1,64}$/.test(value)))].slice(0, 200);
   const reason = str(formData, 'reason');
   const typed = str(formData, 'confirm_count').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
-  const fail = (code: string): never => redirect(`/admin/merchants?bulk=${code}&at=${Date.now()}`);
+  const fail = (code: string): never => redirect(`/admin-console/merchants?bulk=${code}&at=${Date.now()}`);
   if (ids.length === 0) fail('none');
   if (!reason) fail('reason_required');
   if (typed !== String(ids.length)) fail('confirm_count');
@@ -277,8 +277,8 @@ export async function adminBulkDeleteAction(formData: FormData): Promise<void> {
     await deleteMerchantFully(id);
     deleted += 1;
   }
-  revalidatePath('/admin/merchants');
-  redirect(`/admin/merchants?deleted=${deleted}`);
+  revalidatePath('/admin-console/merchants');
+  redirect(`/admin-console/merchants?deleted=${deleted}`);
 }
 
 /** Opens the shop's dashboard as its owner, for up to 3 hours. The admin's own session is kept to come back to. */
@@ -310,7 +310,7 @@ export async function endImpersonationAction(): Promise<void> {
   if (adminUser && adminStaff?.is_platform_admin && helper && adminUser.id === helper.admin_id) {
     await setSessionCookie(returnToken);
     await logAdmin({ admin: { id: adminUser.id, email: adminUser.email }, merchantId, action: 'impersonate_end' });
-    redirect(merchantId ? `/admin/merchants/${merchantId}` : '/admin/merchants');
+    redirect(merchantId ? `/admin-console/merchants/${merchantId}` : '/admin-console/merchants');
   }
   store.delete(SESSION_COOKIE);
   redirect('/login');

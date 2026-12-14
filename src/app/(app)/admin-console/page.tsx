@@ -55,16 +55,16 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
   const overdue = shops.filter((shop) => shop.state === 'grace' || shop.state === 'ended');
 
   const stats = [
-    { key: 'active', value: count('active'), href: '/admin/merchants?state=active', tone: 'text-emerald-700' },
-    { key: 'trial', value: count('trial'), href: '/admin/trial', tone: 'text-sky-700' },
-    { key: 'pending', value: count('pending'), href: '/admin/merchants?state=pending', tone: 'text-amber-700' },
-    { key: 'overdue', value: overdue.length, href: '/admin/merchants?state=grace', tone: 'text-red-700' },
+    { key: 'active', value: count('active'), href: '/admin-console/merchants?state=active', tone: 'text-emerald-700' },
+    { key: 'trial', value: count('trial'), href: '/admin-console/trial', tone: 'text-sky-700' },
+    { key: 'pending', value: count('pending'), href: '/admin-console/merchants?state=pending', tone: 'text-amber-700' },
+    { key: 'overdue', value: overdue.length, href: '/admin-console/merchants?state=grace', tone: 'text-red-700' },
   ];
 
   const Row = ({ shop, note, trial }: { shop: (typeof shops)[number]; note: string; trial?: boolean }) => (
     <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5" data-todo={shop.merchant.id}>
       <span className="min-w-0">
-        <Link href={`/admin/merchants/${shop.merchant.id}`} className="font-medium hover:underline">{shop.merchant.name}</Link>
+        <Link href={`/admin-console/merchants/${shop.merchant.id}`} className="font-medium hover:underline">{shop.merchant.name}</Link>
         <span className="block text-xs text-muted-foreground">{planName(shop.merchant.sub_plan_id)} · {note}</span>
       </span>
       <span className="flex gap-1.5">
@@ -76,7 +76,7 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
             <button type="submit" className="h-8 rounded-md border px-2.5 text-xs font-medium hover:bg-muted">{t('quickTrial', { n: trialDefault })}</button>
           </form>
         ) : null}
-        <Link href={`/admin/merchants/${shop.merchant.id}`} className="grid h-8 place-items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">
+        <Link href={`/admin-console/merchants/${shop.merchant.id}`} className="grid h-8 place-items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">
           {t('open')}
         </Link>
       </span>

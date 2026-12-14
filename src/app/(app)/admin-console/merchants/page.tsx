@@ -56,7 +56,7 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
     return (
       <Link
         key={value}
-        href={`/admin/merchants${params.size ? `?${params}` : ''}`}
+        href={`/admin-console/merchants${params.size ? `?${params}` : ''}`}
         data-filter={value}
         className={`rounded-full border px-3 py-1 text-xs ${active ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
       >
@@ -82,7 +82,7 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
         </p>
       ) : null}
 
-      <form className="flex flex-wrap items-center gap-2" action="/admin/merchants">
+      <form className="flex flex-wrap items-center gap-2" action="/admin-console/merchants">
         {filter !== 'all' ? <input type="hidden" name="state" value={filter} /> : null}
         <input
           name="q"
@@ -146,7 +146,7 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
                       </TableCell>
                     ) : null}
                     <TableCell className="font-medium">
-                      <Link href={`/admin/merchants/${merchant.id}`} className="hover:underline">{merchant.name}</Link>
+                      <Link href={`/admin-console/merchants/${merchant.id}`} className="hover:underline">{merchant.name}</Link>
                       <span className="block text-xs font-normal text-muted-foreground" dir="ltr">{merchant.owner_email ?? merchant.email ?? ''}</span>
                       {merchant.phone ? (
                         <span className="block text-xs font-normal text-muted-foreground" dir="ltr">{merchant.phone}</span>

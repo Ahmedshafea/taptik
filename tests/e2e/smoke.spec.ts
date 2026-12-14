@@ -2,15 +2,21 @@ import { createHash } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { DEMO, OTHER, newId, withDb } from './db';
 
-/** Signs in through the real form; returns the page on wherever sign-in landed. */
+/**
+ * Signs in through the real form; returns the page on wherever sign-in landed.
+ * A platform admin is turned away from the shops' page and signs in on the console's own page.
+ */
 async function signIn(page: Page, email: string, password: string) {
-  await page.goto('/login');
-  await page.fill('input[name=email]', email);
-  await page.fill('input[name=password]', password);
-  await Promise.all([
-    page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 }),
-    page.click('form[action="/api/login"] button[type=submit]'),
-  ]);
+  for (const path of ['/login', '/admin-console/login']) {
+    await page.goto(path);
+    await page.fill('input[name=email]', email);
+    await page.fill('input[name=password]', password);
+    await Promise.all([
+      page.waitForURL((url) => !url.pathname.endsWith('/login') || url.search.includes('use_console'), { timeout: 30_000 }),
+      page.click('form[action="/api/login"] button[type=submit]'),
+    ]);
+    if (!page.url().includes('use_console')) return page;
+  }
   return page;
 }
 
@@ -57,6 +63,29 @@ test.describe('public pages', () => {
 });
 
 test.describe('sign-in and roles', () => {
+  test('the platform console has its own address and sign-in page', async ({ page, request }) => {
+    // the old address is gone, and a signed-out visitor of the console gets the console's sign-in
+    expect(await status(request, '/admin')).toBe(404);
+    await page.goto('/admin-console/merchants');
+    await expect(page).toHaveURL(/\/admin-console\/login\?next=/);
+    await expect(page.getByTestId('admin-login')).toBeVisible();
+    // a shop account is not let in there: the same answer as a wrong password
+    await page.fill('input[name=email]', DEMO.manager);
+    await page.fill('input[name=password]', DEMO.password);
+    await page.click('form[action="/api/login"] button[type=submit]');
+    await expect(page).toHaveURL(/\/admin-console\/login\?error=credentials/);
+    // the admin is turned away from the shops' page, with a pointer to the console's page
+    await page.goto('/login');
+    await page.fill('input[name=email]', DEMO.owner);
+    await page.fill('input[name=password]', DEMO.password);
+    await page.click('form[action="/api/login"] button[type=submit]');
+    await expect(page).toHaveURL(/\/login\?error=use_console/);
+    // and gets in on the console's page, then signs out back to it
+    await signIn(page, DEMO.owner, DEMO.password);
+    await expect(page).toHaveURL(/\/admin-console$/);
+    await page.request.post('/api/logout', { maxRedirects: 0 }).then((r) => expect(r.headers()['location']).toContain('/admin-console/login'));
+  });
+
   test('the dashboard needs a session', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/login/);
@@ -86,7 +115,7 @@ test.describe('sign-in and roles', () => {
 
   test('a manager cannot open the platform console', async ({ page }) => {
     await signIn(page, DEMO.manager, DEMO.password);
-    await page.goto('/admin');
+    await page.goto('/admin-console');
     await expect(page).not.toHaveURL(/\/admin/);
   });
 
@@ -482,7 +511,7 @@ test.describe('online payment at signup', () => {
     try {
       // 1. the platform admin fills in Paymob on the Payment tab
       await signIn(page, DEMO.owner, DEMO.password);
-      await page.goto('/admin/settings?tab=payment');
+      await page.goto('/admin-console/settings?tab=payment');
       const card = page.getByTestId('paymob-card');
       await expect(card.getByTestId('paymob-status')).toBeVisible();
       await expect(card).toContainText('/api/paymob/webhook');
@@ -492,7 +521,7 @@ test.describe('online payment at signup', () => {
       await Promise.all([page.waitForURL(/paymob=bad_secret/), card.getByTestId('paymob-save').click()]);
       await expect(page.getByTestId('paymob-card').getByRole('alert')).toContainText('egy_sk_');
 
-      await page.goto('/admin/settings?tab=payment');
+      await page.goto('/admin-console/settings?tab=payment');
       const form = page.getByTestId('paymob-card');
       await form.locator('input[name=paymob_secret_key]').fill('egy_sk_test_e2e_not_real');
       await form.locator('input[name=paymob_public_key]').fill('egy_pk_test_e2e_not_real');
@@ -627,20 +656,20 @@ test.describe('platform payments and shop clean-up', () => {
 
     await signIn(page, DEMO.owner, DEMO.password);
     // the statement: the failed one with its reason, the paid upgrade, and filters
-    await page.goto(`/admin/payments?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await page.goto(`/admin-console/payments?q=${encodeURIComponent(`مسح ${tag}`)}`);
     await expect(page.locator('[data-ledger=failed]')).toContainText('Insufficient funds');
     await expect(page.locator('[data-ledger=paid][data-kind=upgrade]')).toBeVisible();
     await expect(page.getByTestId('ledger-totals')).toContainText('100');
-    await page.goto(`/admin/payments?status=failed&q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await page.goto(`/admin-console/payments?status=failed&q=${encodeURIComponent(`مسح ${tag}`)}`);
     await expect(page.locator('[data-ledger]')).toHaveCount(1);
-    const csv = await page.request.get(`/admin/payments/csv?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    const csv = await page.request.get(`/admin-console/payments/csv?q=${encodeURIComponent(`مسح ${tag}`)}`);
     expect(csv.headers()['content-type']).toContain('text/csv');
     const body = await csv.text();
     expect(body).toContain(`e2e-fail-${tag}`);
     expect(body).toContain(`e2e-paid-${tag}`);
 
     // bulk delete: a wrong count deletes nothing, the right one deletes both
-    await page.goto(`/admin/merchants?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await page.goto(`/admin-console/merchants?q=${encodeURIComponent(`مسح ${tag}`)}`);
     await expect(page.getByTestId('bulk-pick')).toHaveCount(2);
     await page.getByTestId('bulk-all').check();
     await expect(page.getByTestId('bulk-count')).toContainText('2');
@@ -651,7 +680,7 @@ test.describe('platform payments and shop clean-up', () => {
     await expect(page.getByTestId('bulk-error')).toBeVisible();
     expect(await withDb(async (db) => (await db.query('select id from merchants where id = any($1)', [shops])).rowCount)).toBe(2);
 
-    await page.goto(`/admin/merchants?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await page.goto(`/admin-console/merchants?q=${encodeURIComponent(`مسح ${tag}`)}`);
     await page.getByTestId('bulk-all').check();
     await page.getByTestId('bulk-open').click();
     await page.getByTestId('bulk-reason').fill('محلات تجربة');
@@ -663,7 +692,7 @@ test.describe('platform payments and shop clean-up', () => {
     expect(logged).toBe(2);
 
     // the paid upgrade stays in the statement under the shop's name; the failed one went with the shop
-    await page.goto(`/admin/payments?q=${encodeURIComponent(`مسح ${tag}`)}`);
+    await page.goto(`/admin-console/payments?q=${encodeURIComponent(`مسح ${tag}`)}`);
     await expect(page.locator('[data-ledger]')).toHaveCount(1);
     await expect(page.locator('[data-ledger=paid]')).toContainText(`محل مسح ${tag} 1`);
     await expect(page.getByTestId('ledger-deleted-shop')).toBeVisible();
@@ -1393,7 +1422,7 @@ test.describe('email settings', () => {
     );
     try {
       await signIn(page, DEMO.owner, DEMO.password);
-      await page.goto('/admin/settings?tab=email');
+      await page.goto('/admin-console/settings?tab=email');
       const form = page.getByTestId('mail-form');
       await form.locator('input[name=smtp_host]').fill('smtp-relay.brevo.com');
       await form.locator('input[name=smtp_port]').fill('587');
@@ -1497,7 +1526,7 @@ test.describe('sign in with Google', () => {
     const stamp = Date.now();
     const admin = await (await browser.newContext()).newPage();
     await signIn(admin, DEMO.owner, DEMO.password);
-    await admin.goto('/admin/settings?tab=security');
+    await admin.goto('/admin-console/settings?tab=security');
     const card = admin.getByTestId('google-card');
     await expect(card.getByTestId('google-redirect')).toContainText('/api/auth/google/callback');
     await card.locator('input[name=google_client_id]').fill(CLIENT_ID);
@@ -2556,7 +2585,7 @@ test.describe('wallet button switch and card notifications', () => {
     try {
       await withDb((db) => db.query(`delete from platform_settings where key = 'wallet_button_public'`));
       await signIn(page, DEMO.owner, DEMO.password);
-      await page.goto('/admin/settings?tab=advanced');
+      await page.goto('/admin-console/settings?tab=advanced');
       const panel = page.getByTestId('wallet-button-switch');
       await expect(panel).toContainText('مخفي دلوقتي');
       await panel.getByRole('button', { name: 'اظهره للعملاء' }).click();
@@ -2655,13 +2684,13 @@ test.describe('shop reports and platform shop tracking', () => {
 
   test('the platform admin sees every shop against its plan limits, and downloads the table', async ({ page }) => {
     await signIn(page, DEMO.owner, DEMO.password);
-    await page.goto('/admin/usage');
+    await page.goto('/admin-console/usage');
     const row = page.getByTestId('usage-row').filter({ hasText: 'مقهى الواحة' });
     await expect(row).toHaveCount(1);
     await expect(row.getByTestId('usage-branches')).toBeVisible();
     await page.getByTestId('usage-filter-idle').click();
     await expect(page).toHaveURL(/f=idle/);
-    const download = await page.request.get('/admin/usage/export');
+    const download = await page.request.get('/admin-console/usage/export');
     expect(download.headers()['content-type']).toContain('text/csv');
     expect(await download.text()).toContain('مقهى الواحة');
   });

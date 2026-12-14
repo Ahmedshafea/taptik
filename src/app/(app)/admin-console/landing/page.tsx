@@ -45,7 +45,7 @@ export default async function AdminLandingPage({ searchParams }: { searchParams:
           {(['ar', 'en'] as const).map((code) => (
             <Link
               key={code}
-              href={`/admin/landing?lang=${code}`}
+              href={`/admin-console/landing?lang=${code}`}
               className={`rounded-md px-3 py-1 ${code === lang ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-muted'}`}
             >
               {code === 'ar' ? 'العربي' : 'English'}

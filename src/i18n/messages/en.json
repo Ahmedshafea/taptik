@@ -154,7 +154,10 @@
       "other_account": "This account is linked to a different Google account. Use that one, or your email and password.",
       "rate_limited": "Too many attempts. Wait a little and try again.",
       "mismatch": "This invitation was sent to {email}. Continue with the Google account for that address."
-    }
+    },
+    "useConsole": "The platform admin account signs in on its own admin sign-in page.",
+    "adminLoginTitle": "Platform admin sign-in",
+    "adminLoginSubtitle": "For the TapTik admin team only."
   },
   "onboarding": {
     "title": "Set up your merchant",

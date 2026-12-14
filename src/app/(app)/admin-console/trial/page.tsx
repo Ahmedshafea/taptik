@@ -104,7 +104,7 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
           <p className="text-xs text-muted-foreground">{landing.heroNote || effect.heroNote}</p>
           <p className="mt-1 flex gap-3 text-xs">
             <Link href="/" target="_blank" className="text-primary hover:underline">{t('trialSeeHome')}</Link>
-            {landing.cta ? <Link href="/admin/landing" className="text-amber-700 hover:underline">{t('trialCtaOverridden')}</Link> : null}
+            {landing.cta ? <Link href="/admin-console/landing" className="text-amber-700 hover:underline">{t('trialCtaOverridden')}</Link> : null}
           </p>
         </div>
       </div>
@@ -223,7 +223,7 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
                   return (
                     <li key={merchant.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2" data-trial-shop={merchant.id}>
                       <span>
-                        <Link href={`/admin/merchants/${merchant.id}`} className="font-medium hover:underline">{merchant.name}</Link>
+                        <Link href={`/admin-console/merchants/${merchant.id}`} className="font-medium hover:underline">{merchant.name}</Link>
                         <span className="block text-xs text-muted-foreground">
                           {planName(merchant.sub_plan_id)} · {end ? formatDate(end, locale) : '—'} ·{' '}
                           <span className={left <= 3 ? 'font-semibold text-amber-700' : ''}>

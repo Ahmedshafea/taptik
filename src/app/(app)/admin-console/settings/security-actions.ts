@@ -21,8 +21,8 @@ import {
 import { newRecoveryCodes, newTotpSecret, consumeRecoveryCode, verifyTotp } from '@/lib/totp';
 
 function back(msg: string): never {
-  revalidatePath('/admin/settings');
-  redirect(`/admin/settings?tab=security&sec=${msg}&at=${Date.now()}`);
+  revalidatePath('/admin-console/settings');
+  redirect(`/admin-console/settings?tab=security&sec=${msg}&at=${Date.now()}`);
 }
 
 /* ------------------------------------------------ my two-step sign-in */
@@ -47,7 +47,7 @@ export async function confirmTotpAction(_prev: TotpConfirmState, formData: FormD
   const recovery = newRecoveryCodes();
   await enableTotp(user.id, recovery.stored);
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'totp_on' });
-  revalidatePath('/admin/settings');
+  revalidatePath('/admin-console/settings');
   return { codes: recovery.plain };
 }
 
@@ -92,7 +92,7 @@ export async function inviteAdminAction(_prev: InviteAdminState, formData: FormD
   const link = `${(await getAppBaseUrl()).replace(/\/$/, '')}/invite/${token}`;
   const sent = await sendInviteEmail({ to: email, merchantName: 'إدارة المنصة', role: role === 'full' ? 'مشرف كامل' : 'دعم فني', inviteUrl: link, locale: await getLocale() });
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'admin_invite', detail: `${email} role=${role}` });
-  revalidatePath('/admin/settings');
+  revalidatePath('/admin-console/settings');
   return { link, emailed: sent.sent };
 }
 

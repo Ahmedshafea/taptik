@@ -133,27 +133,27 @@ export default async function AppShell({
   // the platform console has its own menu: no shop screens in it
   const adminItems: NavItem[] = staff.is_platform_admin
     ? [
-        { href: '/admin', label: t('adminHome'), icon: 'dashboard' },
-        { href: '/admin/merchants', label: t('adminMerchants'), icon: 'merchants' },
-        { href: '/admin/usage', label: t('adminUsage'), icon: 'dashboard' },
-        { href: '/admin/trial', label: t('adminTrial'), icon: 'trial' },
-        { href: '/admin/plans', label: t('adminPlans'), icon: 'billing' },
-        { href: '/admin/payments', label: t('adminPayments'), icon: 'log' },
-        { href: '/admin/landing', label: t('adminLanding'), icon: 'globe' },
-        { href: '/admin/settings', label: t('adminSettings'), icon: 'settings' },
-        { href: '/admin/audit', label: t('adminAudit'), icon: 'log' },
-      ].filter((item) => staff.admin_role === 'full' || !['/admin/plans', '/admin/landing'].includes(item.href)) as NavItem[]
+        { href: '/admin-console', label: t('adminHome'), icon: 'dashboard' },
+        { href: '/admin-console/merchants', label: t('adminMerchants'), icon: 'merchants' },
+        { href: '/admin-console/usage', label: t('adminUsage'), icon: 'dashboard' },
+        { href: '/admin-console/trial', label: t('adminTrial'), icon: 'trial' },
+        { href: '/admin-console/plans', label: t('adminPlans'), icon: 'billing' },
+        { href: '/admin-console/payments', label: t('adminPayments'), icon: 'log' },
+        { href: '/admin-console/landing', label: t('adminLanding'), icon: 'globe' },
+        { href: '/admin-console/settings', label: t('adminSettings'), icon: 'settings' },
+        { href: '/admin-console/audit', label: t('adminAudit'), icon: 'log' },
+      ].filter((item) => staff.admin_role === 'full' || !['/admin-console/plans', '/admin-console/landing'].includes(item.href)) as NavItem[]
     : [];
 
   const adminSections: NavSection[] = adminItems.map((item) => ({ key: `admin:${item.href}`, label: item.label, icon: item.icon, href: item.href, items: [item] }));
   const adminTabs = consoleOnly
     ? [
-        { href: '/admin', label: t('adminHome'), icon: 'dashboard' as const },
-        { href: '/admin/merchants', label: t('adminMerchantsShort'), icon: 'merchants' as const },
-        { href: '/admin/trial', label: t('adminTrialShort'), icon: 'trial' as const },
+        { href: '/admin-console', label: t('adminHome'), icon: 'dashboard' as const },
+        { href: '/admin-console/merchants', label: t('adminMerchantsShort'), icon: 'merchants' as const },
+        { href: '/admin-console/trial', label: t('adminTrialShort'), icon: 'trial' as const },
         staff.admin_role === 'full'
-          ? { href: '/admin/plans', label: t('adminPlans'), icon: 'billing' as const }
-          : { href: '/admin/audit', label: t('adminAudit'), icon: 'billing' as const },
+          ? { href: '/admin-console/plans', label: t('adminPlans'), icon: 'billing' as const }
+          : { href: '/admin-console/audit', label: t('adminAudit'), icon: 'billing' as const },
       ]
     : null;
 

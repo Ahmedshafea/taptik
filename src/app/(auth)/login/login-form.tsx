@@ -10,7 +10,17 @@ import { SubmitButton } from '@/components/submit-button';
  * A plain form post to /api/login: no client state, so it works the moment the
  * page paints and the server can answer with the session cookie and a redirect.
  */
-export default function LoginForm({ error, next, wait = 15 }: { error?: string | null; next?: string; wait?: number }) {
+export default function LoginForm({
+  error,
+  next,
+  wait = 15,
+  portal,
+}: {
+  error?: string | null;
+  next?: string;
+  wait?: number;
+  portal?: 'admin';
+}) {
   const t = useTranslations('auth');
   const tCommon = useTranslations('common');
   const tErrors = useTranslations('errors');
@@ -24,6 +34,8 @@ export default function LoginForm({ error, next, wait = 15 }: { error?: string |
           ? t('lockedWait', { n: wait })
           : error === 'expired'
             ? t('twoStepExpired')
+            : error === 'use_console'
+              ? t('useConsole')
             : error?.startsWith('google_')
               ? t(`googleError.${error.slice(7)}` as never)
               : null;
@@ -33,6 +45,7 @@ export default function LoginForm({ error, next, wait = 15 }: { error?: string |
       <CardContent className="pt-5">
         <form action="/api/login" method="post" className="space-y-4">
           {next ? <input type="hidden" name="next" value={next} /> : null}
+          {portal ? <input type="hidden" name="portal" value={portal} /> : null}
           <div className="field">
             <Label htmlFor="email">{tCommon('email')}</Label>
             <Input id="email" name="email" type="email" dir="ltr" autoComplete="email" required />

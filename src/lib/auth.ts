@@ -68,9 +68,13 @@ export function homeForRole(role: Role) {
   return role === 'cashier' ? '/cashier' : '/dashboard';
 }
 
+/** The platform console and its own sign-in page (the shops sign in at /login). */
+export const ADMIN_HOME = '/admin-console';
+export const ADMIN_LOGIN = '/admin-console/login';
+
 /** Where a signed-in person lands: platform admins open the admin console. */
 export function homeForStaff(staff: { role: Role; is_platform_admin: boolean }) {
-  return staff.is_platform_admin ? '/admin' : homeForRole(staff.role);
+  return staff.is_platform_admin ? '/admin-console' : homeForRole(staff.role);
 }
 
 export async function requireUser(): Promise<UserRecord> {
@@ -95,7 +99,7 @@ export async function requireApp() {
 export async function requireRole(roles: Role[]) {
   const context = await requireApp();
   // The admin-only account has no restaurant screens.
-  if (isPlatformConsole(context.merchant)) redirect('/admin');
+  if (isPlatformConsole(context.merchant)) redirect('/admin-console');
   if (!roles.includes(context.staff.role)) redirect(homeForRole(context.staff.role));
   return context;
 }
@@ -106,11 +110,11 @@ export async function requireRole(roles: Role[]) {
  */
 export async function requirePlatformAdmin(level: 'any' | 'full' = 'any') {
   const context = await sessionContext();
-  if (!context) redirect('/login');
+  if (!context) redirect(ADMIN_LOGIN);
   const { user, staff } = context;
   if (!staff) redirect('/onboarding');
   if (!staff.is_platform_admin || staff.status !== 'active') redirect(homeForRole(staff.role));
-  if (level === 'full' && staff.admin_role !== 'full') redirect('/admin?denied=1');
+  if (level === 'full' && staff.admin_role !== 'full') redirect('/admin-console?denied=1');
   // the platform console works across shops
   enterShopScope(null);
   return { user, staff };

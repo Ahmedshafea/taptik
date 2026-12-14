@@ -53,7 +53,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
         <p className="page-subtitle">{t('ledger.subtitle')}</p>
       </div>
 
-      <form className="flex flex-wrap items-end gap-2" action="/admin/payments">
+      <form className="flex flex-wrap items-end gap-2" action="/admin-console/payments">
         <input
           name="q"
           defaultValue={filter.q ?? ''}
@@ -73,8 +73,8 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
           <input type="date" name="to" defaultValue={filter.to ?? ''} className="h-9 rounded-md border bg-background px-2 text-sm" />
         </label>
         <button type="submit" className="h-9 rounded-md border px-3 text-sm hover:bg-muted">{t('search')}</button>
-        {query.size ? <Link href="/admin/payments" className="h-9 px-2 text-sm leading-9 text-muted-foreground hover:underline">{t('ledger.clear')}</Link> : null}
-        <a href={`/admin/payments/csv${query.size ? `?${query}` : ''}`} className="ms-auto h-9 rounded-md border px-3 text-sm leading-9 hover:bg-muted" data-testid="ledger-csv">
+        {query.size ? <Link href="/admin-console/payments" className="h-9 px-2 text-sm leading-9 text-muted-foreground hover:underline">{t('ledger.clear')}</Link> : null}
+        <a href={`/admin-console/payments/csv${query.size ? `?${query}` : ''}`} className="ms-auto h-9 rounded-md border px-3 text-sm leading-9 hover:bg-muted" data-testid="ledger-csv">
           {t('ledger.csv')}
         </a>
       </form>
@@ -131,7 +131,7 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
                         <span className="block text-[11px] text-muted-foreground">{t('ledger.deletedShop')}</span>
                       </span>
                     ) : (
-                      <Link href={`/admin/merchants/${row.merchant_id}`} className="hover:underline">{row.merchant_name}</Link>
+                      <Link href={`/admin-console/merchants/${row.merchant_id}`} className="hover:underline">{row.merchant_name}</Link>
                     )}
                   </TableCell>
                   <TableCell className="text-xs">

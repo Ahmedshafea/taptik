@@ -95,7 +95,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
     <div className="space-y-5" data-testid="shop-admin">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link href="/admin/merchants" className="text-xs text-muted-foreground hover:underline">← {t('merchants')}</Link>
+          <Link href="/admin-console/merchants" className="text-xs text-muted-foreground hover:underline">← {t('merchants')}</Link>
           <h1 className="page-title">{merchant.name}</h1>
           <p className="page-subtitle">
             <span data-testid="shop-state" data-state={state}>{t(`shopState.${state}`)}</span> · {planName(sub?.plan_id)}
@@ -204,7 +204,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
         {TABS.map((key) => (
           <Link
             key={key}
-            href={`/admin/merchants/${id}?tab=${key}`}
+            href={`/admin-console/merchants/${id}?tab=${key}`}
             data-tab={key}
             className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === key ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
           >

@@ -64,7 +64,7 @@ export async function saveSetting(_prev: AdminState, formData: FormData): Promis
     return { error: 'errors.unknown' };
   }
 
-  revalidatePath('/admin', 'layout');
+  revalidatePath('/admin-console', 'layout');
   return { ok: true };
 }
 
@@ -101,7 +101,7 @@ export async function saveProductIdentityAction(_prev: AdminState, formData: For
   if (oldLogo && oldLogo !== (await getPlatformSetting(PRODUCT_KEYS.logoUrl))) await releaseMedia(oldLogo);
 
   revalidatePath('/', 'layout');
-  revalidatePath('/admin/brand');
+  revalidatePath('/admin-console/brand');
   return { ok: true };
 }
 
@@ -111,7 +111,7 @@ export async function deleteSetting(formData: FormData) {
   if (!key) return;
 
   await deletePlatformSetting(key);
-  revalidatePath('/admin', 'layout');
+  revalidatePath('/admin-console', 'layout');
 }
 
 export async function saveLink(_prev: AdminState, formData: FormData): Promise<AdminState> {
@@ -125,7 +125,7 @@ export async function saveLink(_prev: AdminState, formData: FormData): Promise<A
   if (!/^https?:\/\/.+/i.test(url)) return { error: 'admin.linkUrl' };
 
   await createPlatformLink({ label, url, kind });
-  revalidatePath('/admin/links');
+  revalidatePath('/admin-console/links');
   return { ok: true };
 }
 
@@ -135,7 +135,7 @@ export async function deleteLink(formData: FormData) {
   if (!id) return;
 
   await deletePlatformLink(id);
-  revalidatePath('/admin/links');
+  revalidatePath('/admin-console/links');
 }
 
 export async function toggleLink(formData: FormData) {
@@ -145,7 +145,7 @@ export async function toggleLink(formData: FormData) {
   if (!id) return;
 
   await setPlatformLinkActive(id, nextActive);
-  revalidatePath('/admin/links');
+  revalidatePath('/admin-console/links');
 }
 
 /** Shows or hides «Add to Google Wallet» on every customer card. */
@@ -156,14 +156,14 @@ export async function setWalletButtonAction(formData: FormData) {
   const { setPlatformValue } = await import('@/lib/repo');
   await setPlatformValue({ key: WALLET_BUTTON_KEY, label: 'Google Wallet button shown to customers', value: on ? '1' : '0', userId: user.id });
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'wallet_button', detail: on ? 'shown' : 'hidden' });
-  revalidatePath('/admin', 'layout');
+  revalidatePath('/admin-console', 'layout');
 }
 
 export async function retryWalletNow() {
   await requirePlatformAdmin('full');
   const { drainWalletQueue } = await import('@/lib/wallet/sync');
   await drainWalletQueue(25);
-  revalidatePath('/admin', 'layout');
+  revalidatePath('/admin-console', 'layout');
 }
 
 /* ---------------------------------------------------------- plans editor */
@@ -290,7 +290,7 @@ export async function savePlansAction(_prev: PlansState, formData: FormData): Pr
     action: 'plans',
     detail: plans.map((plan) => `${plan.id}: ${plan.is_active ? 'on' : 'off'} trial=${plan.trial_days} ${JSON.stringify(plan.prices)}`).join(' | '),
   });
-  revalidatePath('/admin/plans');
+  revalidatePath('/admin-console/plans');
   revalidatePath('/billing');
   revalidatePath('/settings');
   revalidatePath('/');
@@ -316,10 +316,10 @@ export async function saveMailAction(formData: FormData): Promise<void> {
     const from = String(formData.get('smtp_from') ?? '').trim();
     const replyTo = String(formData.get('smtp_reply_to') ?? '').trim();
     // the sender must be an address; the login only when it is also the sender
-    if (!login || (!from && !isAddress(login))) redirect('/admin/settings?tab=email&mail=bad_address');
-    if ((from && !isAddress(from)) || (replyTo && !isAddress(replyTo))) redirect('/admin/settings?tab=email&mail=bad_address');
-    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || !Number.isInteger(port) || port < 1 || port > 65535) redirect('/admin/settings?tab=email&mail=bad_server');
-    if (!pass && !(await getPlatformSetting('smtp_pass'))) redirect('/admin/settings?tab=email&mail=no_pass');
+    if (!login || (!from && !isAddress(login))) redirect('/admin-console/settings?tab=email&mail=bad_address');
+    if ((from && !isAddress(from)) || (replyTo && !isAddress(replyTo))) redirect('/admin-console/settings?tab=email&mail=bad_address');
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || !Number.isInteger(port) || port < 1 || port > 65535) redirect('/admin-console/settings?tab=email&mail=bad_server');
+    if (!pass && !(await getPlatformSetting('smtp_pass'))) redirect('/admin-console/settings?tab=email&mail=no_pass');
     await savePlatformSetting({ key: 'smtp_user', label: 'SMTP login', value: login, isSecret: false, userId: user.id });
     if (pass) await savePlatformSetting({ key: 'smtp_pass', label: 'SMTP password / key', value: pass, isSecret: true, userId: user.id });
     await savePlatformSetting({ key: 'smtp_host', label: 'SMTP server', value: host, isSecret: false, userId: user.id });
@@ -329,8 +329,8 @@ export async function saveMailAction(formData: FormData): Promise<void> {
     if (replyTo) await savePlatformSetting({ key: 'smtp_reply_to', label: 'Reply-to address', value: replyTo, isSecret: false, userId: user.id });
     else await deletePlatformSetting('smtp_reply_to');
   }
-  revalidatePath('/admin', 'layout');
-  redirect('/admin/settings?tab=email&mail=saved');
+  revalidatePath('/admin-console', 'layout');
+  redirect('/admin-console/settings?tab=email&mail=saved');
 }
 
 /**
@@ -343,17 +343,17 @@ export async function saveGoogleAction(formData: FormData): Promise<void> {
     await deletePlatformSetting('google_client_id');
     await deletePlatformSetting('google_client_secret');
     revalidatePath('/', 'layout');
-    redirect('/admin/settings?tab=security&google=removed#google');
+    redirect('/admin-console/settings?tab=security&google=removed#google');
   }
   const clientId = String(formData.get('google_client_id') ?? '').trim();
   const secret = String(formData.get('google_client_secret') ?? '').trim();
-  if (!/^[0-9a-z-]+\.apps\.googleusercontent\.com$/i.test(clientId)) redirect('/admin/settings?tab=security&google=bad#google');
-  if (!secret && !(await getPlatformSetting('google_client_secret'))) redirect('/admin/settings?tab=security&google=bad#google');
-  if (secret && !/^[\x21-\x7e]{10,200}$/.test(secret)) redirect('/admin/settings?tab=security&google=bad#google');
+  if (!/^[0-9a-z-]+\.apps\.googleusercontent\.com$/i.test(clientId)) redirect('/admin-console/settings?tab=security&google=bad#google');
+  if (!secret && !(await getPlatformSetting('google_client_secret'))) redirect('/admin-console/settings?tab=security&google=bad#google');
+  if (secret && !/^[\x21-\x7e]{10,200}$/.test(secret)) redirect('/admin-console/settings?tab=security&google=bad#google');
   await savePlatformSetting({ key: 'google_client_id', label: 'Google sign-in client id', value: clientId, isSecret: false, userId: user.id });
   if (secret) await savePlatformSetting({ key: 'google_client_secret', label: 'Google sign-in client secret', value: secret, isSecret: true, userId: user.id });
   revalidatePath('/', 'layout');
-  redirect('/admin/settings?tab=security&google=saved#google');
+  redirect('/admin-console/settings?tab=security&google=saved#google');
 }
 
 /** Sends a short test message to the signed-in admin. */
@@ -364,14 +364,14 @@ export async function testMailAction(): Promise<void> {
     subject: 'تجربة البريد / Email test',
     text: 'لو الرسالة دي وصلتك، الإيميلات من المنصة شغالة.\nIf you got this, email from the platform works.',
   });
-  if (result.sent) redirect('/admin/settings?tab=email&mail=test_ok');
+  if (result.sent) redirect('/admin-console/settings?tab=email&mail=test_ok');
   // the mail server's own words (no password in them), so the admin can tell a
   // wrong key from an unverified sender from an account the service hasn't opened
   const detail = (result.detail ?? '').replace(/\s+/g, ' ').slice(0, 240);
   console.error('[mail test failed]', result.reason, detail);
   // kept a minute in a cookie only this page reads, not in the address (history, server logs)
-  if (detail) (await cookies()).set('mail_why', detail, { httpOnly: true, sameSite: 'lax', secure: true, maxAge: 60, path: '/admin/settings' });
-  redirect(`/admin/settings?tab=email&mail=test_failed_${result.reason}`);
+  if (detail) (await cookies()).set('mail_why', detail, { httpOnly: true, sameSite: 'lax', secure: true, maxAge: 60, path: '/admin-console/settings' });
+  redirect(`/admin-console/settings?tab=email&mail=test_failed_${result.reason}`);
 }
 
 /** One-hour reset link for a restaurant owner, for the admin to send by hand. */
@@ -402,10 +402,10 @@ export async function saveSubscriptionRulesAction(formData: FormData): Promise<v
   const grace = Math.max(0, Math.min(60, Math.round(Number(formData.get('grace_days') ?? 7) || 0)));
   const reminderRaw = String(formData.get('reminder_days') ?? '').trim();
   const reminders = parseReminderDays(reminderRaw);
-  if (reminderRaw && reminders.length === 0) redirect('/admin/settings?tab=subscription&rules=bad_days');
+  if (reminderRaw && reminders.length === 0) redirect('/admin-console/settings?tab=subscription&rules=bad_days');
   const afterRaw = String(formData.get('after_reminder_days') ?? '').trim();
   const afterReminders = parseAfterReminderDays(afterRaw);
-  if (afterRaw && afterReminders.length === 0) redirect('/admin/settings?tab=subscription&rules=bad_days');
+  if (afterRaw && afterReminders.length === 0) redirect('/admin-console/settings?tab=subscription&rules=bad_days');
 
   const values: [string, string, string][] = [
     [BILLING_KEYS.graceDays, 'Grace days after a plan ends', String(grace)],
@@ -421,12 +421,12 @@ export async function saveSubscriptionRulesAction(formData: FormData): Promise<v
     .split(/[,\s]+/)
     .map((value) => value.trim())
     .filter(Boolean);
-  if (emails.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) redirect('/admin/settings?tab=subscription&rules=bad_email');
+  if (emails.some((value) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) redirect('/admin-console/settings?tab=subscription&rules=bad_email');
   if (emails.length === 0) await deletePlatformSetting('signup_notify_email');
   else await savePlatformSetting({ key: 'signup_notify_email', label: 'New signup email to', value: emails.join(', '), isSecret: false, userId: user.id });
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'rules', detail: values.map(([key, , value]) => `${key}=${value}`).join(' ') });
   revalidatePath('/', 'layout');
-  redirect('/admin/settings?tab=subscription&rules=saved');
+  redirect('/admin-console/settings?tab=subscription&rules=saved');
 }
 
 /** WhatsApp and the transfer details shops see on their subscription page. */
@@ -435,7 +435,7 @@ export async function savePaymentDetailsAction(formData: FormData): Promise<void
   // stored in the international form wa.me needs (01... becomes 201...)
   const typed = String(formData.get('support_whatsapp') ?? '').trim();
   const digits = whatsappNumber(typed);
-  if (typed && !digits) redirect('/admin/settings?tab=payment&pay=bad_whatsapp');
+  if (typed && !digits) redirect('/admin-console/settings?tab=payment&pay=bad_whatsapp');
   const save = async (key: string, label: string, value: string) => {
     if (!value) await deletePlatformSetting(key);
     else await savePlatformSetting({ key, label, value, isSecret: false, userId: user.id });
@@ -445,9 +445,9 @@ export async function savePaymentDetailsAction(formData: FormData): Promise<void
   await save(BILLING_KEYS.payVodafone, 'Vodafone Cash', String(formData.get('pay_vodafone') ?? '').replace(/[^\d+]/g, '').slice(0, 20));
   await save(BILLING_KEYS.payBank, 'Bank transfer', String(formData.get('pay_bank') ?? '').trim().slice(0, 500));
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'payment_details' });
-  revalidatePath('/admin', 'layout');
+  revalidatePath('/admin-console', 'layout');
   revalidatePath('/billing');
-  redirect('/admin/settings?tab=payment&pay=saved');
+  redirect('/admin-console/settings?tab=payment&pay=saved');
 }
 
 /**
@@ -461,8 +461,8 @@ export async function saveContactAction(formData: FormData): Promise<void> {
   const emailRaw = String(formData.get('contact_email') ?? '').trim();
   const phone = phoneRaw ? normalisePhone(phoneRaw) : '';
   const email = emailRaw ? normaliseEmail(emailRaw) : '';
-  if (phoneRaw && !phone) redirect('/admin/settings?tab=identity&contact=bad_phone');
-  if (emailRaw && !email) redirect('/admin/settings?tab=identity&contact=bad_email');
+  if (phoneRaw && !phone) redirect('/admin-console/settings?tab=identity&contact=bad_phone');
+  if (emailRaw && !email) redirect('/admin-console/settings?tab=identity&contact=bad_email');
 
   const save = async (key: string, label: string, value: string) => {
     if (!value) await deletePlatformSetting(key);
@@ -473,12 +473,12 @@ export async function saveContactAction(formData: FormData): Promise<void> {
   await save(CONTACT_KEYS.email, CONTACT_LABELS.email, email ?? '');
 
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'contact_details' });
-  revalidatePath('/admin', 'layout');
+  revalidatePath('/admin-console', 'layout');
   revalidatePath('/');
   revalidatePath('/terms');
   revalidatePath('/privacy');
   revalidatePath('/refunds');
-  redirect('/admin/settings?tab=identity&contact=saved');
+  redirect('/admin-console/settings?tab=identity&contact=saved');
 }
 
 /** Saves the home page texts for one language; empty fields fall back to the built-in text. */
@@ -498,8 +498,8 @@ export async function saveLandingAction(formData: FormData): Promise<void> {
   revalidatePath('/');
   revalidatePath('/terms');
   revalidatePath('/privacy');
-  revalidatePath('/admin/landing');
-  redirect(`/admin/landing?lang=${lang}&saved=1`);
+  revalidatePath('/admin-console/landing');
+  redirect(`/admin-console/landing?lang=${lang}&saved=1`);
 }
 
 /**
@@ -518,7 +518,7 @@ export async function savePaymobAction(formData: FormData): Promise<void> {
   const card = digits(text('paymob_integration_id', 20));
   const wallet = digits(text('paymob_wallet_integration_id', 20));
 
-  const fail = (code: string): never => redirect(`/admin/settings?tab=payment&paymob=${code}`);
+  const fail = (code: string): never => redirect(`/admin-console/settings?tab=payment&paymob=${code}`);
   if (secretKey && !/_sk_/.test(secretKey)) fail('bad_secret');
   if (publicKey && !/_pk_/.test(publicKey)) fail('bad_public');
   // an integration id is a short number from the Paymob dashboard; a leading 0 or 10+ digits is a phone number pasted by mistake
@@ -534,5 +534,5 @@ export async function savePaymobAction(formData: FormData): Promise<void> {
   await savePlatformSetting({ key: 'paymob_wallet_integration_id', label: 'Paymob wallet integration ID', value: wallet, isSecret: false, userId: user.id });
 
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'paymob_settings' });
-  redirect('/admin/settings?tab=payment&paymob=saved');
+  redirect('/admin-console/settings?tab=payment&paymob=saved');
 }

@@ -7,7 +7,7 @@ import { getEntitlement } from '@/lib/billing/entitlements';
 import { getPaymobConfig } from '@/lib/billing/paymob';
 import { getBillingConfig } from '@/lib/platform-config';
 import { getMerchantTheme, getSessionImpersonator } from '@/lib/repo';
-import { endImpersonationAction } from './admin/merchants/actions';
+import { endImpersonationAction } from './admin-console/merchants/actions';
 import { themeCss } from '@/lib/themes';
 import { isPlatformConsole } from '@/lib/platform';
 import { ContactDetails, LegalLinks } from '@/components/legal-footer';

@@ -98,7 +98,7 @@ export default async function AdminSettingsPage({
         {(full ? TABS : (['security'] as const)).map((key) => (
           <Link
             key={key}
-            href={`/admin/settings?tab=${key}`}
+            href={`/admin-console/settings?tab=${key}`}
             data-tab={key}
             className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm ${tab === key ? 'border-primary bg-primary font-semibold text-primary-foreground' : 'bg-card hover:bg-muted'}`}
           >
@@ -451,7 +451,7 @@ export default async function AdminSettingsPage({
           <WalletPanel />
           <AddSettingForm />
           <p className="text-sm">
-            <Link href="/admin/links" className="text-primary hover:underline">{t('adminLinks')}</Link>
+            <Link href="/admin-console/links" className="text-primary hover:underline">{t('adminLinks')}</Link>
           </p>
         </>
       ) : null}

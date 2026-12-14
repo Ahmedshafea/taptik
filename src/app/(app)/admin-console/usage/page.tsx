@@ -76,7 +76,7 @@ export default async function ShopUsagePage({ searchParams }: { searchParams: Pr
     if (f !== 'all') params.set('f', f);
     if (s !== 'newest') params.set('sort', s);
     const query = params.toString();
-    return `/admin/usage${query ? `?${query}` : ''}`;
+    return `/admin-console/usage${query ? `?${query}` : ''}`;
   };
   const trend = (now30: number, before: number) => {
     if (before === 0) return now30 > 0 ? { text: t('trendNew'), tone: 'text-emerald-700' } : null;
@@ -91,7 +91,7 @@ export default async function ShopUsagePage({ searchParams }: { searchParams: Pr
           <h1 className="page-title">{t('title')}</h1>
           <p className="page-subtitle">{t('subtitle')}</p>
         </div>
-        <a href={`/admin/usage/export`} className="rounded-lg border bg-card px-3 py-2 text-sm font-medium hover:bg-muted" data-testid="usage-export">
+        <a href={`/admin-console/usage/export`} className="rounded-lg border bg-card px-3 py-2 text-sm font-medium hover:bg-muted" data-testid="usage-export">
           {t('export')}
         </a>
       </div>
@@ -144,7 +144,7 @@ export default async function ShopUsagePage({ searchParams }: { searchParams: Pr
                 return (
                   <TableRow key={shop.id} data-testid="usage-row" data-shop={shop.id} data-level={worst(shop)}>
                     <TableCell className="min-w-[11rem]">
-                      <Link href={`/admin/merchants/${shop.id}`} className="font-semibold hover:underline">{shop.name}</Link>
+                      <Link href={`/admin-console/merchants/${shop.id}`} className="font-semibold hover:underline">{shop.name}</Link>
                       <p className="text-xs text-muted-foreground">
                         {planName(shop.plan_id)} · {t(`status.${shop.status ?? 'none'}` as never)}
                         {trialEnding(shop, now) ? <span className="ms-1 text-amber-700">· {t('trialEndsOn', { date: formatDate(shop.trial_ends_at, locale) })}</span> : null}

@@ -100,6 +100,8 @@ export async function GET(request: Request) {
 
   const staff = await getStaffByUserId(user.id);
   if (staff && staff.status === 'disabled') return fail('disabled');
+  // the platform admin signs in on the console's own page
+  if (staff?.is_platform_admin) return fail('use_console');
 
   // accepting an invitation with Google: the invitation's address must be this account's
   let next = flow.next;

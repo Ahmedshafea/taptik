@@ -85,7 +85,7 @@ function PlanFields({ prefix, plan, currencies, featuredValue, platform }: { pre
           <input type="hidden" name={id('trial')} value={plan.trial_days ?? ''} />
           <p className="flex h-9 items-center text-sm">
             {trialWords(trial, t)}
-            <a href="/admin/trial" className="ms-2 text-xs text-primary hover:underline">{t('trialChange')}</a>
+            <a href="/admin-console/trial" className="ms-2 text-xs text-primary hover:underline">{t('trialChange')}</a>
           </p>
         </div>
         <div className="field">

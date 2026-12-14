@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyPassword } from '@/lib/password';
 import { createLoginChallenge, createSession, findUserByEmail, getStaffByUserId } from '@/lib/repo';
-import { cookieSecure, homeForStaff, SESSION_COOKIE } from '@/lib/auth';
+import { ADMIN_LOGIN, cookieSecure, homeForStaff, SESSION_COOKIE } from '@/lib/auth';
 import { blockedFor, clearFailures, registerFailure } from '@/lib/rate-limit';
 import { clientIp, safeNextPath } from '@/lib/security';
 
@@ -28,9 +28,9 @@ const IP_BLOCK_MS = 2 * 60_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Back to the sign-in page, which says how long to wait in its own layout. */
-function tooMany(seconds: number, request: Request) {
+function tooMany(seconds: number, request: Request, page: string) {
   const minutes = Math.max(1, Math.ceil(seconds / 60));
-  const response = NextResponse.redirect(new URL(`/login?error=locked&wait=${minutes}`, request.url), 303);
+  const response = NextResponse.redirect(new URL(`${page}?error=locked&wait=${minutes}`, request.url), 303);
   response.headers.set('retry-after', String(Math.max(1, Math.round(seconds))));
   response.headers.set('cache-control', 'no-store');
   return response;
@@ -48,12 +48,15 @@ export async function POST(request: Request) {
   const email = String(form.get('email') ?? '').trim();
   const password = String(form.get('password') ?? '');
   const rawNext = String(form.get('next') ?? '');
-  const fail = (reason: string) => NextResponse.redirect(`${origin}/login?error=${reason}`, 303);
+  // the platform console signs in on its own page, and only platform admins get in there
+  const adminPortal = form.get('portal') === 'admin';
+  const page = adminPortal ? ADMIN_LOGIN : '/login';
+  const fail = (reason: string) => NextResponse.redirect(`${origin}${page}?error=${reason}`, 303);
 
   const accountKey = email.toLowerCase();
   // the address lockout is checked first: it is the one that means "this account is being guessed at"
   const accountBlocked = await blockedFor('login-account', accountKey);
-  if (accountBlocked > 0) return tooMany(accountBlocked, request);
+  if (accountBlocked > 0) return tooMany(accountBlocked, request, page);
 
   if (!email || !password) return fail('credentials');
 
@@ -73,8 +76,8 @@ export async function POST(request: Request) {
       spanMs: IP_FAILURE_SPAN_MS,
       blockMs: IP_BLOCK_MS,
     });
-    if (accountOutcome.blocked) return tooMany(ACCOUNT_BLOCK_MS / 1000, request);
-    if (addressOutcome.blocked) return tooMany(IP_BLOCK_MS / 1000, request);
+    if (accountOutcome.blocked) return tooMany(ACCOUNT_BLOCK_MS / 1000, request, page);
+    if (addressOutcome.blocked) return tooMany(IP_BLOCK_MS / 1000, request, page);
     if (addressOutcome.delayMs > 0) await sleep(addressOutcome.delayMs);
     return fail('credentials');
   }
@@ -88,6 +91,11 @@ export async function POST(request: Request) {
 
   const staff = await getStaffByUserId(user.id);
   if (staff && staff.status === 'disabled') return fail('disabled');
+  // each page lets in its own accounts: a shop account on the console page gets the same
+  // answer as a wrong password, and the admin is sent to the console page
+  const isAdmin = Boolean(staff?.is_platform_admin);
+  if (adminPortal && !isAdmin) return fail('credentials');
+  if (!adminPortal && isAdmin) return fail('use_console');
 
   // two-step sign-in: the password was right, now the code from the app
   if (Number((user as { totp_enabled?: number }).totp_enabled ?? 0) === 1) {
@@ -119,3 +127,4 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   return NextResponse.redirect(new URL('/login', request.url), 303);
 }
+

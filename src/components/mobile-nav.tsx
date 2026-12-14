@@ -37,8 +37,8 @@ export function MobileNav({
         { href: '/orders', label: labels.orders, Icon: ReceiptText },
         { href: '/menu', label: labels.menu, Icon: UtensilsCrossed },
       ];
-  // "/admin" is the console's home: it is active only on itself, not on every admin screen
-  const tabActive = (href: string) => (href === '/admin' ? pathname === href : isActive(href));
+  // "/admin-console" is the console's home: it is active only on itself, not on every admin screen
+  const tabActive = (href: string) => (href === '/admin-console' ? pathname === href : isActive(href));
 
   return (
     <>

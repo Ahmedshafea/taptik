@@ -35,7 +35,7 @@ export default async function AdminAuditPage() {
                           {entry.action === 'delete' ? (
                             <span>{entry.merchant_name}</span>
                           ) : (
-                            <Link href={`/admin/merchants/${entry.merchant_id}`} className="text-primary hover:underline">{entry.merchant_name}</Link>
+                            <Link href={`/admin-console/merchants/${entry.merchant_id}`} className="text-primary hover:underline">{entry.merchant_name}</Link>
                           )}
                         </>
                       ) : null}

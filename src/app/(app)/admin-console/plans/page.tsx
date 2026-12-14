@@ -15,7 +15,7 @@ export default async function AdminPlansPage() {
   const staff = await getStaffByUserId(user.id);
   // Platform admin only: everyone else gets a real 403, not a redirect.
   if (!staff?.is_platform_admin) forbidden();
-  if (staff.admin_role !== 'full') redirect('/admin?denied=1');
+  if (staff.admin_role !== 'full') redirect('/admin-console?denied=1');
 
   const t = await getTranslations('admin');
   const plans = await listPlansAdmin([...PLAN_CURRENCIES]);

@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from 'next/server';
  * doesn't exist gets a real 404 instead of a login redirect.
  */
 const PROTECTED_PREFIXES = [
-  '/admin',
+  '/admin-console',
   '/alerts',
   '/billing',
   '/branches',
@@ -26,6 +26,8 @@ const PROTECTED_PREFIXES = [
   '/print',
 ];
 const SESSION_COOKIE = 'loyalty_session';
+const ADMIN_HOME = '/admin-console';
+const ADMIN_LOGIN = '/admin-console/login';
 
 /**
  * Content-Security-Policy with a nonce made for this request. Next.js puts the
@@ -78,9 +80,10 @@ export function middleware(request: NextRequest) {
   const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
   const isProtected = PROTECTED_PREFIXES.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
-  if (!hasSession && isProtected) {
+  if (!hasSession && isProtected && pathname !== ADMIN_LOGIN) {
     const url = request.nextUrl.clone();
-    url.pathname = '/login';
+    // the platform console has its own sign-in page
+    url.pathname = pathname === ADMIN_HOME || pathname.startsWith(`${ADMIN_HOME}/`) ? ADMIN_LOGIN : '/login';
     url.search = `?next=${encodeURIComponent(pathname)}`;
     return NextResponse.redirect(url);
   }

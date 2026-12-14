@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: ['/m/', '/join/'],
-      disallow: ['/api/', '/card/', '/invite/', '/reset-password/', '/receipt/', '/m/*/order/', '/dashboard', '/admin', '/login'],
+      disallow: ['/api/', '/card/', '/invite/', '/reset-password/', '/receipt/', '/m/*/order/', '/dashboard', '/login'],
     },
   };
 }

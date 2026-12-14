@@ -16,7 +16,7 @@ const DAY_MS = 86_400_000;
 
 function done(msg: string): never {
   revalidatePath('/', 'layout');
-  redirect(`/admin/trial?msg=${msg}&at=${Date.now()}`);
+  redirect(`/admin-console/trial?msg=${msg}&at=${Date.now()}`);
 }
 
 const days = (raw: FormDataEntryValue | null, max = 90) => {
