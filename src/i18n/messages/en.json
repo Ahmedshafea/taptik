@@ -2222,7 +2222,7 @@
     "templateInUse": "In use",
     "templatePreview": "Preview",
     "cover": "Cover picture",
-    "coverHint": "Optional. Shown in the header of templates with a cover. A wide PNG or JPG up to 4 MB.",
+    "coverHint": "Optional. Shown in the menu header. Best as a wide photo around 1600×600, PNG or JPG up to 4 MB.",
     "coverEmpty": "No picture; your colour shows instead",
     "coverUpload": "Upload",
     "coverRemove": "Remove picture",
@@ -2309,7 +2309,16 @@
     "promoHiddenNow": "Hidden now: the offer isn't running",
     "promoSave": "Save box",
     "rewardsAtOrder": "Guests can use a loyalty reward while ordering",
-    "rewardsAtOrderHint": "Only from the phone their card is saved on. Points are held when the order is sent, taken when it is served, and given back if it is cancelled. Switch off to redeem at the cashier only."
+    "rewardsAtOrderHint": "Only from the phone their card is saved on. Points are held when the order is sent, taken when it is served, and given back if it is cancelled. Switch off to redeem at the cashier only.",
+    "coverPickTitle": "What matters most in the photo?",
+    "coverPickHint": "Tap the part that must stay in view (the food, the logo, the shop front) and the photo is cut around it. The previews show the result.",
+    "coverFitCrop": "Fill the header",
+    "coverFitCropHint": "The photo fills the space and is cut around the point you picked.",
+    "coverFitFull": "Show the whole photo",
+    "coverFitFullHint": "Nothing is cut; the space around it is filled with a blurred copy. Good for photos with text or that are not wide.",
+    "coverOnPhone": "On a phone",
+    "coverOnComputer": "On a computer",
+    "coverLookSave": "Save photo look"
   },
   "cashierSettings": {
     "title": "Order settings",

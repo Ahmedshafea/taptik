@@ -91,6 +91,19 @@ export interface MenuSettings {
   template: string;
   /** Optional header picture for templates with a cover or split header. */
   coverUrl: string;
+  /** The part of the cover that must stay in view, in percent from the left and the top. */
+  coverFocusX: number;
+  coverFocusY: number;
+  /** crop: fill the header around the focus point; full: the whole photo over a blurred copy of it. */
+  coverFit: CoverFit;
+}
+
+export type CoverFit = 'crop' | 'full';
+
+/** A focus value as stored: a whole percent from 0 to 100, the middle when unusable. */
+export function cleanFocus(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 50;
 }
 
 export interface CashierSettings {
@@ -176,6 +189,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     promoOfferId: '',
     template: 'classic',
     coverUrl: '',
+    coverFocusX: 50,
+    coverFocusY: 50,
+    coverFit: 'crop',
   },
   cashier: {
     sound: true,
@@ -210,7 +226,10 @@ export function parseSettings(raw: string | null | undefined): AppSettings {
     }
   }
   return {
-    menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}), deliveryZones: cleanZones(stored.menu?.deliveryZones), weekHours: cleanWeek(stored.menu?.weekHours), socials: { ...DEFAULT_SETTINGS.menu.socials, ...(stored.menu?.socials ?? {}) } },
+    menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}), deliveryZones: cleanZones(stored.menu?.deliveryZones), weekHours: cleanWeek(stored.menu?.weekHours), socials: { ...DEFAULT_SETTINGS.menu.socials, ...(stored.menu?.socials ?? {}) },
+      coverFocusX: cleanFocus(stored.menu?.coverFocusX ?? 50),
+      coverFocusY: cleanFocus(stored.menu?.coverFocusY ?? 50),
+      coverFit: stored.menu?.coverFit === 'full' ? 'full' : 'crop' },
     cashier: { ...DEFAULT_SETTINGS.cashier, ...(stored.cashier ?? {}) },
     bookings: { ...DEFAULT_SETTINGS.bookings, ...(stored.bookings ?? {}) },
     email: { ...DEFAULT_SETTINGS.email, ...(stored.email ?? {}) },

@@ -176,6 +176,7 @@ export default async function PublicMenuPage({
           localeSwitcher={<LocaleSwitcher />}
           template={template}
           cover={menuSettings.coverUrl || null}
+          coverLook={{ x: menuSettings.coverFocusX, y: menuSettings.coverFocusY, fit: menuSettings.coverFit }}
         />
         {menu.sections.every((section) => section.items.length === 0) ? (
           <p className={`px-5 py-16 text-center text-sm ${skin.muted}`}>{t('empty')}</p>

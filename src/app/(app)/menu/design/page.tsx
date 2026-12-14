@@ -4,8 +4,10 @@ import { requireRole } from '@/lib/auth';
 import { brandColorFor } from '@/lib/brand';
 import { getAppSettings, listBranches } from '@/lib/repo';
 import { ImageFileInput } from '@/components/image-file-input';
-import { MENU_TEMPLATES } from '@/lib/menu-templates';
-import { saveCoverAction, saveShopLogoAction, setMenuTemplateAction } from '../../settings/store-actions';
+import { MENU_TEMPLATES, menuTemplateById } from '@/lib/menu-templates';
+import { saveCoverAction, saveCoverLookAction, saveShopLogoAction, setMenuTemplateAction } from '../../settings/store-actions';
+import { COVER_SHAPES } from '@/components/menu-cover';
+import { CoverEditor } from './cover-editor';
 import { MenuColorForm } from '../../settings/own-forms';
 import { MenuTabs } from '../tabs';
 
@@ -135,7 +137,7 @@ export default async function MenuDesignPage({ searchParams }: { searchParams: P
           <div className="grid aspect-[16/6] place-items-center overflow-hidden rounded-lg border bg-muted text-xs text-muted-foreground">
             {menu.coverUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={menu.coverUrl} alt="" className="h-full w-full object-cover" />
+              <img src={menu.coverUrl} alt="" className="h-full w-full object-contain" />
             ) : (
               t('coverEmpty')
             )}
@@ -153,6 +155,26 @@ export default async function MenuDesignPage({ searchParams }: { searchParams: P
             ) : null}
           </div>
         </div>
+        {menu.coverUrl ? (
+          <CoverEditor
+            key={menu.coverUrl}
+            src={menu.coverUrl}
+            initial={{ x: menu.coverFocusX, y: menu.coverFocusY, fit: menu.coverFit }}
+            shape={COVER_SHAPES[menuTemplateById(menu.template).header]}
+            action={saveCoverLookAction}
+            labels={{
+              pickTitle: t('coverPickTitle'),
+              pickHint: t('coverPickHint'),
+              fitCrop: t('coverFitCrop'),
+              fitCropHint: t('coverFitCropHint'),
+              fitFull: t('coverFitFull'),
+              fitFullHint: t('coverFitFullHint'),
+              phone: t('coverOnPhone'),
+              computer: t('coverOnComputer'),
+              save: t('coverLookSave'),
+            }}
+          />
+        ) : null}
       </section>
     </div>
   );

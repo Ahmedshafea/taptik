@@ -2793,3 +2793,47 @@ test.describe('installable apps', () => {
     expect(await page.locator('link[rel=manifest]').getAttribute('href')).toBe('/app.webmanifest');
   });
 });
+
+test.describe('menu cover photo', () => {
+  test('the owner picks the part of the cover that stays in view, or shows it whole', async ({ page }) => {
+    const before = await withDb(async (db) => (await db.query<{ app_settings: string | null }>("select app_settings from merchants where slug = 'al-waha-demo'")).rows[0]?.app_settings ?? null);
+    await signIn(page, DEMO.owner, DEMO.password);
+    await page.goto('/menu/design#cover');
+    // a 3:2 photo, uploaded through the real form
+    const { default: sharp } = await import('sharp');
+    const png = await sharp({ create: { width: 300, height: 200, channels: 3, background: '#456789' } }).png().toBuffer();
+    await page.setInputFiles('input[name=cover]', { name: 'cover.png', mimeType: 'image/png', buffer: png });
+    await Promise.all([page.waitForURL(/saved=1/), page.locator('#cover form').first().locator('button[type=submit]').click()]);
+    const pad = page.getByTestId('cover-focus-pad');
+    await expect(pad).toBeVisible();
+    await expect(page.getByTestId('cover-preview-phone')).toBeVisible();
+    await expect(page.getByTestId('cover-preview-computer')).toBeVisible();
+
+    // tap near the top: the crop moves there
+    // (repeated until the page has hydrated and the tap registers)
+    await expect(async () => {
+      const box = (await pad.boundingBox())!;
+      await pad.click({ position: { x: box.width * 0.5, y: box.height * 0.2 } });
+      await expect(page.getByTestId('cover-look-save')).toBeEnabled({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await Promise.all([page.waitForURL(/saved=1/), page.getByTestId('cover-look-save').click()]);
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    const cover = page.getByTestId('menu-cover').first();
+    await expect(cover).toHaveAttribute('data-fit', 'crop');
+    const position = await cover.evaluate((img) => (img as HTMLImageElement).style.objectPosition);
+    expect(position).toMatch(/^50% (1[5-9]|2[0-5])%$/);
+
+    // the whole photo instead
+    await page.goto('/menu/design#cover');
+    await expect(async () => {
+      await page.getByTestId('cover-fit-full').check();
+      await expect(page.getByTestId('cover-look-save')).toBeEnabled({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await Promise.all([page.waitForURL(/saved=1/), page.getByTestId('cover-look-save').click()]);
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    await expect(page.getByTestId('menu-cover').first()).toHaveAttribute('data-fit', 'full');
+
+    // leave the demo shop as it was
+    await withDb((db) => db.query("update merchants set app_settings = $1 where slug = 'al-waha-demo'", [before]));
+  });
+});

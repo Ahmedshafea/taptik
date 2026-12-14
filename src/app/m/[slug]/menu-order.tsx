@@ -1,6 +1,7 @@
 'use client';
 
 import { offerInLine } from '@/lib/offer-label';
+import { CENTRED_COVER, MenuCover, type CoverLook } from '@/components/menu-cover';
 import { isMenuIcon, menuIcon } from '@/lib/menu-icons';
 import { formatMoney } from '@/lib/format';
 import { hasCharges, orderCharges, type ChargeRates } from '@/lib/charges';
@@ -80,6 +81,7 @@ export function MenuOrder({
   info = { prep: null, hours: null, promo: null },
   template = menuTemplateById(DEFAULT_MENU_TEMPLATE),
   cover = null,
+  coverLook = CENTRED_COVER,
 }: {
   menu: PublicMenu;
   brand: string;
@@ -117,6 +119,8 @@ export function MenuOrder({
   template?: MenuTemplate;
   /** Optional header picture chosen by the owner. */
   cover?: string | null;
+  /** where the cover is cut, or the whole photo (see MenuCover) */
+  coverLook?: CoverLook;
 }) {
   const t = useTranslations('publicMenu');
   const tOrders = useTranslations('orders');
@@ -1206,19 +1210,25 @@ export function MenuOrder({
   /* ---------------- headers ---------------- */
   const heroCover = (
     <section className="border-b border-[var(--menu-border)] bg-[var(--menu-card)]">
-      <div className={`relative w-full overflow-hidden ${cover ? 'h-44 sm:h-64' : 'h-36 sm:h-48'}`} style={{ background: heroGradient }}>
-        {cover ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
-            <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/30" />
-          </>
-        ) : (
-          <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
-        )}
-        <div className="absolute inset-x-0 top-3.5 mx-auto flex w-full max-w-6xl items-center justify-between px-4 sm:px-8">
-          {tableBadge ?? <span />}
-          <span className="rounded-full bg-white/95 text-slate-800 shadow-sm [&_button]:border-0 [&_button]:bg-transparent [&_button]:text-slate-800">{localeSwitcher}</span>
+      {/* on a computer the photo sits at the content's width (about 3:1), so far less of it is cut */}
+      <div className={cover ? 'mx-auto w-full max-w-6xl sm:px-8 sm:pt-5' : ''}>
+        <div
+          className={`relative w-full overflow-hidden ${cover ? 'h-44 sm:aspect-[3/1] sm:h-auto sm:rounded-2xl' : 'h-36 sm:h-48'}`}
+          style={{ background: heroGradient }}
+        >
+          {cover ? (
+            <>
+              <MenuCover src={cover} look={coverLook} />
+              {/* a light shade at the top only, so the buttons there stay readable */}
+              <div aria-hidden className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/35 to-transparent" />
+            </>
+          ) : (
+            <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
+          )}
+          <div className={`absolute inset-x-0 top-3.5 mx-auto flex w-full items-center justify-between px-4 ${cover ? '' : 'max-w-6xl sm:px-8'}`}>
+            {tableBadge ?? <span />}
+            <span className="rounded-full bg-white/95 text-slate-800 shadow-sm [&_button]:border-0 [&_button]:bg-transparent [&_button]:text-slate-800">{localeSwitcher}</span>
+          </div>
         </div>
       </div>
       <div className="mx-auto w-full max-w-6xl px-4 pb-5 sm:px-8">
@@ -1238,8 +1248,11 @@ export function MenuOrder({
   const heroCentered = (
     <section className={`border-b border-[var(--menu-border)] ${template.framed ? '' : 'bg-[var(--menu-card)]'}`}>
       {cover ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={cover} alt="" className="h-40 w-full object-cover sm:h-56" />
+        <div className="mx-auto w-full max-w-6xl sm:px-8 sm:pt-5">
+          <div className="relative h-40 w-full overflow-hidden sm:aspect-[3/1] sm:h-auto sm:rounded-2xl">
+            <MenuCover src={cover} look={coverLook} />
+          </div>
+        </div>
       ) : null}
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:px-8">
         {tableBadge ?? <span />}
@@ -1278,8 +1291,7 @@ export function MenuOrder({
         </div>
         <div className={`relative order-first min-h-44 md:order-none md:col-span-5 md:min-h-56 ${cover ? 'block' : 'hidden md:block'}`} style={{ background: heroGradient }}>
           {cover ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <MenuCover src={cover} look={coverLook} />
           ) : (
             <>
               <div aria-hidden className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(#ffffff 1.2px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
@@ -1300,8 +1312,11 @@ export function MenuOrder({
         </p>
       ) : null}
       {cover ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={cover} alt="" className="h-32 w-full object-cover sm:h-44" />
+        <div className="mx-auto w-full max-w-6xl sm:px-8 sm:pt-4">
+          <div className="relative h-32 w-full overflow-hidden sm:aspect-[4/1] sm:h-auto sm:rounded-2xl">
+            <MenuCover src={cover} look={coverLook} />
+          </div>
+        </div>
       ) : null}
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
         <div className="flex min-w-0 items-center gap-3">

@@ -8,7 +8,7 @@ import { cleanMenuSlug, isMenuSlug } from '@/lib/slug';
 import { isMenuTemplateId } from '@/lib/menu-templates';
 import { MAX_COVER_BYTES, releaseMedia, saveLogo } from '@/lib/uploads';
 import { isThemeId } from '@/lib/themes';
-import { cleanZones, flag } from '@/lib/app-settings';
+import { cleanFocus, cleanZones, flag } from '@/lib/app-settings';
 import { cleanRate } from '@/lib/charges';
 
 /** One click on a theme card applies it to the dashboard and the customer menu. */
@@ -227,8 +227,30 @@ export async function saveCoverAction(formData: FormData): Promise<void> {
       throw error;
     }
   }
-  await saveAppSettings(merchant.id, { ...current, menu: { ...current.menu, coverUrl } });
+  // a new photo starts centred: the old focus point belonged to the old photo
+  const fresh = coverUrl !== current.menu.coverUrl;
+  await saveAppSettings(merchant.id, {
+    ...current,
+    menu: { ...current.menu, coverUrl, ...(fresh ? { coverFocusX: 50, coverFocusY: 50, coverFit: 'crop' as const } : {}) },
+  });
   if (current.menu.coverUrl && current.menu.coverUrl !== coverUrl) await releaseMedia(current.menu.coverUrl);
+  revalidatePath('/', 'layout');
+  redirect('/menu/design?saved=1#cover');
+}
+
+/** How the cover sits in the header: the point that stays in view, or the whole photo. */
+export async function saveCoverLookAction(formData: FormData): Promise<void> {
+  const { merchant } = await requireRole(['owner']);
+  const current = await getAppSettings(merchant.id);
+  await saveAppSettings(merchant.id, {
+    ...current,
+    menu: {
+      ...current.menu,
+      coverFocusX: cleanFocus(formData.get('focus_x')),
+      coverFocusY: cleanFocus(formData.get('focus_y')),
+      coverFit: formData.get('fit') === 'full' ? 'full' : 'crop',
+    },
+  });
   revalidatePath('/', 'layout');
   redirect('/menu/design?saved=1#cover');
 }
