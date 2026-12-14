@@ -7,7 +7,8 @@ import { cardExpiryDate } from '@/lib/points-expiry';
 import { getCardByCode } from '@/lib/repo';
 import { balanceLabel } from '@/lib/program-text';
 import { Card as UiCard, CardContent } from '@/components/ui/card';
-import { getWalletState } from '@/lib/wallet/config';
+import { walletButtonShown } from '@/lib/wallet/config';
+import { pushPublicKey } from '@/lib/push';
 import { CardActions } from './card-actions';
 import { RememberCard } from '@/components/saved-card';
 
@@ -41,7 +42,7 @@ export async function generateViewport({ params }: { params: Promise<{ code: str
   return { themeColor: found?.program.background_color ?? '#0f172a' };
 }
 
-export default async function CardPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function CardPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ wallet?: string }> }) {
   const { code } = await params;
   const found = await loadCardByCode(code);
   if (!found) notFound();
@@ -53,8 +54,8 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
   const stampsTotal = program.stamps_required ?? 0;
   // the whole name: a first word alone can be a title or a nickname ("أهلاً تجربة")
   const firstName = customer.full_name.trim();
-  const walletState = await getWalletState();
-  const walletMode: 'on' | 'off' = walletState.configured ? 'on' : 'off';
+  // shown once the platform admin switches it on; ?wallet=1 shows it for testing
+  const walletMode: 'on' | 'off' = (await walletButtonShown((await searchParams).wallet === '1')) ? 'on' : 'off';
   // a program whose balance expires: the customer sees the day, while there is a balance to lose
   const expiresOn = card.points > 0 || card.stamps > 0 ? await cardExpiryDate(card.merchant_id, card.id) : null;
   // what the customer can take today, said on the card itself
@@ -140,7 +141,7 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
 
       <UiCard>
         <CardContent className="space-y-3 p-4">
-          <CardActions code={code} wallet={walletMode} />
+          <CardActions code={code} wallet={walletMode} pushKey={pushPublicKey()} />
           <RememberCard merchantId={card.merchant_id} code={code} />
           {expiresOn ? (
             <p data-testid="card-expiry" className="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">

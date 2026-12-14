@@ -2,11 +2,14 @@ import { getTranslations } from 'next-intl/server';
 import { walletSummary } from '@/lib/wallet/sync';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { retryWalletNow } from './actions';
+import { retryWalletNow, setWalletButtonAction } from './actions';
+import { getPlatformSetting } from '@/lib/repo';
+import { WALLET_BUTTON_KEY } from '@/lib/wallet/config';
 
 export async function WalletPanel() {
   const t = await getTranslations('admin');
   const s = await walletSummary();
+  const buttonOn = (await getPlatformSetting(WALLET_BUTTON_KEY)) === '1';
   return (
     <Card data-testid="wallet-panel">
       <CardHeader>
@@ -34,6 +37,18 @@ export async function WalletPanel() {
             ))}
           </ul>
         ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3" data-testid="wallet-button-switch">
+          <div className="min-w-0">
+            <p className="font-medium">{t('walletButtonTitle')}</p>
+            <p className="text-xs text-muted-foreground">{t(buttonOn ? 'walletButtonOnHint' : 'walletButtonOffHint')}</p>
+          </div>
+          <form action={setWalletButtonAction}>
+            <input type="hidden" name="on" value={buttonOn ? '0' : '1'} />
+            <Button type="submit" size="sm" variant={buttonOn ? 'outline' : 'default'} data-state={buttonOn ? 'on' : 'off'}>
+              {t(buttonOn ? 'walletButtonHide' : 'walletButtonShow')}
+            </Button>
+          </form>
+        </div>
         <form action={retryWalletNow}>
           <Button type="submit" variant="outline" size="sm">
             {t('walletRetry')}

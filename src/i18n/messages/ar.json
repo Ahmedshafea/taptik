@@ -1147,7 +1147,12 @@
     "googleRemove": "شيل الدخول بـ Google",
     "google_saved": "اتحفظ.",
     "google_removed": "اتشال الدخول بـ Google.",
-    "google_bad": "الـ Client ID لازم ينتهي بـ .apps.googleusercontent.com، واكتب الـ Client secret."
+    "google_bad": "الـ Client ID لازم ينتهي بـ .apps.googleusercontent.com، واكتب الـ Client secret.",
+    "walletButtonTitle": "زرار «أضف إلى محفظة Google» للعملاء",
+    "walletButtonOffHint": "مخفي دلوقتي: العملاء بيشوفوا «نزّل الكارت على الشاشة الرئيسية» بس. للتجربة افتح أي كارت وزوّد ?wallet=1 في آخر اللينك.",
+    "walletButtonOnHint": "ظاهر لكل العملاء على صفحة الكارت.",
+    "walletButtonShow": "اظهره للعملاء",
+    "walletButtonHide": "اخفيه"
   },
   "programs": {
     "title": "برامج الولاء",
@@ -1260,7 +1265,12 @@
     "googleWalletAlt": "أضف إلى محفظة Google",
     "rewardReady": "عندك مكافأة جاهزة: {reward}. قول للكاشير.",
     "rewardGeneric": "مكافأة",
-    "expiresOn": "رصيدك بينتهي يوم {date} لو ما زرتناش قبلها. أي زيارة بتمدّه."
+    "expiresOn": "رصيدك بينتهي يوم {date} لو ما زرتناش قبلها. أي زيارة بتمدّه.",
+    "pushTurnOn": "فعّل الإشعارات",
+    "pushOn": "الإشعارات شغالة: هيوصلك كل ختم ومكافأة وعرض.",
+    "pushTurnOff": "اقفلها",
+    "pushDenied": "الإشعارات مقفولة من إعدادات الموبايل. افتحها من إعدادات المتصفح لو عايز توصلك.",
+    "pushNeedsInstall": "عشان توصلك إشعارات على الآيفون: نزّل الكارت على الشاشة الرئيسية الأول، وافتحه من هناك."
   },
   "insights": {
     "period": "الفترة",
@@ -1377,10 +1387,10 @@
     "failedNote": "الإيميل ما وصلش. الملخص محفوظ هنا."
   },
   "messages": {
-    "title": "رسائل المحفظة",
-    "subtitle": "اكتب عرض قصير يتضاف لكل كروت Google Wallet عند عملائك",
+    "title": "رسائل العملاء",
+    "subtitle": "اكتب عرض قصير يوصل لعملائك على كارت الولاء: إشعار على الموبايل، أو في Google Wallet.",
     "needWallet": "الميزة دي محتاجة ربط محفظة Google (Issuer ID ومفتاح حساب الخدمة). لسه مش متظبطة، فمش هتقدر تبعت رسايل دلوقتي.",
-    "noRecipients": "مفيش كروت في المحفظة لسه. الرسالة بتتبعت للكروت اللي اتعمللها pass في Google Wallet.",
+    "noRecipients": "مفيش عملاء توصلهم رسايل لسه. الرسالة بتوصل للكروت اللي العميل فعّل عليها الإشعارات، أو اللي في Google Wallet.",
     "recipients": "هتوصل لـ {n} كارت",
     "header": "العنوان",
     "body": "نص العرض",
@@ -1410,7 +1420,7 @@
     "winbackDaysBefore": "ابعتها للعميل اللي ما جاش من",
     "winbackDaysAfter": "يوم",
     "winbackAwayNow": "دلوقتي فيه {n} عميل على المحفظة ما جوش من {days} يوم.",
-    "winbackWaitsWallet": "الرسالة جاهزة، وهتبدأ تتبعت أول ما محفظة Google تشتغل.",
+    "winbackWaitsWallet": "الرسالة جاهزة، وهتبدأ تتبعت أول ما الإشعارات أو محفظة Google تشتغل.",
     "winbackSave": "احفظ",
     "winbackSaved": "اتحفظت رسالة «وحشتنا».",
     "autoTag": "أوتوماتيك",

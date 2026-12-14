@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { requireRole } from '@/lib/auth';
-import { clampAwayDays, createCampaign, drainMessageDeliveries, MessageError, BODY_MAX, HEADER_MAX } from '@/lib/wallet/messages';
+import { clampAwayDays, createCampaign, drainMessageDeliveries, drainPushDeliveries, MessageError, BODY_MAX, HEADER_MAX } from '@/lib/wallet/messages';
 import { getAppSettings, saveAppSettings } from '@/lib/repo';
 
 const number = (value: FormDataEntryValue | null) => Number(String(value ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))));
@@ -22,6 +22,7 @@ export async function sendWalletMessageAction(formData: FormData) {
     target = `/messages?msg=sent&n=${result.recipients}`;
     after(async () => {
       await drainMessageDeliveries(500);
+      await drainPushDeliveries(500);
     });
   } catch (error) {
     if (error instanceof MessageError) {

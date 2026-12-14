@@ -2,6 +2,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
 import { getWalletState } from '@/lib/wallet/config';
+import { pushConfigured } from '@/lib/push';
 import {
   BODY_MAX,
   HEADER_MAX,
@@ -45,6 +46,8 @@ export default async function MessagesPage({
     }).format(new Date(iso));
 
   const wallet = await getWalletState();
+  // messages go out by Wallet, by the card's notifications, or both
+  const canSend = wallet.configured || pushConfigured();
   const quota = await messageQuota(merchant.id);
   const recipients = await recipientCount(merchant.id);
   const campaigns = await listCampaigns(merchant.id);
@@ -82,7 +85,7 @@ export default async function MessagesPage({
         </div>
       ) : null}
 
-      {!wallet.configured ? (
+      {!canSend ? (
         <div data-testid="wallet-off" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900">
           {t('needWallet')}
         </div>
@@ -167,7 +170,7 @@ export default async function MessagesPage({
               <Textarea name="winback_body" maxLength={BODY_MAX} rows={2} defaultValue={winback.body} required className="mt-1" />
             </label>
             <p className="num text-xs text-muted-foreground" data-testid="winback-away">{t('winbackAwayNow', { n: awayNow, days: winback.days })}</p>
-            {!wallet.configured ? <p className="text-xs text-amber-800">{t('winbackWaitsWallet')}</p> : null}
+            {!canSend ? <p className="text-xs text-amber-800">{t('winbackWaitsWallet')}</p> : null}
             <Button type="submit">{t('winbackSave')}</Button>
           </form>
         </CardContent>

@@ -1147,7 +1147,12 @@
     "googleRemove": "Turn Google sign-in off",
     "google_saved": "Saved.",
     "google_removed": "Google sign-in is off.",
-    "google_bad": "The Client ID must end in .apps.googleusercontent.com, and the Client secret is needed."
+    "google_bad": "The Client ID must end in .apps.googleusercontent.com, and the Client secret is needed.",
+    "walletButtonTitle": "«Add to Google Wallet» button for customers",
+    "walletButtonOffHint": "Hidden now: customers only see «add the card to the home screen». To test, open any card with ?wallet=1 at the end of the link.",
+    "walletButtonOnHint": "Shown to every customer on the card page.",
+    "walletButtonShow": "Show to customers",
+    "walletButtonHide": "Hide"
   },
   "programs": {
     "title": "Loyalty programs",
@@ -1260,7 +1265,12 @@
     "googleWalletAlt": "Add to Google Wallet",
     "rewardReady": "You have a reward ready: {reward}. Tell the cashier.",
     "rewardGeneric": "a reward",
-    "expiresOn": "Your balance expires on {date} unless you visit before. Any visit extends it."
+    "expiresOn": "Your balance expires on {date} unless you visit before. Any visit extends it.",
+    "pushTurnOn": "Turn on notifications",
+    "pushOn": "Notifications are on: every stamp, reward and offer reaches you.",
+    "pushTurnOff": "Turn off",
+    "pushDenied": "Notifications are blocked in the phone's settings. Allow them in the browser settings to get them.",
+    "pushNeedsInstall": "To get notifications on iPhone: add the card to the home screen first and open it from there."
   },
   "insights": {
     "period": "Period",
@@ -1377,10 +1387,10 @@
     "failedNote": "The email did not go out. The summary is kept here."
   },
   "messages": {
-    "title": "Wallet messages",
-    "subtitle": "Write a short offer and add it to every Google Wallet card",
+    "title": "Customer messages",
+    "subtitle": "Write a short offer that reaches your customers on their loyalty card: a phone notification, or in Google Wallet.",
     "needWallet": "This needs Google Wallet to be connected (Issuer ID and service account key). It is not set up yet, so you cannot send messages now.",
-    "noRecipients": "No wallet passes exist yet. A message goes to cards that have a Google Wallet pass.",
+    "noRecipients": "No customers can receive messages yet. A message reaches cards with notifications turned on, or cards in Google Wallet.",
     "recipients": "Will reach {n} cards",
     "header": "Title",
     "body": "Offer text",
@@ -1410,7 +1420,7 @@
     "winbackDaysBefore": "Send it to customers away for",
     "winbackDaysAfter": "days",
     "winbackAwayNow": "Right now {n} wallet customers have been away for {days} days.",
-    "winbackWaitsWallet": "The message is ready and starts going out once Google Wallet is live.",
+    "winbackWaitsWallet": "The message is ready and starts going out once notifications or Google Wallet are live.",
     "winbackSave": "Save",
     "winbackSaved": "«We miss you» message saved.",
     "autoTag": "Automatic",

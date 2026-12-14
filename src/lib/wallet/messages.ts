@@ -1,9 +1,10 @@
-import { all, newId, nowIso, one, run } from '../db';
+import { all, newId, nowIso, one, run, type SqlValue } from '../db';
 import { featureBlockReason } from '../billing/entitlements';
 import { getWalletState } from './config';
 import { addMessage, patchObject, WalletApiError } from './google';
 import { parseSettings, type WinbackSettings } from '../app-settings';
 import { hourInZone } from '../hours';
+import { pushConfigured, pushToCard } from '../push';
 
 /**
  * Offers sent to every Google Wallet card with the addMessage API.
@@ -80,11 +81,45 @@ export const WINBACK_GAP_DAYS = 30;
 const awaySince = (days: number, now: Date) => new Date(now.getTime() - days * DAY_MS).toISOString();
 const AWAY_SQL = `coalesce(last_visit_at, issued_at, created_at) < ?`;
 
-/** Cards with Google Wallet; with `awayDays`, only those with no visit for that many days. */
+/**
+ * A card the shop can message: on Google Wallet (when Wallet is set up) or with a phone
+ * that turned on the card's notifications (when push is set up). `c` is the cards alias.
+ */
+async function reachSql(countAnyway = false): Promise<string | null> {
+  let wallet = (await getWalletState()).configured;
+  let push = pushConfigured();
+  if (!wallet && !push) {
+    if (!countAnyway) return null;
+    // only counting (nothing set up to send yet): every card that could be reached
+    wallet = true;
+    push = true;
+  }
+  const parts = [
+    wallet ? 'c.wallet_object_id is not null' : null,
+    push ? 'exists (select 1 from push_subscriptions s where s.card_id = c.id)' : null,
+  ].filter(Boolean);
+  return `(${parts.join(' or ')})`;
+}
+
+/** The cards a message goes to, each with how: by push when the phone allows it, else the Wallet pass. */
+async function reachableCards(merchantId: string, extraSql: string, params: SqlValue[], countAnyway = false) {
+  const reach = await reachSql(countAnyway);
+  if (!reach) return [];
+  return all<{ id: string; wallet_object_id: string | null; push: number }>(
+    `select c.id, c.wallet_object_id, ${pushConfigured() ? 'exists (select 1 from push_subscriptions s where s.card_id = c.id)' : 'false'} as push
+       from cards c where c.merchant_id = ? and c.status = 'active' and ${reach} ${extraSql}`,
+    [merchantId, ...params]
+  );
+}
+
+/** Cards the shop can message (Wallet or push); with `awayDays`, only those with no visit for that many days. */
 export async function recipientCount(merchantId: string, awayDays: number | null = null, now = new Date()): Promise<number> {
+  const reach = await reachSql(true);
+  if (!reach) return 0;
+  const away = AWAY_SQL.replace(/last_visit_at|issued_at|created_at/g, (col) => `c.${col}`);
   const row = await one<{ total: number }>(
-    `select count(*) as total from cards where merchant_id = ? and status = 'active' and wallet_object_id is not null
-     ${awayDays ? `and ${AWAY_SQL}` : ''}`,
+    `select count(*) as total from cards c where c.merchant_id = ? and c.status = 'active' and ${reach}
+     ${awayDays ? `and ${away}` : ''}`,
     awayDays ? [merchantId, awaySince(awayDays, now)] : [merchantId]
   );
   return Number(row?.total ?? 0);
@@ -106,8 +141,7 @@ export async function createCampaign(input: {
   const body = input.body.trim();
   if (!header || !body || header.length > HEADER_MAX || body.length > BODY_MAX) throw new MessageError('invalid');
 
-  const state = await getWalletState();
-  if (!state.configured) throw new MessageError('not_configured');
+  if (!(await reachSql())) throw new MessageError('not_configured');
 
   if (input.notify) {
     const quota = await messageQuota(input.merchantId, input.now);
@@ -115,10 +149,10 @@ export async function createCampaign(input: {
   }
 
   const awayDays = input.awayDays ? clampAwayDays(input.awayDays) : null;
-  const cards = await all<{ id: string; wallet_object_id: string }>(
-    `select id, wallet_object_id from cards where merchant_id = ? and status = 'active' and wallet_object_id is not null
-     ${awayDays ? `and ${AWAY_SQL}` : ''}`,
-    awayDays ? [input.merchantId, awaySince(awayDays, input.now ?? new Date())] : [input.merchantId]
+  const cards = await reachableCards(
+    input.merchantId,
+    awayDays ? `and ${AWAY_SQL.replace(/last_visit_at|issued_at|created_at/g, (col) => `c.${col}`)}` : '',
+    awayDays ? [awaySince(awayDays, input.now ?? new Date())] : []
   );
   if (cards.length === 0) throw new MessageError('no_recipients');
 
@@ -130,7 +164,7 @@ export async function createCampaign(input: {
 async function queueMessage(
   merchantId: string,
   input: { header: string; body: string; notify: boolean; staffId: string | null; kind: 'manual' | 'winback'; awayDays: number | null },
-  cards: { id: string; wallet_object_id: string }[]
+  cards: { id: string; wallet_object_id: string | null; push: number | boolean }[]
 ): Promise<string> {
   const id = newId();
   const time = nowIso();
@@ -143,7 +177,10 @@ async function queueMessage(
       `insert into wallet_message_deliveries (id, merchant_id, message_id, card_id, object_id, message_type, status,
                                               created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, 'queued', ?, ?)`,
-      [newId(), merchantId, id, card.id, card.wallet_object_id, input.notify ? 'TEXT_AND_NOTIFY' : 'TEXT', time, time]
+      // a phone with the card's notifications on gets a push; otherwise the Wallet pass
+      card.push || !card.wallet_object_id
+        ? [newId(), merchantId, id, card.id, 'push', 'PUSH', time, time]
+        : [newId(), merchantId, id, card.id, card.wallet_object_id, input.notify ? 'TEXT_AND_NOTIFY' : 'TEXT', time, time]
     );
   }
   return id;
@@ -155,14 +192,15 @@ async function queueMessage(
  * today (those wait for a later day).
  */
 async function winbackCards(merchantId: string, days: number, now: Date) {
-  return all<{ id: string; wallet_object_id: string }>(
-    `select c.id, c.wallet_object_id from cards c
-     where c.merchant_id = ? and c.status = 'active' and c.wallet_object_id is not null and ${AWAY_SQL.replace(/last_visit_at|issued_at|created_at/g, (col) => `c.${col}`)}
+  return reachableCards(
+    merchantId,
+    `and ${AWAY_SQL.replace(/last_visit_at|issued_at|created_at/g, (col) => `c.${col}`)}
        and not exists (select 1 from wallet_message_deliveries d join wallet_messages m on m.id = d.message_id
                        where d.card_id = c.id and m.kind = 'winback' and d.created_at >= ?)
        and (select count(*) from wallet_message_deliveries d
             where d.card_id = c.id and d.status = 'sent' and d.message_type = 'TEXT_AND_NOTIFY' and d.sent_at >= ?) < ?`,
-    [merchantId, awaySince(days, now), awaySince(WINBACK_GAP_DAYS, now), new Date(now.getTime() - DAY_MS).toISOString(), NOTIFY_MAX_PER_24H]
+    [awaySince(days, now), awaySince(WINBACK_GAP_DAYS, now), new Date(now.getTime() - DAY_MS).toISOString(), NOTIFY_MAX_PER_24H],
+    true
   );
 }
 
@@ -181,7 +219,8 @@ export async function runWinback(merchantId: string, settings: WinbackSettings, 
   if (today) return { merchantId, status: 'already_today', cards: 0 };
   const cards = header && body ? await winbackCards(merchantId, days, now) : [];
   // without Google Wallet set up nothing is queued, so no old message piles up for later
-  if (!(await getWalletState()).configured) return { merchantId, status: 'not_configured', cards: cards.length };
+  // nothing set up to deliver: nothing is queued, so no old message piles up for later
+  if (!(await reachSql())) return { merchantId, status: 'not_configured', cards: cards.length };
   if (cards.length === 0) return { merchantId, status: 'none_due', cards: 0 };
   await queueMessage(merchantId, { header, body, notify: true, staffId: null, kind: 'winback', awayDays: days }, cards);
   return { merchantId, status: 'queued', cards: cards.length };
@@ -202,7 +241,10 @@ export async function runWinbackForAll(now = new Date()): Promise<WinbackResult[
     if (hourInZone(shop.timezone || 'Africa/Cairo', now) < WINBACK_HOUR) continue;
     out.push(await runWinback(shop.id, winback, now));
   }
-  if (out.some((result) => result.status === 'queued')) await drainMessageDeliveries(500);
+  if (out.some((result) => result.status === 'queued')) {
+    await drainMessageDeliveries(500);
+    await drainPushDeliveries(500);
+  }
   return out;
 }
 
@@ -231,7 +273,7 @@ export async function drainMessageDeliveries(limit = 25): Promise<{ sent: number
   }>(
     `select d.id, d.merchant_id, d.message_id, d.card_id, d.object_id, d.message_type, d.attempts, m.header, m.body
      from wallet_message_deliveries d join wallet_messages m on m.id = d.message_id
-     where d.status = 'queued' and (d.next_attempt_at is null or d.next_attempt_at <= ?)
+     where d.status = 'queued' and d.message_type <> 'PUSH' and (d.next_attempt_at is null or d.next_attempt_at <= ?)
      order by d.created_at asc limit ?`,
     [nowIso(), limit]
   );
@@ -322,4 +364,37 @@ export async function listCampaigns(merchantId: string, limit = 10) {
      from wallet_messages m where m.merchant_id = ? order by m.created_at desc limit ?`,
     [merchantId, limit]
   );
+}
+
+/** Sends queued push deliveries (cards whose phone turned notifications on). Never throws. */
+export async function drainPushDeliveries(limit = 200): Promise<{ sent: number; failed: number }> {
+  const out = { sent: 0, failed: 0 };
+  if (!pushConfigured()) return out;
+  const due = await all<{ id: string; card_id: string; message_id: string; header: string; body: string; card_code: string | null }>(
+    `select d.id, d.card_id, d.message_id, m.header, m.body, c.card_code
+       from wallet_message_deliveries d
+       join wallet_messages m on m.id = d.message_id
+       join cards c on c.id = d.card_id
+      where d.status = 'queued' and d.message_type = 'PUSH'
+      order by d.created_at asc limit ?`,
+    [limit]
+  );
+  for (const d of due) {
+    const result = await pushToCard(d.card_id, {
+      title: d.header,
+      body: d.body,
+      url: d.card_code ? `/card/${d.card_code}` : '/',
+      tag: `message-${d.message_id}`,
+      icon: d.card_code ? `/card/${d.card_code}/icon?size=192` : undefined,
+    }).catch(() => ({ sent: 0, failed: 1 }));
+    const time = nowIso();
+    if (result.sent > 0) {
+      out.sent += 1;
+      await run(`update wallet_message_deliveries set status = 'sent', sent_at = ?, last_error = null, updated_at = ? where id = ?`, [time, time, d.id]);
+    } else {
+      out.failed += 1;
+      await run(`update wallet_message_deliveries set status = 'failed', last_error = ?, updated_at = ? where id = ?`, ['no phone reached', time, d.id]);
+    }
+  }
+  return out;
 }

@@ -98,3 +98,18 @@ export function publicBaseUrl(): string | null {
   const base = appBaseUrl();
   return isPublicBaseUrl(base) ? base : null;
 }
+
+/** Platform setting: whether guests see «Add to Google Wallet» ('1') or not (anything else). */
+export const WALLET_BUTTON_KEY = 'wallet_button_public';
+
+/**
+ * Whether the card page shows «Add to Google Wallet»: Wallet set up, and the platform
+ * admin switched the button on (off by default while Google has not approved the issuer).
+ * `preview` (?wallet=1 on the card) shows it anyway, for testing.
+ */
+export async function walletButtonShown(preview = false): Promise<boolean> {
+  if (!(await getWalletState()).configured) return false;
+  if (preview) return true;
+  const { getPlatformSetting } = await import('../repo');
+  return (await getPlatformSetting(WALLET_BUTTON_KEY)) === '1';
+}

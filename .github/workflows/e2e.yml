@@ -79,6 +79,9 @@ jobs:
           # lets the tests run the daily job (balance expiry) from localhost
           ALLOW_LOCAL_CRON: '1'
         run: |
+          # throwaway keys for this run only, so the card's notifications can be tested
+          VAPID_KEYS="$(node -e "const k=require('web-push').generateVAPIDKeys();console.log(k.publicKey+' '+k.privateKey)")"
+          export VAPID_PUBLIC_KEY="${VAPID_KEYS%% *}" VAPID_PRIVATE_KEY="${VAPID_KEYS##* }"
           nohup npm start > /tmp/app.log 2>&1 &
           for i in $(seq 1 60); do
             curl -fs http://localhost:3000/api/health > /dev/null && exit 0

@@ -17,7 +17,7 @@ import { isUniqueViolation } from './repo/cards';
  * refund and the owner gets an alert. One reversal per earn.
  */
 
-type Outcome = { done: boolean; reason?: string };
+type Outcome = { done: boolean; reason?: string; cardId?: string };
 
 async function queueWallet(db: Tx, merchantId: string, cardId: string, reason: string) {
   await mutate(
@@ -117,7 +117,7 @@ export async function earnFromOrder(merchantId: string, orderId: string, staffId
         [amount, time, card.customer_id, merchantId]
       );
       await queueWallet(db, merchantId, card.id, 'earn');
-      return { done: true };
+      return { done: true, cardId: card.id };
     });
   } catch (error) {
     // the same order served twice at once: the other one earned it

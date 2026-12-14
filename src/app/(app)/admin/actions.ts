@@ -148,6 +148,17 @@ export async function toggleLink(formData: FormData) {
   revalidatePath('/admin/links');
 }
 
+/** Shows or hides «Add to Google Wallet» on every customer card. */
+export async function setWalletButtonAction(formData: FormData) {
+  const { user } = await requirePlatformAdmin('full');
+  const on = String(formData.get('on') ?? '') === '1';
+  const { WALLET_BUTTON_KEY } = await import('@/lib/wallet/config');
+  const { setPlatformValue } = await import('@/lib/repo');
+  await setPlatformValue({ key: WALLET_BUTTON_KEY, label: 'Google Wallet button shown to customers', value: on ? '1' : '0', userId: user.id });
+  await logAdmin({ admin: { id: user.id, email: user.email }, action: 'wallet_button', detail: on ? 'shown' : 'hidden' });
+  revalidatePath('/admin', 'layout');
+}
+
 export async function retryWalletNow() {
   await requirePlatformAdmin('full');
   const { drainWalletQueue } = await import('@/lib/wallet/sync');

@@ -2477,6 +2477,13 @@ test.describe('wallet win-back message', () => {
           [newId(), merchant.id, messageId, cards[0]!.id, daysAgo(10)]
         );
         await db.query('update merchants set timezone = $1 where id = $2', [zone, merchant.id]);
+        // the same cards with a phone that turned notifications on (when push is set up, as in CI)
+        for (const [index, card] of cards.entries()) {
+          await db.query(
+            `insert into push_subscriptions (id, merchant_id, card_id, endpoint, p256dh, auth, created_at) values ($1, $2, $3, $4, 'k', 'a', now()::text)`,
+            [newId(), merchant.id, card.id, `https://push.invalid/e2e-winback-${index}`]
+          );
+        }
       });
 
       await signIn(page, DEMO.owner, DEMO.password);
@@ -2491,11 +2498,14 @@ test.describe('wallet win-back message', () => {
 
       const run = await (await request.get('/api/cron/digest-hourly/12')).json();
       const mine = (run.winback as { merchantId: string; status: string; cards: number }[]).find((entry) => entry.merchantId === merchant.id);
-      // no Google Wallet here: nothing is queued, but the one card due is counted
-      expect(mine).toEqual({ merchantId: merchant.id, status: 'not_configured', cards: 1 });
+      // the one card due: counted when nothing can send yet, queued when push is set up
+      expect(mine?.cards).toBe(1);
+      expect(['not_configured', 'queued']).toContain(mine?.status);
     } finally {
       await withDb(async (db) => {
         await db.query('delete from wallet_messages where id = $1', [messageId]);
+        await db.query(`delete from wallet_messages where merchant_id = $1 and kind = 'winback'`, [merchant.id]);
+        await db.query(`delete from push_subscriptions where endpoint like 'https://push.invalid/e2e-winback-%'`);
         for (const card of cards) await db.query('update cards set wallet_object_id = null, last_visit_at = $1 where id = $2', [card.last_visit_at, card.id]);
         await db.query('update merchants set app_settings = $1, timezone = $2 where id = $3', [merchant.app_settings, merchant.timezone, merchant.id]);
       });
@@ -2537,5 +2547,55 @@ test.describe('my orders on the menu', () => {
     await page.goto(`/m/${DEMO.menuSlug}`);
     await expect(page.getByTestId('my-orders-open')).toBeVisible();
     await expect(page.getByTestId('my-order-bar')).toHaveCount(0);
+  });
+});
+
+test.describe('wallet button switch and card notifications', () => {
+  test('the platform admin hides or shows «Add to Google Wallet» for customers', async ({ page }) => {
+    const before = await withDb(async (db) => (await db.query<{ value: string }>(`select value from platform_settings where key = 'wallet_button_public'`)).rows[0]?.value ?? null);
+    try {
+      await withDb((db) => db.query(`delete from platform_settings where key = 'wallet_button_public'`));
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto('/admin/settings?tab=advanced');
+      const panel = page.getByTestId('wallet-button-switch');
+      await expect(panel).toContainText('مخفي دلوقتي');
+      await panel.getByRole('button', { name: 'اظهره للعملاء' }).click();
+      await expect(page.getByTestId('wallet-button-switch')).toContainText('ظاهر لكل العملاء');
+      await expect.poll(async () => withDb(async (db) => (await db.query<{ value: string }>(`select value from platform_settings where key = 'wallet_button_public'`)).rows[0]?.value)).toBe('1');
+      await page.getByTestId('wallet-button-switch').getByRole('button', { name: 'اخفيه' }).click();
+      await expect(page.getByTestId('wallet-button-switch')).toContainText('مخفي دلوقتي');
+    } finally {
+      await withDb(async (db) => {
+        await db.query(`delete from platform_settings where key = 'wallet_button_public'`);
+        if (before !== null) await db.query(`insert into platform_settings (key, label, value, is_secret, updated_at) values ('wallet_button_public', 'x', $1, 0, now()::text)`, [before]);
+      });
+    }
+  });
+
+  test('the card offers notifications, and a phone subscription is kept and removed', async ({ page, request }) => {
+    const card = await withDb(async (db) =>
+      (await db.query<{ id: string; card_code: string }>(`select c.id, c.card_code from cards c join merchants m on m.id = c.merchant_id where m.slug = 'al-waha-demo' and c.card_code is not null limit 1`)).rows[0]!
+    );
+    // (the browser here can't reach a real push service, so the phone's side is sent as it would be)
+    const subscription = { endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${Date.now()}`, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } };
+    try {
+      await page.context().grantPermissions(['notifications']);
+      await page.goto(`/card/${card.card_code}`);
+      await expect(page.getByTestId('push-turn-on').or(page.getByTestId('push-denied'))).toBeVisible();
+
+      expect((await request.post('/api/push', { data: { code: card.card_code, subscription } })).status()).toBe(200);
+      await expect.poll(async () => withDb(async (db) => (await db.query('select 1 from push_subscriptions where card_id = $1', [card.id])).rowCount)).toBe(1);
+      // the same phone again: still one row
+      await request.post('/api/push', { data: { code: card.card_code, subscription } });
+      await expect.poll(async () => withDb(async (db) => (await db.query('select 1 from push_subscriptions where card_id = $1', [card.id])).rowCount)).toBe(1);
+      // a made-up card or a non-https address is refused
+      expect((await request.post('/api/push', { data: { code: 'f'.repeat(48), subscription } })).status()).toBe(404);
+      expect((await request.post('/api/push', { data: { code: card.card_code, subscription: { ...subscription, endpoint: 'http://evil.test/x' } } })).status()).toBe(400);
+
+      await request.delete('/api/push', { data: { endpoint: subscription.endpoint } });
+      await expect.poll(async () => withDb(async (db) => (await db.query('select 1 from push_subscriptions where card_id = $1', [card.id])).rowCount)).toBe(0);
+    } finally {
+      await withDb((db) => db.query('delete from push_subscriptions where card_id = $1', [card.id]));
+    }
   });
 });

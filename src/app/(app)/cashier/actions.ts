@@ -7,6 +7,7 @@ import { requireApp } from '@/lib/auth';
 import { performOperation } from '@/lib/cashier';
 import { cashierBlockReason } from '@/lib/billing/entitlements';
 import { drainWalletQueue } from '@/lib/wallet/sync';
+import { pushCardUpdate } from '@/lib/push';
 import { adjustPoints, createCard, createCustomer, RepoError } from '@/lib/repo';
 
 function branchFrom(formData: FormData): string | null {
@@ -68,6 +69,7 @@ export async function addOperationAction(formData: FormData) {
   revalidatePath('/cashier');
   after(async () => {
     await drainWalletQueue(3);
+    if (result.ok) await pushCardUpdate(cardId, 'earn').catch(() => undefined);
   });
 
   if (!result.ok) {
@@ -118,6 +120,7 @@ export async function redeemAction(formData: FormData) {
   revalidatePath('/cashier');
   after(async () => {
     await drainWalletQueue(3);
+    if (result.ok) await pushCardUpdate(cardId, 'redeem').catch(() => undefined);
   });
   if (!result.ok) {
     if (result.code === 'too_soon') {

@@ -1,6 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { pushCardUpdate } from '@/lib/push';
 import { cookies } from 'next/headers';
 import { BILL_RESULT_COOKIE } from './tables/bill-result';
 import { requireApp } from '@/lib/auth';
@@ -27,7 +29,11 @@ export async function setOrderStatusAction(formData: FormData): Promise<void> {
     // A loyalty failure must never undo or block the order's own change.
     if (changed && (status === 'served' || status === 'cancelled')) {
       try {
-        if (status === 'served') await earnFromOrder(staff.merchant_id, id, staff.id);
+        if (status === 'served') {
+          const earned = await earnFromOrder(staff.merchant_id, id, staff.id);
+          // the guest's card tells them, if they turned notifications on
+          if (earned.cardId) after(() => pushCardUpdate(earned.cardId!, 'earn').catch(() => undefined));
+        }
         else await reverseOrderEarn(staff.merchant_id, id, staff.id);
       } catch (error) {
         Sentry.captureException(error, { tags: { where: 'order-loyalty', status } });
