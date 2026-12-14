@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LogOut, Settings, ShieldCheck, UserRound } from 'lucide-react';
+import { InstallAppButton } from './install-app';
 
 /**
  * One place for the account on every screen: who is signed in, a link to
@@ -81,6 +82,7 @@ export function AccountMenu({
             <ShieldCheck className="h-3.5 w-3.5" />
             {sessionsLabel}
           </Link>
+          <InstallAppButton className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-xs hover:bg-muted" />
           <form action="/api/logout" method="post">
             <button type="submit" className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-start text-xs text-destructive hover:bg-destructive/10">
               <LogOut className="h-3.5 w-3.5" />

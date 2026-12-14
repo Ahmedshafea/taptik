@@ -3130,5 +3130,16 @@
     "zones": "Delivery areas",
     "noZones": "No delivery orders with an area yet. Areas are recorded on new orders from today.",
     "moreOffers": "and {n} more offers used less."
+  },
+  "installApp": {
+    "menuTitle": "Get {name}'s menu on your phone",
+    "menuHint": "Open it in one tap and follow your orders and rewards.",
+    "install": "Install",
+    "close": "Close",
+    "iosTitle": "Install {name} on iPhone",
+    "iosStep1": "Tap the Share button at the bottom of Safari.",
+    "iosStep2": "Choose «Add to Home Screen», then «Add».",
+    "iosHint": "It shows on the home screen like any app.",
+    "appInstall": "Install the app"
   }
 }

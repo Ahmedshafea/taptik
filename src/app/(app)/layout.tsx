@@ -13,6 +13,9 @@ import { ContactDetails, LegalLinks } from '@/components/legal-footer';
 
 export const dynamic = 'force-dynamic';
 
+// the dashboard installs as TapTik's own app (the cashier screen has its own)
+export const metadata = { manifest: '/app.webmanifest' };
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { staff, merchant } = await requireApp();
   const themeId = await getMerchantTheme(merchant.id);

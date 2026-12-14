@@ -18,15 +18,31 @@ import { joinPath } from '@/lib/slug';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { MenuOrder } from './menu-order';
 import { MyOrders } from '@/components/my-orders';
+import { InstallMenuPrompt } from '@/components/install-app';
+import { menuAppInfo } from '@/lib/menu-app';
+import { TAPTIK_ICON } from '@/lib/card-icon';
 import { getEntitlement, menuIsOpen } from '@/lib/billing/entitlements';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const menu = await getPublicMenu(slug);
-  if (!menu) return { title: 'Menu' };
-  return { title: `${menu.merchant.name} · ${menu.branch.name}` };
+  const info = await menuAppInfo(slug);
+  if (!info) return { title: 'Menu' };
+  const icon = info.logo ? `${info.slugPath}/icon?size=180&v=${info.iconVersion}` : TAPTIK_ICON;
+  return {
+    title: `${info.menu.merchant.name} · ${info.menu.branch.name}`,
+    // the menu installs as the restaurant's own app
+    manifest: `${info.slugPath}/manifest.webmanifest`,
+    icons: { apple: icon },
+    appleWebApp: { capable: true, title: info.name, statusBarStyle: 'default' as const },
+  };
+}
+
+export async function generateViewport({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const info = await menuAppInfo(slug);
+  return { themeColor: info?.brand ?? '#0f5c4f' };
 }
 
 export default async function PublicMenuPage({
@@ -113,6 +129,13 @@ export default async function PublicMenuPage({
       <style dangerouslySetInnerHTML={{ __html: `:root{${menuTemplateCss(template)}}` }} />
       <main className="w-full pb-12">
         <MyOrders slug={slug} brand={brand} onBrand={brandText} />
+        <InstallMenuPrompt
+          slug={menu.branch.menu_slug}
+          name={menu.merchant.name}
+          iconUrl={menu.merchant.logo_url ? `/m/${encodeURIComponent(menu.branch.menu_slug)}/icon?size=96` : TAPTIK_ICON}
+          brand={brand}
+          onBrand={brandText}
+        />
         <MenuOrder
           menu={canJoin ? menu : { ...menu, loyalty_slug: null }}
           brand={brand}

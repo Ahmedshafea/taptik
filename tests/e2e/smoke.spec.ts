@@ -2740,3 +2740,27 @@ test.describe('loyalty rewards while ordering', () => {
     }
   });
 });
+
+test.describe('installable apps', () => {
+  test('each menu installs as the restaurant’s own app, and the dashboard as TapTik', async ({ page, request }) => {
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    const href = await page.locator('link[rel=manifest]').getAttribute('href');
+    expect(href).toBe(`/m/${DEMO.menuSlug}/manifest.webmanifest`);
+    const manifest = await (await request.get(href!)).json();
+    expect(manifest.name).toBe('مقهى الواحة');
+    expect(manifest.scope).toBe(`/m/${DEMO.menuSlug}`);
+    expect(manifest.start_url).toContain(`/m/${DEMO.menuSlug}`);
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.icons.length).toBeGreaterThan(0);
+    const icon = await request.get(manifest.icons[0].src);
+    expect(icon.ok()).toBe(true);
+    expect(icon.headers()['content-type']).toContain('image/png');
+
+    const app = await (await request.get('/app.webmanifest')).json();
+    expect(app.name).toBe('TapTik');
+    expect(app.start_url).toContain('/dashboard');
+    await signIn(page, DEMO.owner, DEMO.password);
+    await page.goto('/dashboard');
+    expect(await page.locator('link[rel=manifest]').getAttribute('href')).toBe('/app.webmanifest');
+  });
+});
