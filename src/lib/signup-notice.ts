@@ -35,14 +35,7 @@ export async function notifyNewSignup(merchantId: string): Promise<void> {
     );
     if (!row) return;
 
-    const configured = ((await getPlatformSetting('signup_notify_email')) ?? '').trim();
-    const recipients = configured
-      ? configured.split(/[,\s]+/).filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
-      : (
-          await all<{ email: string }>(
-            `select distinct u.email from staff s join users u on u.id = s.user_id where s.is_platform_admin = 1`
-          )
-        ).map((admin) => admin.email);
+    const recipients = await platformRecipients();
     if (recipients.length === 0) return;
 
     const base = (await getAppBaseUrl()).replace(/\/$/, '');
@@ -70,4 +63,21 @@ export async function notifyNewSignup(merchantId: string): Promise<void> {
   } catch (error) {
     console.warn('[signup notice] not sent', (error as Error).message);
   }
+}
+
+/**
+ * Who hears about shops at the platform: the address in the admin settings, else
+ * every platform admin. `fullOnly` skips the setting and reaches the full admins
+ * themselves (escalations are theirs to decide).
+ */
+export async function platformRecipients(fullOnly = false): Promise<string[]> {
+  if (!fullOnly) {
+    const configured = ((await getPlatformSetting('signup_notify_email')) ?? '').trim();
+    if (configured) return configured.split(/[,\s]+/).filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
+  }
+  const admins = await all<{ email: string }>(
+    `select distinct u.email from staff s join users u on u.id = s.user_id
+      where s.is_platform_admin = 1 and s.status = 'active'${fullOnly ? " and s.admin_role = 'full'" : ''}`
+  );
+  return admins.map((admin) => admin.email);
 }

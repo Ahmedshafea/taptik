@@ -66,7 +66,7 @@ export async function saveTrialSettingsAction(formData: FormData): Promise<void>
 
 /** Gives a trial to shops that already exist: a whole group, or the ones ticked. */
 export async function giveTrialsAction(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   const group = String(formData.get('group') ?? '');
   const length = days(formData.get('days'));
   if (length < 1) done('bad_days');
@@ -99,7 +99,7 @@ export async function giveTrialsAction(formData: FormData): Promise<void> {
 
 /** Adds days to running trials: all of them, or one. */
 export async function extendTrialsAction(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   const add = days(formData.get('days'), 60);
   if (add < 1) done('bad_days');
   const one = String(formData.get('merchant_id') ?? '');
@@ -122,7 +122,7 @@ export async function extendTrialsAction(formData: FormData): Promise<void> {
 
 /** Ends one shop's trial now: it waits for activation again. Nothing is deleted. */
 export async function endTrialAction(formData: FormData): Promise<void> {
-  const { user } = await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   const id = String(formData.get('merchant_id') ?? '');
   if (!id) done('none_selected');
   await run(

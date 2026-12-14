@@ -67,9 +67,14 @@ export default async function AdminMerchantsPage({ searchParams }: { searchParam
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="page-title">{t('merchants')}</h1>
-        <p className="page-subtitle">{t('merchantsSubtitle')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title">{t('merchants')}</h1>
+          <p className="page-subtitle">{t('merchantsSubtitle')}</p>
+        </div>
+        <Link href="/admin-console/merchants/new" className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground" data-testid="new-shop">
+          {t('sup.newShopTitle')}
+        </Link>
       </div>
       {sp.deleted ? (
         <p className="rounded-lg border p-3 text-sm" data-testid="deleted-note">

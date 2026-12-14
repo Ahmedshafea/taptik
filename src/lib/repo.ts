@@ -31,3 +31,5 @@ export * from './repo/addons';
 export * from './repo/offers';
 export * from './repo/meals';
 export * from './repo/order-offers';
+export * from './repo/support';
+export * from './repo/support-view';

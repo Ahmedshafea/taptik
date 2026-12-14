@@ -190,3 +190,13 @@ export async function clearFailures(bucket: string, key: string): Promise<void> 
 
 /** Arabic reply for a throttled public request. */
 export const RATE_MESSAGE_AR = 'محاولات كتير في وقت قصير. استنى شوية وحاول تاني.';
+
+/** Lifts a block early (a support admin unlocking an account that was guessed at by mistake). */
+export async function releaseBlock(bucket: string, key: string): Promise<boolean> {
+  const row = await one<{ key: string }>(
+    'update rate_limits set blocked_until = 0, failures = 0, failure_start = ?, updated_at = ? where key = ? and blocked_until > ? returning key',
+    [Date.now(), Date.now(), `${bucket}:${key}`, Date.now()]
+  );
+  memoryStore.__rateLimitMemory?.delete(`${bucket}:${key}`);
+  return Boolean(row);
+}

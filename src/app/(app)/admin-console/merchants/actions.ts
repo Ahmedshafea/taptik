@@ -120,7 +120,8 @@ export async function adminChangePlanAction(formData: FormData): Promise<void> {
 }
 
 export async function adminTrialAction(formData: FormData): Promise<void> {
-  const { admin, id } = await context(formData, 'any');
+  // a trial changes the subscription, so it is for full admins only
+  const { admin, id } = await context(formData);
   const days = Number(formData.get('days') ?? 14);
   const planId = str(formData, 'plan_id') || null;
   await startTrial(id, days, planId);
@@ -170,8 +171,7 @@ export async function adminShopDataAction(formData: FormData): Promise<void> {
   const name = str(formData, 'name');
   if (!name) back(id, 'name_required', 'data');
   const phone = str(formData, 'phone').replace(/[^\d+]/g, '') || null;
-  const note = str(formData, 'admin_note').slice(0, 4000) || null;
-  await updateMerchantByAdmin(id, { name, phone, note });
+  await updateMerchantByAdmin(id, { name, phone });
 
   const file = formData.get('logo');
   const oldLogo = view.merchant.logo_url;
@@ -189,7 +189,6 @@ export async function adminShopDataAction(formData: FormData): Promise<void> {
   const changed = [
     name !== view.merchant.name ? `name: ${view.merchant.name} → ${name}` : '',
     phone !== (view.merchant.phone ?? null) ? `phone: ${view.merchant.phone ?? '-'} → ${phone ?? '-'}` : '',
-    note !== view.merchant.admin_note ? 'note' : '',
     file instanceof File && file.size > 0 ? 'logo' : formData.get('remove_logo') !== null ? 'logo removed' : '',
   ].filter(Boolean);
   if (changed.length > 0) await logAdmin({ admin, merchantId: id, action: 'shop_data', detail: changed.join(' · ') });
@@ -198,8 +197,9 @@ export async function adminShopDataAction(formData: FormData): Promise<void> {
 }
 
 export async function adminBranchAction(formData: FormData): Promise<void> {
-  const { admin, id } = await context(formData, 'any');
   const op = str(formData, 'op');
+  // support may add a branch; switching one off or deleting it takes the menu down, so full admins only
+  const { admin, id } = await context(formData, op === 'add' ? 'any' : 'full');
   const branchId = str(formData, 'branch_id');
   try {
     if (op === 'add') {

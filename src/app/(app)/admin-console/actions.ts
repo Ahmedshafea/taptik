@@ -375,16 +375,23 @@ export async function testMailAction(): Promise<void> {
 }
 
 /** One-hour reset link for a restaurant owner, for the admin to send by hand. */
+/**
+ * A password link shown on screen, for when email can't reach the owner. Whoever
+ * holds the link can take over the shop, so only full admins may make one and
+ * every link is recorded. Support sends the reset email to the owner instead.
+ */
 export async function ownerResetLinkAction(_prev: LinkState, formData: FormData): Promise<LinkState> {
-  await requirePlatformAdmin();
+  const { user } = await requirePlatformAdmin('full');
   const t = await getTranslations('admin');
-  const owner = await one<{ user_id: string }>(
-    `select user_id from staff where merchant_id = ? and role = 'owner' and status = 'active' and user_id is not null
+  const merchantId = String(formData.get('id') ?? '');
+  const owner = await one<{ user_id: string; email: string }>(
+    `select user_id, email from staff where merchant_id = ? and role = 'owner' and status = 'active' and user_id is not null
       order by created_at asc limit 1`,
-    [String(formData.get('id') ?? '')]
+    [merchantId]
   );
   if (!owner) return { error: t('noOwnerAccount') };
   const token = await createPasswordReset(owner.user_id);
+  await logAdmin({ admin: { id: user.id, email: user.email }, merchantId, action: 'owner_reset_link', detail: owner.email });
   return { link: `${(await getAppBaseUrl()).replace(/\/$/, '')}/reset-password/${token}` };
 }
 

@@ -36,7 +36,46 @@ export async function createMerchantForUser(input: {
 }): Promise<string> {
   const existing = await getStaffByUserId(input.userId);
   if (existing) throw new RepoError('already_has_merchant');
+  return (await insertShop({ ...input, owner: { userId: input.userId } })).merchantId;
+}
 
+/**
+ * A shop made by the platform's support for an owner who has no account yet: the
+ * owner is an invited member, and sets the password from the invite email.
+ */
+export async function createMerchantWithInvite(input: {
+  email: string;
+  name: string;
+  country: string;
+  currency: string;
+  fullName: string | null;
+  phone?: string | null;
+  slug?: string | null;
+  planId?: string | null;
+  trialDays?: number;
+}): Promise<{ merchantId: string; inviteToken: string }> {
+  const email = input.email.trim().toLowerCase();
+  if (await one('select 1 from users where lower(email) = ?', [email])) throw new RepoError('email_has_account');
+  if (await one("select 1 from staff where lower(email) = ? and status in ('invited', 'active')", [email])) throw new RepoError('email_has_account');
+  const inviteToken = newId();
+  const { merchantId } = await insertShop({ ...input, email, owner: { inviteToken } });
+  return { merchantId, inviteToken };
+}
+
+async function insertShop(input: {
+  email: string;
+  name: string;
+  country: string;
+  currency: string;
+  fullName: string | null;
+  phone?: string | null;
+  slug?: string | null;
+  planId?: string | null;
+  trialDays?: number;
+  owner: { userId: string } | { inviteToken: string };
+}): Promise<{ merchantId: string }> {
+  const ownerUserId = 'userId' in input.owner ? input.owner.userId : null;
+  const inviteToken = 'inviteToken' in input.owner ? input.owner.inviteToken : null;
   const merchantId = newId();
   const staffId = newId();
   const subscriptionId = newId();
@@ -49,7 +88,7 @@ export async function createMerchantForUser(input: {
   // `npm run admin:grant`. Being the first account to sign up grants nothing.
   const configuredAdmin = (process.env.PLATFORM_ADMIN_EMAIL ?? '').trim().toLowerCase();
   const isPlatformAdmin =
-    configuredAdmin.length > 0 && input.email.trim().toLowerCase() === configuredAdmin;
+    ownerUserId !== null && configuredAdmin.length > 0 && input.email.trim().toLowerCase() === configuredAdmin;
 
   const slug =
     input.name
@@ -79,19 +118,22 @@ export async function createMerchantForUser(input: {
       ],
     },
     {
+      // an owner with an account is active at once; one made by support is invited
       sql: `insert into staff (id, merchant_id, user_id, email, full_name, phone, role, status, is_platform_admin,
-                               invite_token, accepted_at, created_at, updated_at)
-            values (?, ?, ?, ?, ?, ?, 'owner', 'active', ?, ?, ?, ?, ?)`,
+                               invite_token, invited_at, accepted_at, created_at, updated_at)
+            values (?, ?, ?, ?, ?, ?, 'owner', ?, ?, ?, ?, ?, ?, ?)`,
       params: [
         staffId,
         merchantId,
-        input.userId,
+        ownerUserId,
         input.email,
         input.fullName,
         input.phone?.trim() || null,
+        ownerUserId ? 'active' : 'invited',
         isPlatformAdmin ? 1 : 0,
-        newId(),
+        inviteToken ?? newId(),
         time,
+        ownerUserId ? time : null,
         time,
         time,
       ],
@@ -134,7 +176,7 @@ export async function createMerchantForUser(input: {
     },
   ]);
 
-  return merchantId;
+  return { merchantId };
 }
 
 export async function updateMerchant(

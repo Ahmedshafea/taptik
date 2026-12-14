@@ -83,6 +83,7 @@ export default async function AppShell({
     { href: '/billing', label: t('billing'), icon: 'billing', roles: ['owner'] },
     { href: '/settings', label: t('shopDetails'), icon: 'settings', roles: ['owner'] },
     { href: '/orders/settings', label: t('orderSettings'), icon: 'settings', roles: ['owner'] },
+    { href: '/support', label: t('support'), icon: 'messages', roles: ['owner', 'manager'] },
   ];
 
   // wallet messages make sense only once Google Wallet is set up on the platform
@@ -114,7 +115,7 @@ export default async function AppShell({
         label: t('settings'),
         icon: 'settings',
         href: '/settings',
-        hrefs: ['/settings', '/settings/theme', '/settings/emails', '/orders/settings', '/billing', '/alerts', '/messages', '/digest'],
+        hrefs: ['/settings', '/settings/theme', '/settings/emails', '/orders/settings', '/billing', '/alerts', '/messages', '/digest', '/support'],
       },
     ] as const
   )
@@ -135,6 +136,7 @@ export default async function AppShell({
     ? [
         { href: '/admin-console', label: t('adminHome'), icon: 'dashboard' },
         { href: '/admin-console/merchants', label: t('adminMerchants'), icon: 'merchants' },
+        { href: '/admin-console/support', label: t('adminSupport'), icon: 'messages' },
         { href: '/admin-console/usage', label: t('adminUsage'), icon: 'dashboard' },
         { href: '/admin-console/trial', label: t('adminTrial'), icon: 'trial' },
         { href: '/admin-console/plans', label: t('adminPlans'), icon: 'billing' },

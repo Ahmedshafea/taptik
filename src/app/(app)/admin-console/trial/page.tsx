@@ -145,7 +145,8 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
         </CardContent>
       </Card>
 
-      {/* existing shops */}
+      {/* existing shops: changing a shop's subscription is for full admins only */}
+      {full ? (
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t('trialGiveTitle')}</CardTitle>
@@ -200,6 +201,8 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
         </CardContent>
       </Card>
 
+      ) : null}
+
       {/* running trials */}
       <Card>
         <CardHeader>
@@ -210,6 +213,7 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
             <p className="text-muted-foreground">{t('trialNone')}</p>
           ) : (
             <>
+              {full ? (
               <form action={extendTrialsAction} className="flex flex-wrap items-end gap-2" data-testid="trial-extend-all">
                 <label className="flex flex-col gap-1 text-xs font-medium">
                   {t('trialAddDays')}
@@ -217,6 +221,7 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
                 </label>
                 <button type="submit" className="h-9 rounded-md border px-3 text-sm font-medium hover:bg-muted">{t('trialExtendAll', { n: trials.length })}</button>
               </form>
+              ) : null}
               <ul className="divide-y rounded-lg border" data-testid="trial-list">
                 {trials.map(({ merchant, end, state }) => {
                   const left = end ? Math.ceil((new Date(end).getTime() - now) / 86_400_000) : 0;
@@ -231,6 +236,7 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
                           </span>
                         </span>
                       </span>
+                      {full ? (
                       <span className="flex gap-1.5">
                         <form action={extendTrialsAction}>
                           <input type="hidden" name="merchant_id" value={merchant.id} />
@@ -244,6 +250,7 @@ export default async function AdminTrialPage({ searchParams }: { searchParams: P
                           </ConfirmSubmit>
                         </form>
                       </span>
+                      ) : null}
                     </li>
                   );
                 })}

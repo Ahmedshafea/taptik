@@ -66,11 +66,10 @@ export async function getMerchantAdmin(merchantId: string): Promise<MerchantAdmi
 }
 
 /** Name, phone and the admin's private note; empty phone or note clears it. */
-export async function updateMerchantByAdmin(merchantId: string, input: { name: string; phone: string | null; note: string | null }): Promise<void> {
-  await run('update merchants set name = ?, phone = ?, admin_note = ?, updated_at = ? where id = ?', [
+export async function updateMerchantByAdmin(merchantId: string, input: { name: string; phone: string | null }): Promise<void> {
+  await run('update merchants set name = ?, phone = ?, updated_at = ? where id = ?', [
     input.name,
     input.phone,
-    input.note,
     ts(),
     merchantId,
   ]);

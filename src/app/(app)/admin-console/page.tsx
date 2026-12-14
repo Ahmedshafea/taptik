@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { requirePlatformAdmin } from '@/lib/auth';
 import { all } from '@/lib/db';
 import { formatDate, formatMoney, formatNumber } from '@/lib/format';
-import { listMerchantsOverview, listPlansAdmin } from '@/lib/repo';
+import { listMerchantsOverview, listPlansAdmin, supportCounts } from '@/lib/repo';
 import { planLabel } from '@/lib/billing/entitlements';
 import { getBillingConfig } from '@/lib/platform-config';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
@@ -25,7 +25,8 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
   const now = Date.now();
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
 
-  const [merchants, plans, rules, revenue] = await Promise.all([
+  const full = staff.admin_role === 'full';
+  const [merchants, plans, rules, revenue, desk] = await Promise.all([
     listMerchantsOverview(),
     listPlansAdmin([...PLAN_CURRENCIES]),
     getBillingConfig(),
@@ -34,6 +35,7 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
         where status = 'paid' and coalesce(paid_at, created_at) >= ? group by currency order by currency`,
       [monthStart]
     ),
+    supportCounts(),
   ]);
   const shops = merchants.map((merchant) => ({ merchant, state: shopState(merchant, rules.graceDays, now) }));
   const count = (state: ShopState) => shops.filter((shop) => shop.state === state).length;
@@ -90,6 +92,16 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
         <p className="page-subtitle">{t('homeSubtitle')}</p>
       </div>
       {sp.denied ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t('fullOnly')}</p> : null}
+      {desk.waiting > 0 || desk.escalated > 0 ? (
+        <Link
+          href={desk.escalated > 0 && full ? '/admin-console/support?f=escalated' : '/admin-console/support'}
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 hover:border-sky-300"
+          data-testid="desk-banner"
+        >
+          {desk.waiting > 0 ? <span>{t('sup.waitingN', { n: desk.waiting })}</span> : null}
+          {desk.escalated > 0 ? <span className="font-semibold text-amber-800">{t('sup.escalatedN', { n: desk.escalated })}</span> : null}
+        </Link>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((stat) => (
@@ -132,7 +144,7 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
               <p className="mb-1.5 text-sm font-semibold text-amber-800">{t('todoPending', { n: pending.length })}</p>
               <ul className="divide-y rounded-lg border" data-testid="todo-pending">
                 {pending.slice(0, 10).map((shop) => (
-                  <Row key={shop.merchant.id} shop={shop} note={t('signedUpOn', { date: formatDate(shop.merchant.created_at, locale) })} trial />
+                  <Row key={shop.merchant.id} shop={shop} note={t('signedUpOn', { date: formatDate(shop.merchant.created_at, locale) })} trial={full} />
                 ))}
               </ul>
             </section>

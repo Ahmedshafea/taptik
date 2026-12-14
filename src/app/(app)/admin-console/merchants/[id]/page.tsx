@@ -16,6 +16,9 @@ import { ConfirmSubmit } from '@/components/confirm-submit';
 import { LinkMaker } from '@/components/link-maker';
 import { ActionDialog } from '@/components/action-dialog';
 import { ownerResetLinkAction } from '../../actions';
+import { supportResetEmailAction } from '../support-actions';
+import { SupportTab } from './support-tab';
+import { NotesTab } from './notes-tab';
 import {
   adminActivateAction,
   adminArchiveAction,
@@ -38,6 +41,7 @@ const LIMIT_KEYS = ['branches', 'items', 'tables', 'staff', 'customers'] as cons
 const OK_MSGS = new Set([
   'activated', 'activated_receipt', 'extended', 'plan_changed', 'trial', 'stopped', 'exceptions_saved', 'data_saved',
   'branches_saved', 'receipt_sent', 'archived', 'unarchived',
+  'reset_sent', 'unlocked', 'invite_sent', 'order_reopened', 'note_saved', 'escalated', 'resolved',
 ]);
 
 const field = 'h-9 rounded-md border bg-background px-2.5 text-sm';
@@ -80,7 +84,9 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
   const extras = parseFeatures(merchant.extra_features);
   const overrides = parseLimitOverrides(merchant.limit_overrides);
   const msg = sp.msg ?? '';
-  const TABS = full ? (['overview', 'exceptions', 'data', 'audit'] as const) : (['overview', 'data', 'audit'] as const);
+  const TABS = full
+    ? (['overview', 'support', 'notes', 'exceptions', 'data', 'audit'] as const)
+    : (['overview', 'support', 'notes', 'data', 'audit'] as const);
   const tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as (typeof TABS)[number]) : 'overview';
   const msgText = msg ? (t.has(`shopMsg.${msg}` as never) ? t(`shopMsg.${msg}` as never) : t.has(`shopMsg.err_${msg}` as never) ? t(`shopMsg.err_${msg}` as never) : t('shopMsg.failed')) : null;
   const planOptions = plans.map((plan) => (
@@ -133,6 +139,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
           </form>
             </ActionDialog>
           ) : null}
+          {full ? (
           <ActionDialog label={t('startTrial')} title={t('startTrial')} testId="dlg-trial">
             <form action={adminTrialAction} className="space-y-2" data-testid="trial-form">
               <input type="hidden" name="merchant_id" value={id} />
@@ -144,6 +151,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
               </div>
             </form>
           </ActionDialog>
+          ) : null}
           {full ? (
             <>
               <ActionDialog label={t('extend')} title={t('extendTitle')} testId="dlg-extend">
@@ -247,14 +255,25 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
             </div>
             <div className="space-y-2 text-xs">
               <p className="text-muted-foreground">{t('ownerAccess')}</p>
-              <LinkMaker
-                action={ownerResetLinkAction}
-                id={id}
-                label={t('ownerResetLink')}
-                note={t('ownerResetNote')}
-                copyLabel={t('copyLink')}
-                copiedLabel={t('copied')}
-              />
+              {owner?.user_id ? (
+                <form action={supportResetEmailAction} data-testid="reset-email-form">
+                  <input type="hidden" name="merchant_id" value={id} />
+                  <ConfirmSubmit message={t('sup.resetEmailConfirm', { email: owner.email })} confirmLabel={t('sup.resetEmail')} className="rounded-md border px-2 py-1 text-xs font-medium hover:bg-muted">
+                    {t('sup.resetEmail')}
+                  </ConfirmSubmit>
+                </form>
+              ) : null}
+              {/* a link on screen can take over the shop: full admins only, and it is recorded */}
+              {full ? (
+                <LinkMaker
+                  action={ownerResetLinkAction}
+                  id={id}
+                  label={t('ownerResetLink')}
+                  note={t('ownerResetNote')}
+                  copyLabel={t('copyLink')}
+                  copiedLabel={t('copied')}
+                />
+              ) : null}
               {merchant.slug ? (
                 <a href={`/m/${branches.find((branch) => branch.is_active)?.menu_slug ?? ''}`} target="_blank" rel="noreferrer" className="block text-primary hover:underline">
                   {t('openMenu')}
@@ -310,6 +329,9 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
         </Card>
         </>
       ) : null}
+
+      {tab === 'support' ? <SupportTab id={id} timezone={merchant.timezone} currency={merchant.currency} /> : null}
+      {tab === 'notes' ? <NotesTab id={id} full={full} /> : null}
 
       {/* exceptions */}
       {tab === 'exceptions' ? (
@@ -406,10 +428,6 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
                   </label>
                 ) : null}
               </div>
-              <label className="field flex flex-col">
-                <span className="text-xs font-medium">{t('adminNote')}</span>
-                <textarea name="admin_note" rows={4} defaultValue={merchant.admin_note ?? ''} placeholder={t('adminNoteHelp')} className="rounded-md border bg-background px-2.5 py-2 text-sm" />
-              </label>
               <button type="submit" className={button}>{t('save')}</button>
             </form>
           </CardContent>
@@ -427,6 +445,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
                     {branch.name}
                     <span dir="ltr" className="ms-2 text-xs text-muted-foreground">/m/{branch.menu_slug}</span>
                   </span>
+                  {full ? (
                   <span className="flex gap-1.5">
                     <form action={adminBranchAction}>
                       <input type="hidden" name="merchant_id" value={id} />
@@ -443,6 +462,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
                       </ConfirmSubmit>
                     </form>
                   </span>
+                  ) : null}
                 </li>
               ))}
             </ul>
