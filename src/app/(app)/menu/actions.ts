@@ -9,7 +9,7 @@ import {
   createMenuSection,
   deleteMenuItem,
   deleteMenuSection,
-  moveMenuItem,
+
   moveMenuSection,
   reorderMenuItems,
   RepoError,
@@ -194,16 +194,6 @@ export async function deleteItemAction(formData: FormData): Promise<void> {
   revalidatePath('/menu');
   revalidatePath('/menu/items');
   revalidatePath('/menu/meals');
-}
-
-export async function moveItemAction(formData: FormData): Promise<void> {
-  const { staff } = await requireRole(['owner', 'manager']);
-  const id = str(formData, 'id');
-  const direction = str(formData, 'direction') === 'up' ? 'up' : 'down';
-  if (!id) return;
-  await moveMenuItem(staff.merchant_id, id, direction);
-  revalidatePath('/menu');
-  revalidatePath('/menu/items');
 }
 
 /** Drag-and-drop order from the items board: the ids in their new order. */

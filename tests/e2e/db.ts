@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import pg from 'pg';
 
 /** The test's own connection to the app's database, for setup and for checking what was stored. */
@@ -40,3 +40,13 @@ export const OTHER = {
   item: 'شاي الاختبار السري',
   customer: 'عميل المحل التاني',
 };
+
+/** The table-link secret the setup stores (plain, as a local copy keeps it): see src/lib/table-link.ts. */
+export const TABLE_LINK_SECRET = 'e2e-table-link-secret';
+
+/** A table's QR address, signed the way the QR page signs it, so the order may join that table's open order. */
+export async function tablePath(menuSlug: string, label: string | number): Promise<string> {
+  const branchId = await withDb(async (db) => (await db.query<{ id: string }>('select id from branches where menu_slug = $1', [menuSlug])).rows[0]?.id);
+  const key = createHmac('sha256', TABLE_LINK_SECRET).update(`table:${branchId}:${String(label).trim()}`).digest('base64url').slice(0, 16);
+  return `/m/${menuSlug}?table=${encodeURIComponent(String(label))}&k=${key}`;
+}

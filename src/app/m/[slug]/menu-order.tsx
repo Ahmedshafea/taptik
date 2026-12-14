@@ -76,6 +76,7 @@ export function MenuOrder({
   charges = { taxRate: 0, serviceRate: 0, included: false },
   tables = [],
   initialTable = '',
+  tableKey = '',
   welcome = '',
   localeSwitcher = null,
   info = { prep: null, hours: null, promo: null },
@@ -109,6 +110,8 @@ export function MenuOrder({
   charges?: ChargeRates;
   tables?: { id: string; label: string }[];
   initialTable?: string;
+  /** the signed key from the table's QR (table-link.ts): only with it does the order join the table's open order */
+  tableKey?: string;
   welcome?: string;
   localeSwitcher?: React.ReactNode;
   info?: {
@@ -837,6 +840,7 @@ export function MenuOrder({
                 initialTable ? (
                   <>
                     <input type="hidden" name="table_label" value={initialTable} />
+                    {tableKey ? <input type="hidden" name="table_key" value={tableKey} /> : null}
                     <p className={`rounded-lg border px-3 py-2 text-sm font-semibold ${skin.chip}`}>{t('tableNumber', { n: initialTable })}</p>
                   </>
                 ) : tables.length > 0 ? (

@@ -113,6 +113,8 @@ export interface NewOrderInput {
   branch_id: string;
   mode: OrderMode;
   table_label: string | null;
+  /** dine-in only: the table came with its QR's signed key (table-link.ts), so it may join the table's open order */
+  table_verified?: boolean;
   customer_name: string | null;
   customer_phone: string | null;
   note: string | null;
@@ -216,8 +218,18 @@ export function hasGuestKey(key: GuestMatch): boolean {
 export async function findOpenOrderForGuest(
   merchantId: string,
   branchId: string,
-  who: { mode: OrderMode; table: string | null; phone: string | null; device: string | null; name?: string | null; address?: string | null }
+  who: {
+    mode: OrderMode;
+    table: string | null;
+    tableVerified?: boolean;
+    phone: string | null;
+    device: string | null;
+    name?: string | null;
+    address?: string | null;
+  }
 ): Promise<{ id: string; order_number: number; tracking_token: string } | null> {
+  // a table typed or picked by hand never joins (and never sees) the order open at that table
+  if (who.mode === 'dine_in' && !who.tableVerified) return null;
   const key = guestMatch(who.mode, who.table, who.phone, who.device);
   if (!hasGuestKey(key)) return null;
   const row = await one<{
@@ -231,6 +243,7 @@ export async function findOpenOrderForGuest(
     `select id, order_number, tracking_token, customer_name, customer_phone, delivery_address
        from orders
       where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and paid_at is null and created_at >= ?
+        and (mode <> 'dine_in' or table_verified = 1)
         and ${GUEST_MATCH_SQL}
       order by created_at desc
       limit 1`,
@@ -573,8 +586,9 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
 
     // An order of this guest that is still waiting to be started takes these items.
     // A shop that auto-accepts has no such order: its orders are in the kitchen at once.
+    // At a table only an order sent from that table's signed QR joins (see table-link.ts).
     const candidate =
-      initialStatus === 'new' && hasGuestKey(key)
+      initialStatus === 'new' && hasGuestKey(key) && (input.mode !== 'dine_in' || input.table_verified === true)
         ? await selectOne<{
             id: string;
             order_number: number;
@@ -593,6 +607,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
             `select id, order_number, tracking_token, delivery_fee, delivery_waived, tax_rate, service_rate, charges_included, customer_name, customer_phone, note, delivery_address
                from orders
               where merchant_id = ? and branch_id = ? and mode = ? and status = 'new' and paid_at is null and created_at >= ?
+                and (mode <> 'dine_in' or table_verified = 1)
                 and ${GUEST_MATCH_SQL}
               order by created_at desc
               limit 1
@@ -690,8 +705,8 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
       `insert into orders (id, merchant_id, branch_id, order_number, mode, table_label, customer_name, customer_phone,
                            note, status, total, tracking_token, delivery_address, delivery_fee,
                            service_amount, tax_amount, service_rate, tax_rate, charges_included,
-                           device_id, created_at, updated_at, delivery_zone)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           device_id, created_at, updated_at, delivery_zone, table_verified)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         merchantId,
@@ -716,6 +731,7 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         time,
         time,
         zone ? zone.name.slice(0, 80) : null,
+        input.mode === 'dine_in' && input.table_verified === true ? 1 : 0,
       ]
     );
     await insertLines(orderId, false);

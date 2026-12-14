@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { tableLink } from '@/lib/table-link';
 import { Download, ExternalLink, Printer, QrCode } from 'lucide-react';
 import { requireRole } from '@/lib/auth';
 import { featureBlockReason } from '@/lib/billing/entitlements';
@@ -33,11 +34,13 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
   const ordersLock = await featureBlockReason(merchant.id, 'orders');
   const canOrder = !ordersLock;
   const rows = await Promise.all(
-    branches.map(async (branch) => ({
-      branch,
-      url: await menuUrlFor(branch.menu_slug),
-      tables: branch.menu_slug ? await listBranchTables(merchant.id, branch.id) : [],
-    }))
+    branches.map(async (branch) => {
+      const url = await menuUrlFor(branch.menu_slug);
+      const list = branch.menu_slug ? await listBranchTables(merchant.id, branch.id) : [];
+      // each table's QR carries its signed key (table-link.ts), so it can join that table's open order
+      const tables = await Promise.all(list.map(async (table) => ({ ...table, link: await tableLink(url, branch.id, table.label) })));
+      return { branch, url, tables };
+    })
   );
   // the owner can rename the tables (the QR cards above use these names)
   const branchTables = isOwner && canOrder ? await Promise.all(branches.map(async (branch) => ({ branch, tables: await listBranchTables(merchant.id, branch.id) }))) : [];
@@ -178,7 +181,7 @@ export default async function MenuQrPage({ searchParams }: { searchParams: Promi
                 <>
                   <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6" data-testid="table-qr">
                     {tables.map((table, index) => {
-                      const tableUrl = `${url}?table=${encodeURIComponent(table.label)}`;
+                      const tableUrl = table.link;
                       const fileLabel = /^[A-Za-z0-9_-]+$/.test(table.label) ? table.label : String(index + 1);
                       return (
                         <li key={table.id} className="flex flex-col items-center gap-1.5 rounded-xl border border-border/70 p-2 text-center">

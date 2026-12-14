@@ -15,9 +15,9 @@ export const dynamic = 'force-dynamic';
 const selectClass =
   'flex h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
-export default async function StaffPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ saved?: string; lastOwner?: string }> }) {
   const { staff } = await requireRole(['owner', 'manager']);
-  const { saved } = await searchParams;
+  const { saved, lastOwner } = await searchParams;
   const t = await getTranslations('staff');
   const tCommon = await getTranslations('common');
   const tRoles = await getTranslations('roles');
@@ -40,6 +40,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           <InviteDialog branches={branches.filter((branch) => branch.is_active)} canInviteOwner={staff.role === 'owner'} />
         </div>
         {saved ? <p role="status" className="w-full text-sm text-emerald-700">{t('rolesSaved')}</p> : null}
+        {lastOwner ? (
+          <p role="alert" data-testid="last-owner" className="w-full text-sm text-red-700">
+            {t('lastOwnerKept')}
+          </p>
+        ) : null}
       </div>
 
       <Card>

@@ -91,27 +91,6 @@ export async function inviteStaffAction(_prev: InviteState, formData: FormData):
   return { ok: true, inviteUrl, sent: result.sent };
 }
 
-export async function newInviteLink(formData: FormData) {
-  const { staff } = await requireRole(['owner', 'manager']);
-  const id = String(formData.get('id') ?? '');
-  if (!id) return;
-
-  await rotateInviteToken(staff.merchant_id, id);
-  revalidatePath('/staff');
-}
-
-export async function updateStaffRoleAction(formData: FormData) {
-  const { staff } = await requireRole(['owner', 'manager']);
-  const id = String(formData.get('id') ?? '');
-  const role = String(formData.get('role') ?? '') as Role;
-  if (!id || !['owner', 'manager', 'cashier'].includes(role)) return;
-  if (role === 'owner' && staff.role !== 'owner') return;
-  if (!(await canTouchTarget(staff, id))) return;
-
-  await updateStaffRole(staff.merchant_id, id, role);
-  revalidatePath('/staff');
-}
-
 export async function setStaffStatusAction(formData: FormData) {
   const { staff } = await requireRole(['owner', 'manager']);
   const id = String(formData.get('id') ?? '');
@@ -120,8 +99,10 @@ export async function setStaffStatusAction(formData: FormData) {
   if (id === staff.id) return;
   if (!(await canTouchTarget(staff, id))) return;
 
-  await setStaffStatus(staff.merchant_id, id, status as 'active' | 'disabled');
+  const done = await setStaffStatus(staff.merchant_id, id, status as 'active' | 'disabled');
   revalidatePath('/staff');
+  // the shop's last active owner stays: the refusal is said on the page
+  if (!done) redirect('/staff?lastOwner=1');
 }
 
 export async function deleteStaffAction(formData: FormData) {
@@ -129,8 +110,9 @@ export async function deleteStaffAction(formData: FormData) {
   const id = String(formData.get('id') ?? '');
   if (!id || id === staff.id) return;
 
-  await deleteStaff(staff.merchant_id, id);
+  const done = await deleteStaff(staff.merchant_id, id);
   revalidatePath('/staff');
+  if (!done) redirect('/staff?lastOwner=1');
 }
 
 
@@ -138,6 +120,7 @@ export async function deleteStaffAction(formData: FormData) {
 export async function saveStaffRolesAction(formData: FormData): Promise<void> {
   const { staff } = await requireRole(['owner', 'manager']);
   const roles: Role[] = ['owner', 'manager', 'cashier'];
+  let keptOwner = false;
   for (const [key, value] of formData.entries()) {
     if (!key.startsWith('role_')) continue;
     const id = key.slice('role_'.length);
@@ -145,10 +128,11 @@ export async function saveStaffRolesAction(formData: FormData): Promise<void> {
     if (!id || id === staff.id || !roles.includes(role)) continue;
     if (role === 'owner' && staff.role !== 'owner') continue;
     if (!(await canTouchTarget(staff, id))) continue;
-    await updateStaffRole(staff.merchant_id, id, role);
+    // refused when it would leave the shop with no active owner
+    if (!(await updateStaffRole(staff.merchant_id, id, role))) keptOwner = true;
   }
   revalidatePath('/staff');
-  redirect('/staff?saved=1');
+  redirect(keptOwner ? '/staff?lastOwner=1' : '/staff?saved=1');
 }
 
 /**

@@ -1,13 +1,21 @@
 # End-to-end checks: builds the app against a fresh Postgres with the migrations and
 # the demo data, starts it, and runs tests/e2e (sign-in, roles, session storage,
 # public menu, and that one shop never sees another shop's data).
+#
+# How a change reaches production: work is pushed to `next`, never to `main`.
+# These tests run on `next`; only when they pass does the `promote` job move `main`
+# (which Vercel deploys) and `cloudflare` to that exact commit. A failing test
+# leaves production as it was.
 name: E2E tests
 
 on:
   push:
-    branches: [main]
+    branches: [next]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -110,3 +118,31 @@ jobs:
             playwright-report
             test-results
           retention-days: 7
+
+  promote:
+    # only a push to `next` whose tests passed moves production
+    needs: e2e
+    if: github.event_name == 'push' && github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: promote
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Move main and cloudflare to the tested commit
+        run: |
+          set -euo pipefail
+          # main only moves forward: if it holds a commit that `next` lacks, this push is
+          # refused and nothing is deployed (bring `next` up to date and push again)
+          git push origin "${GITHUB_SHA}:refs/heads/main"
+          # the Cloudflare copy always equals main
+          git push --force origin "${GITHUB_SHA}:refs/heads/cloudflare"
+          echo "main and cloudflare are now at ${GITHUB_SHA}"
+

@@ -164,15 +164,6 @@ export async function moveMenuSection(merchantId: string, sectionId: string, dir
   await moveWithin('menu_sections', merchantId, sectionId, direction);
 }
 
-export async function moveMenuItem(merchantId: string, itemId: string, direction: 'up' | 'down') {
-  const item = await one<Record<string, unknown>>(
-    'select section_id from menu_items where id = ? and merchant_id = ?',
-    [itemId, merchantId]
-  );
-  if (!item) return;
-  await moveWithin('menu_items', merchantId, itemId, direction, 'and section_id = ?', [String(item.section_id)]);
-}
-
 export interface MenuItemInput {
   section_id: string;
   name_ar: string;

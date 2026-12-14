@@ -287,7 +287,8 @@
     "copyLink": "Copy",
     "copied": "Copied",
     "linkNotAllowed": "Not available for this account.",
-    "rolesSaved": "Roles saved."
+    "rolesSaved": "Roles saved.",
+    "lastOwnerKept": "A shop must keep at least one active owner, so the change that would remove the last one was not saved."
   },
   "customers": {
     "title": "Customers",

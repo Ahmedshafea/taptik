@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, OTHER, newId, withDb } from './db';
+import { DEMO, OTHER, hashPassword, newId, tablePath, withDb } from './db';
 
 /**
  * Signs in through the real form; returns the page on wherever sign-in landed.
@@ -239,7 +239,7 @@ test.describe('VAT and service', () => {
     await withDb((db) => db.query('update merchants set app_settings = $1 where id = $2', [JSON.stringify(settings), merchantId]));
 
     try {
-      await page.goto(`/m/${DEMO.menuSlug}?table=1`);
+      await page.goto(await tablePath(DEMO.menuSlug, '1'));
       await page.getByRole('button', { name: /أضف|إضافة/ }).first().click();
       const sheetAdd = page.getByRole('button', { name: /أضف للسلة/ });
       if (await sheetAdd.first().isVisible().catch(() => false)) await sheetAdd.first().click();
@@ -309,7 +309,7 @@ test.describe('table bills', () => {
     await withDb((db) => db.query(`update waiter_calls set status = 'done' where merchant_id = $1 and table_label = $2`, [merchantId, table]));
 
     // the guests order at table 3, then ask for the bill from their order page
-    await page.goto(`/m/${DEMO.menuSlug}?table=${table}`);
+    await page.goto(await tablePath(DEMO.menuSlug, table));
     await page.getByRole('button', { name: /أضف|إضافة/ }).first().click();
     const sheetAdd = page.getByRole('button', { name: /أضف للسلة/ });
     if (await sheetAdd.first().isVisible().catch(() => false)) await sheetAdd.first().click();
@@ -382,7 +382,7 @@ test.describe('floor screen', () => {
     await reset();
 
     // table 7 orders and asks for the bill; table 8 only calls the waiter
-    await page.goto(`/m/${DEMO.menuSlug}?table=7`);
+    await page.goto(await tablePath(DEMO.menuSlug, '7'));
     await page.getByRole('button', { name: /أضف|إضافة/ }).first().click();
     const sheetAdd = page.getByRole('button', { name: /أضف للسلة/ });
     if (await sheetAdd.first().isVisible().catch(() => false)) await sheetAdd.first().click();
@@ -808,7 +808,7 @@ test.describe('add-ons library', () => {
 
       // the guest sees it on the item, cannot pick a third, and the order carries the two picked
       const guest = await browser.newPage();
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       await guest.locator('article').getByText(DEMO.item).first().click();
       const sheetGroup = guest.getByTestId('sheet-group').filter({ hasText: groupName });
       await expect(sheetGroup).toContainText('اختار لحد 2');
@@ -842,7 +842,7 @@ test.describe('add-ons library', () => {
       await salad.getByTestId('editor-available').click();
       await Promise.all([page.waitForURL(/\/menu\/addons\?saved=1/), card.getByRole('button', { name: 'احفظ المجموعة' }).click()]);
       await expect(page.getByTestId('addon-group').filter({ hasText: groupName }).getByTestId('addon-option').filter({ hasText: 'سلطة' })).toHaveAttribute('data-available', '0');
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       await guest.locator('article').getByText(DEMO.item).first().click();
       const again = guest.getByTestId('sheet-group').filter({ hasText: groupName });
       await expect(again.getByTestId('sheet-option')).toHaveCount(2);
@@ -899,7 +899,7 @@ test.describe('offers and discounts', () => {
 
       // the guest sees the offers strip and the struck price
       const guest = await browser.newPage();
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       const strip = guest.getByTestId('offers-strip');
       await expect(strip).toContainText(offerName);
       // a tap on the card shows only the offer's items, the item among them
@@ -940,7 +940,7 @@ test.describe('offers and discounts', () => {
       // stopped: the menu goes back to the normal price
       await page.goto('/menu/offers');
       await Promise.all([page.waitForURL(/saved=1/), page.getByTestId('offer-card').filter({ hasText: offerName }).getByTestId('offer-toggle').click()]);
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       await expect(guest.getByTestId('offer-card').filter({ hasText: offerName })).toHaveCount(0);
       await guest.close();
     } finally {
@@ -1007,7 +1007,7 @@ test.describe('meals', () => {
 
       // the guest: the meals row, the contents and the saving, then a mojito meal
       const guest = await browser.newPage();
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       await expect(guest.getByTestId('meals-row')).toContainText(mealName);
       await expect(guest.getByTestId('meals-row')).toContainText('كلوب ساندوتش');
       await guest.getByTestId('meals-row').getByText(mealName).click();
@@ -1132,7 +1132,7 @@ test.describe('order offers', () => {
 
       // the guest at a table: a latte alone is below 30, so the cart says how much is left
       const guest = await browser.newPage();
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       await expect(guest.getByTestId('offers-strip')).toContainText('للطلب فوق');
       const add = async (name: string) => {
         await guest.locator('article').getByText(name, { exact: true }).first().click();
@@ -1142,7 +1142,7 @@ test.describe('order offers', () => {
       await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
       await expect(guest.locator('[data-testid=order-offer-next]:visible')).toContainText('خصم 10%');
       await guest.keyboard.press('Escape');
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       // the club sandwich takes it over 30: the discount is applied in the cart
       await add('كلوب ساندوتش');
       await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
@@ -1207,7 +1207,7 @@ test.describe('quantity offers', () => {
       await expect(page.getByTestId('order-offer-card').filter({ hasText: offerName })).toContainText('مشروبات ساخنة');
 
       const guest = await browser.newPage();
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       await expect(guest.getByTestId('quantity-tag').first()).toContainText('اشتري 2 وخد 1');
       const add = async (name: string) => {
         await guest.locator('article').getByText(name, { exact: true }).first().click();
@@ -1218,7 +1218,7 @@ test.describe('quantity offers', () => {
       await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
       await expect(guest.locator('[data-testid=order-offer-units]:visible')).toContainText('ضيف 1 كمان');
       await guest.keyboard.press('Escape');
-      await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '7'));
       await add('شاي بالنعناع');
       await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
       await expect(guest.locator('[data-testid=order-offer-applied]:visible')).toContainText(offerName);
@@ -1277,7 +1277,7 @@ test.describe('offers on the table bill', () => {
 
       const order = async (item: string) => {
         const guest = await browser.newPage();
-        await guest.goto(`/m/${DEMO.menuSlug}?table=7`);
+        await guest.goto(await tablePath(DEMO.menuSlug, '7'));
         await guest.getByText(item, { exact: true }).first().click();
         await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
         await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
@@ -1372,7 +1372,7 @@ test.describe('the bell', () => {
     // a guest order at table 9
     const guest = await browser.newPage();
     await withDb((db) => db.query(`delete from rate_limits where key like 'order:%'`));
-    await guest.goto(`/m/${DEMO.menuSlug}?table=9`);
+    await guest.goto(await tablePath(DEMO.menuSlug, '9'));
     await guest.locator('article').getByText(DEMO.item).first().click();
     await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
     await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
@@ -2548,7 +2548,7 @@ test.describe('my orders on the menu', () => {
     await expect(page.getByTestId('my-orders')).toHaveCount(0);
 
     // ordered at a table, then the guest leaves the order page
-    await page.goto(`/m/${DEMO.menuSlug}?table=6`);
+    await page.goto(await tablePath(DEMO.menuSlug, '6'));
     await page.getByRole('button', { name: /أضف|إضافة/ }).first().click();
     const sheetAdd = page.getByRole('button', { name: /أضف للسلة/ });
     if (await sheetAdd.first().isVisible().catch(() => false)) await sheetAdd.first().click();
@@ -2724,7 +2724,7 @@ test.describe('loyalty rewards while ordering', () => {
       const context = await browser.newContext();
       await context.addInitScript(([key, code]) => window.localStorage.setItem(key, code), [`taptik-card:${merchant.id}`, card.card_code] as const);
       const guest = await context.newPage();
-      await guest.goto(`/m/${DEMO.menuSlug}?table=9`);
+      await guest.goto(await tablePath(DEMO.menuSlug, '9'));
       await guest.locator('article').getByText('لاتيه', { exact: true }).first().click();
       await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
       await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
@@ -2837,3 +2837,117 @@ test.describe('menu cover photo', () => {
     await withDb((db) => db.query("update merchants set app_settings = $1 where slug = 'al-waha-demo'", [before]));
   });
 });
+
+test.describe('table links and shop owners', () => {
+  test('only a table QR with its signed key joins (and shows) the order open at that table', async ({ browser }) => {
+    const merchantId = await withDb(async (db) => (await db.query<{ id: string }>("select id from merchants where slug = 'al-waha-demo'")).rows[0]!.id);
+    await withDb(async (db) => {
+      await db.query("update orders set status = 'served' where merchant_id = $1 and table_label = '3' and status not in ('served', 'cancelled')", [merchantId]);
+      await db.query('delete from rate_limits');
+    });
+    const signed = await tablePath(DEMO.menuSlug, '3');
+    // sends one latte from the given address and returns the tracking address it lands on
+    const order = async (path: string) => {
+      const guest = await browser.newPage();
+      await guest.goto(path);
+      await guest.getByText(DEMO.item, { exact: true }).first().click();
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      const table = guest.locator('select[name=table_label]');
+      if (await table.isVisible().catch(() => false)) await table.selectOption('3');
+      const name = guest.locator('input[name=customer_name]');
+      if (await name.isVisible().catch(() => false)) await name.fill('ضيف الترابيزة');
+      await Promise.all([guest.waitForURL(/\/order\//, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      const url = new URL(guest.url()).pathname;
+      await guest.close();
+      return url;
+    };
+
+    const first = await order(signed);
+    // the same table typed by hand, a made-up key, or the plain menu with the table picked: each is its own order
+    const typed = await order(`/m/${DEMO.menuSlug}?table=3`);
+    const forged = await order(`/m/${DEMO.menuSlug}?table=3&k=AAAAAAAAAAAAAAAA`);
+    const picked = await order(`/m/${DEMO.menuSlug}`);
+    expect(new Set([first, typed, forged, picked]).size).toBe(4);
+    // the table's own QR again: joins the first order and lands on its page
+    expect(await order(signed)).toBe(first);
+
+    const open = await withDb(async (db) =>
+      (await db.query<{ n: number }>("select count(*)::int as n from orders where merchant_id = $1 and table_label = '3' and status = 'new'", [merchantId])).rows[0]!.n
+    );
+    expect(open).toBe(4);
+    await withDb((db) => db.query("update orders set status = 'served' where merchant_id = $1 and table_label = '3' and status = 'new'", [merchantId]));
+  });
+
+  test('the table QR page prints signed links', async ({ page }) => {
+    await signIn(page, DEMO.owner, DEMO.password);
+    await page.goto('/menu/qr');
+    const download = page.getByTestId('table-qr').locator('a').first();
+    const href = decodeURIComponent((await download.getAttribute('href')) ?? '');
+    expect(href).toMatch(/table=1&k=[A-Za-z0-9_-]{16}/);
+  });
+
+  test('a shop always keeps an active owner, even when two owners demote each other at once', async ({ browser }) => {
+    const password = 'Second#Owner2026';
+    const email = `second-owner-${Date.now()}@demo.local`;
+    const ids = await withDb(async (db) => {
+      const merchant = (await db.query<{ id: string }>("select id from merchants where slug = 'al-waha-demo'")).rows[0]!.id;
+      const owner = (await db.query<{ id: string }>('select id from staff where merchant_id = $1 and email = $2', [merchant, DEMO.owner])).rows[0]!.id;
+      const userId = newId();
+      const second = newId();
+      const time = new Date().toISOString();
+      await db.query('insert into users (id, email, password_hash, full_name, created_at) values ($1, $2, $3, $4, $5)', [userId, email, hashPassword(password), 'مالك تاني', time]);
+      await db.query(
+        `insert into staff (id, merchant_id, user_id, email, full_name, role, status, is_platform_admin, invite_token, accepted_at, created_at, updated_at)
+         values ($1, $2, $3, $4, 'مالك تاني', 'owner', 'active', 0, $5, $6, $6, $6)`,
+        [second, merchant, userId, email, newId(), time]
+      );
+      return { merchant, owner, second, userId };
+    });
+    try {
+      const first = await signIn(await browser.newPage(), DEMO.owner, DEMO.password);
+      const other = await signIn(await browser.newPage(), email, password);
+      await first.goto('/staff');
+      await other.goto('/staff');
+      // each owner turns the other into a manager, and both press save together
+      await first.locator(`select[name="role_${ids.second}"]`).selectOption('manager');
+      await other.locator(`select[name="role_${ids.owner}"]`).selectOption('manager');
+      await Promise.all([
+        first.waitForURL(/\/staff\?/).catch(() => undefined),
+        other.waitForURL(/\/staff\?/).catch(() => undefined),
+        first.locator('#staff-roles-form button[type=submit]').click(),
+        other.locator('#staff-roles-form button[type=submit]').click(),
+      ]);
+      const owners = await withDb(async (db) =>
+        (await db.query<{ n: number }>("select count(*)::int as n from staff where merchant_id = $1 and role = 'owner' and status = 'active'", [ids.merchant])).rows[0]!.n
+      );
+      expect(owners).toBeGreaterThanOrEqual(1);
+    } finally {
+      // the demo owner stays the owner for the other tests
+      await withDb(async (db) => {
+        await db.query("update staff set role = 'owner', status = 'active' where id = $1", [ids.owner]);
+        await db.query('delete from sessions where user_id = $1', [ids.userId]);
+        await db.query('delete from staff where id = $1', [ids.second]);
+        await db.query('delete from users where id = $1', [ids.userId]);
+      });
+    }
+  });
+
+  test('only a full platform admin can enter a shop as its owner', async ({ page }) => {
+    const otherShop = await withDb(async (db) => (await db.query<{ id: string }>('select id from merchants where slug = $1', [OTHER.slug])).rows[0]!.id);
+    await signIn(page, DEMO.owner, DEMO.password);
+    await page.goto(`/admin-console/merchants/${otherShop}`);
+    await expect(page.getByRole('button', { name: 'ادخل كصاحب المطعم' })).toBeVisible();
+    // the same admin as support staff: the button is gone (and the action needs a full admin)
+    await withDb((db) => db.query("update staff set admin_role = 'support' where email = $1", [DEMO.owner]));
+    try {
+      await page.goto(`/admin-console/merchants/${otherShop}`);
+      await expect(page.getByTestId('shop-tabs').or(page.locator('h1')).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'ادخل كصاحب المطعم' })).toHaveCount(0);
+    } finally {
+      await withDb((db) => db.query("update staff set admin_role = 'full' where email = $1", [DEMO.owner]));
+    }
+  });
+});
+

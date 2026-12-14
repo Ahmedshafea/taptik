@@ -2,9 +2,8 @@
 
 import { cleanPlanId } from '@/lib/billing/plan-id';
 
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { clearSessionCookie, currentUser, homeForRole, SESSION_COOKIE, setSessionCookie } from '@/lib/auth';
+import { currentUser, homeForRole, setSessionCookie } from '@/lib/auth';
 import { hashPassword } from '@/lib/password';
 import { checkPassword, passwordErrorKey } from '@/lib/password-policy';
 import {
@@ -13,7 +12,7 @@ import {
   createPasswordReset,
   createSession,
   createUser,
-  deleteSession,
+
   deleteSessionsForUser,
   findUserByEmail,
   getAppBaseUrl,
@@ -101,14 +100,6 @@ export async function signupAction(_prev: FormState, formData: FormData): Promis
 
   const plan = cleanPlanId(formData.get('plan'));
   redirect(plan ? `/onboarding?plan=${plan}` : '/onboarding');
-}
-
-export async function logoutAction() {
-  const store = await cookies();
-  const token = store.get(SESSION_COOKIE)?.value ?? '';
-  if (token) await deleteSession(token);
-  await clearSessionCookie();
-  redirect('/login');
 }
 
 export async function acceptInviteAction(_prev: FormState, formData: FormData): Promise<FormState> {

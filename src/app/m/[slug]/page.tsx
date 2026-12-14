@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { tableKeyValid } from '@/lib/table-link';
 import { SavedCardLink } from '@/components/saved-card';
 import { socialLink } from '@/lib/socials';
 import { notFound } from 'next/navigation';
@@ -50,7 +51,7 @@ export default async function PublicMenuPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ table?: string; preview?: string }>;
+  searchParams: Promise<{ table?: string; k?: string; preview?: string }>;
 }) {
   const { slug } = await params;
   const query = await searchParams;
@@ -159,6 +160,7 @@ export default async function PublicMenuPage({
           charges={{ taxRate: menuSettings.taxRate, serviceRate: menuSettings.serviceRate, included: menuSettings.chargesIncluded }}
           tables={tables}
           initialTable={tableParam}
+          tableKey={tableParam && (await tableKeyValid(menu.branch.id, tableParam, query.k)) ? String(query.k) : ''}
           welcome={menuSettings.welcome}
           info={{
             prep: menuSettings.prepMin ? (menuSettings.prepMin === menuSettings.prepMax ? `${menuSettings.prepMin}` : `${menuSettings.prepMin} - ${menuSettings.prepMax}`) : null,

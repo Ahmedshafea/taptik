@@ -9,6 +9,8 @@
 
 **التشغيل الحقيقي:** https://taptikapp.com على Vercel (من فرع `main` على GitHub)، وقاعدة البيانات Postgres على Supabase، والإيميلات عن طريق SMTP (Brevo) من إعدادات المنصة. فرع `cloudflare` نسخة من `main` لنسخة Cloudflare، وVercel مش بيبنيه. أسماء المتغيرات المطلوبة على Vercel في `.env.example`.
 
+**النشر (مهم):** أي تعديل يتعمله push على فرع `next` بس، مش على `main`. اختبارات GitHub Actions (`.github/workflows/e2e.yml`) بتشتغل على `next`، ولو نجحت بتنقل `main` و`cloudflare` لنفس الـ commit تلقائيًا، وVercel بينشر `main`. لو اختبار فشل، الموقع الحقيقي بيفضل زي ما هو. أي migration لقاعدة البيانات بتتطبق على الإنتاج قبل الـ push على `next`.
+
 **التشغيل على جهازك للتطوير** (اللي تحت): محتاج Postgres محلي و `DATABASE_URL`، من غير أي حساب مدفوع.
 
 ---

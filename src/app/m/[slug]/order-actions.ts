@@ -18,6 +18,7 @@ import { isValidPhone } from '@/lib/phone';
 import type { OrderMode } from '@/lib/types';
 import { EXISTING_CARD } from '@/lib/order-card';
 import { limitPublic } from '@/lib/guard';
+import { tableKeyValid } from '@/lib/table-link';
 import { getEntitlement } from '@/lib/billing/entitlements';
 
 export type OrderState = { error?: string | null };
@@ -88,8 +89,11 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
   // It is a random id the menu keeps in localStorage, never a fingerprint.
   const device = String(formData.get('device_id') ?? '').trim();
   const deviceId = /^[A-Za-z0-9_-]{8,64}$/.test(device) ? device : null;
+  // only a table QR's signed key lets this order join the order already open at that table
+  const tableVerified = mode === 'dine_in' && (await tableKeyValid(menu.branch.id, table, String(formData.get('table_key') ?? '')));
   const who = {
     mode,
+    tableVerified,
     table: mode === 'dine_in' ? table : null,
     phone: phone ? normalizePhone(phone) : null,
     device: deviceId,
@@ -109,6 +113,7 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
       branch_id: menu.branch.id,
       mode,
       table_label: mode === 'dine_in' ? table : null,
+      table_verified: tableVerified,
       customer_name: name || null,
       customer_phone: phone || null,
       note: note || null,

@@ -183,7 +183,8 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
               ) : null}
             </>
           ) : null}
-          {owner?.user_id ? (
+          {/* entering as the owner gives every owner power, so only full admins may (support admins cannot) */}
+          {full && owner?.user_id ? (
             <form action={adminImpersonateAction}>
               <input type="hidden" name="merchant_id" value={id} />
               <ConfirmSubmit message={t('impersonateConfirm', { name: merchant.name })} confirmLabel={t('impersonate')} className={ghost}>

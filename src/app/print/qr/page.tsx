@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { tableLink } from '@/lib/table-link';
 import { getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { isBrandColor } from '@/lib/brand';
@@ -30,7 +31,7 @@ export default async function PrintQrPage({ searchParams }: { searchParams: Prom
       continue;
     }
     for (const table of await listBranchTables(merchant.id, branch.id)) {
-      cards.push({ key: table.id, url: `${url}?table=${encodeURIComponent(table.label)}`, big: table.label, branch: branch.name });
+      cards.push({ key: table.id, url: await tableLink(url, branch.id, table.label), big: table.label, branch: branch.name });
     }
   }
 

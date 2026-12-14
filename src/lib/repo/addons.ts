@@ -178,42 +178,6 @@ export async function deleteAddonGroup(merchantId: string, groupId: string): Pro
   await run('delete from addon_groups where id = ? and merchant_id = ?', [groupId, merchantId]);
 }
 
-export async function addAddonOption(
-  merchantId: string,
-  groupId: string,
-  input: { name_ar: string; name_en: string | null; price_delta: number }
-): Promise<void> {
-  await ownGroup(merchantId, groupId);
-  const last = await one<{ n: number }>('select coalesce(max(sort_order), 0) as n from addon_options where group_id = ?', [groupId]);
-  await run(
-    `insert into addon_options (id, merchant_id, group_id, name_ar, name_en, price_delta, is_available, sort_order)
-     values (?, ?, ?, ?, ?, ?, 1, ?)`,
-    [newId(), merchantId, groupId, input.name_ar, input.name_en, input.price_delta, Number(last?.n ?? 0) + 1]
-  );
-}
-
-export async function updateAddonOption(
-  merchantId: string,
-  optionId: string,
-  input: { name_ar: string; name_en: string | null; price_delta: number }
-): Promise<void> {
-  await run('update addon_options set name_ar = ?, name_en = ?, price_delta = ? where id = ? and merchant_id = ?', [
-    input.name_ar,
-    input.name_en,
-    input.price_delta,
-    optionId,
-    merchantId,
-  ]);
-}
-
-export async function setAddonOptionAvailable(merchantId: string, optionId: string, available: boolean): Promise<void> {
-  await run('update addon_options set is_available = ? where id = ? and merchant_id = ?', [available ? 1 : 0, optionId, merchantId]);
-}
-
-export async function deleteAddonOption(merchantId: string, optionId: string): Promise<void> {
-  await run('delete from addon_options where id = ? and merchant_id = ?', [optionId, merchantId]);
-}
-
 /** Replaces where a group shows: the items and the sections ticked, only the shop's own. */
 export async function setAddonLinks(merchantId: string, groupId: string, itemIds: string[], sectionIds: string[]): Promise<void> {
   await ownGroup(merchantId, groupId);

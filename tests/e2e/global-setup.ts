@@ -1,4 +1,4 @@
-import { hashPassword, newId, OTHER, withDb } from './db';
+import { hashPassword, newId, OTHER, TABLE_LINK_SECRET, withDb } from './db';
 
 /**
  * Puts the demo shop on the full plan and adds a second shop next to it, with its
@@ -7,6 +7,12 @@ import { hashPassword, newId, OTHER, withDb } from './db';
  */
 export default async function globalSetup() {
   await withDb(async (db) => {
+    // a known table-link secret, so the tests can sign table QR addresses themselves
+    await db.query(
+      `insert into platform_settings (key, label, value, is_secret, updated_at) values ('table_link_secret', 'e2e', $1, 1, $2)
+       on conflict (key) do update set value = excluded.value`,
+      [TABLE_LINK_SECRET, new Date().toISOString()]
+    );
     // both shops on the full plan, so every screen the tests open is unlocked
     const ends = new Date(Date.now() + 30 * 86_400_000).toISOString();
     await db.query(

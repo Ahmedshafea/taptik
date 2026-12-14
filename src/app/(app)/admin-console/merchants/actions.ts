@@ -282,8 +282,13 @@ export async function adminBulkDeleteAction(formData: FormData): Promise<void> {
 }
 
 /** Opens the shop's dashboard as its owner, for up to 3 hours. The admin's own session is kept to come back to. */
+/**
+ * Enters the shop as its owner, for support. Inside, every owner action is open
+ * (billing, staff, settings, data), so this needs a full admin: a support admin
+ * would otherwise gain more than the console itself lets them do.
+ */
 export async function adminImpersonateAction(formData: FormData): Promise<void> {
-  const { admin, id, view } = await context(formData, 'any');
+  const { admin, id, view } = await context(formData, 'full');
   if (!view.owner?.user_id) back(id, 'no_owner');
   const store = await cookies();
   const adminToken = store.get(SESSION_COOKIE)?.value ?? '';

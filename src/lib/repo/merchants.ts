@@ -1,5 +1,5 @@
 import { clampDays } from '../billing/trial';
-import { all, newId, one, run, write } from '../db';
+import { all, mutate, newId, one, run, selectOne, withTransaction, write, type Tx } from '../db';
 import type { Merchant, Role, Staff } from '../types';
 import { overLimit } from '../billing/entitlements';
 import { makeSlug } from '../slug';
@@ -220,26 +220,54 @@ export async function createInvite(input: {
   return { id, token };
 }
 
-export async function updateStaffRole(merchantId: string, staffId: string, role: Role): Promise<void> {
-  await run('update staff set role = ?, updated_at = ? where id = ? and merchant_id = ?', [
-    role,
-    ts(),
-    staffId,
-    merchantId,
-  ]);
+/**
+ * Every change that can take away an owner (a new role, disabling, deleting) goes
+ * through here: under a per-shop lock, it is refused when it would leave the shop
+ * with no active owner, so two owners demoting each other at once cannot both win.
+ * Returns false when refused.
+ */
+async function changeStaffKeepingAnOwner(
+  merchantId: string,
+  staffId: string,
+  removesOwner: boolean,
+  change: (tx: Tx) => Promise<void>
+): Promise<boolean> {
+  return withTransaction(async (tx) => {
+    await mutate(tx, 'select pg_advisory_xact_lock(hashtext(?::text))', [`staff-owners:${merchantId}`]);
+    const target = await selectOne<{ role: string; status: string }>(tx, 'select role, status from staff where id = ? and merchant_id = ?', [
+      staffId,
+      merchantId,
+    ]);
+    if (!target) return true;
+    if (removesOwner && target.role === 'owner' && target.status === 'active') {
+      const others = await selectOne<{ n: number }>(
+        tx,
+        "select count(*) as n from staff where merchant_id = ? and id <> ? and role = 'owner' and status = 'active'",
+        [merchantId, staffId]
+      );
+      if (Number(others?.n ?? 0) === 0) return false;
+    }
+    await change(tx);
+    return true;
+  });
 }
 
-export async function setStaffStatus(merchantId: string, staffId: string, status: 'active' | 'disabled') {
-  await run('update staff set status = ?, updated_at = ? where id = ? and merchant_id = ?', [
-    status,
-    ts(),
-    staffId,
-    merchantId,
-  ]);
+export async function updateStaffRole(merchantId: string, staffId: string, role: Role): Promise<boolean> {
+  return changeStaffKeepingAnOwner(merchantId, staffId, role !== 'owner', (tx) =>
+    mutate(tx, 'update staff set role = ?, updated_at = ? where id = ? and merchant_id = ?', [role, ts(), staffId, merchantId])
+  );
 }
 
-export async function deleteStaff(merchantId: string, staffId: string): Promise<void> {
-  await run('delete from staff where id = ? and merchant_id = ?', [staffId, merchantId]);
+export async function setStaffStatus(merchantId: string, staffId: string, status: 'active' | 'disabled'): Promise<boolean> {
+  return changeStaffKeepingAnOwner(merchantId, staffId, status === 'disabled', (tx) =>
+    mutate(tx, 'update staff set status = ?, updated_at = ? where id = ? and merchant_id = ?', [status, ts(), staffId, merchantId])
+  );
+}
+
+export async function deleteStaff(merchantId: string, staffId: string): Promise<boolean> {
+  return changeStaffKeepingAnOwner(merchantId, staffId, true, (tx) =>
+    mutate(tx, 'delete from staff where id = ? and merchant_id = ?', [staffId, merchantId])
+  );
 }
 
 /** Days an invite link stays valid. */
