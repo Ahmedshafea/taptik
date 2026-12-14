@@ -3312,7 +3312,7 @@
     "subjectPlaceholder": "e.g. Orders don't reach the cashier",
     "body": "Details",
     "bodyPlaceholder": "What happened? When? At which branch?",
-    "privacy": "The support team never enters your account. They see your shop's status and settings to understand the problem, and will never ask for your password.",
+    "privacy": "The support team never enters your account and will never ask for your password.",
     "send": "Send ticket",
     "listTitle": "Your tickets",
     "empty": "No tickets yet.",
