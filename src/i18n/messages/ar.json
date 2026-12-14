@@ -2028,7 +2028,13 @@
       "facebook": "فيسبوك",
       "tiktok": "تيك توك",
       "whatsapp": "واتساب"
-    }
+    },
+    "myOrderBar": "طلبك رقم {n}",
+    "myOrderTrack": "تابعه",
+    "myOrders": "طلباتي",
+    "myOrdersHint": "الطلبات اللي عملتها من الموبايل ده في آخر 30 يوم.",
+    "myOrderOpen": "افتح الطلب",
+    "myOrderReceipt": "نزّل الإيصال"
   },
   "orders": {
     "waiterCalls": "نداءات الويتر ({n})",

@@ -13,6 +13,7 @@ import { menuThemeCss, themeById } from '@/lib/themes';
 import { formatMoney } from '@/lib/format';
 import { merchantTimeZone } from '@/lib/timezone';
 import { LiveRefresh } from '@/components/live-refresh';
+import { RememberOrder } from '@/components/my-orders';
 import { ClearCart } from './clear-cart';
 import { getOrderLoyalty } from '@/lib/order-loyalty';
 
@@ -390,6 +391,7 @@ export default async function OrderStatusPage({
         </div>
       ) : null}
 
+      <RememberOrder slug={slug} token={token} />
       <div className="no-print mt-6 flex justify-center px-4">
         {/* opens the order as a till receipt, sized for a receipt printer, and prints it */}
         <a

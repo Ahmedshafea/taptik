@@ -17,6 +17,7 @@ import { isMenuTemplateId, menuTemplateById, menuTemplateCss } from '@/lib/menu-
 import { joinPath } from '@/lib/slug';
 import LocaleSwitcher from '@/components/locale-switcher';
 import { MenuOrder } from './menu-order';
+import { MyOrders } from '@/components/my-orders';
 import { getEntitlement, menuIsOpen } from '@/lib/billing/entitlements';
 
 export const dynamic = 'force-dynamic';
@@ -75,6 +76,9 @@ export default async function PublicMenuPage({
           <p className="text-sm text-[#5b6b68]">{t('closedNow')}</p>
           <p className="text-sm text-[#5b6b68]">{t('closedHint')}</p>
         </div>
+        <div className="w-full max-w-sm">
+          <MyOrders slug={slug} brand="#0f5c4f" onBrand="#ffffff" />
+        </div>
       </main>
     );
   }
@@ -108,6 +112,7 @@ export default async function PublicMenuPage({
     <div className={`min-h-screen w-full ${skin.page}`} >
       <style dangerouslySetInnerHTML={{ __html: `:root{${menuTemplateCss(template)}}` }} />
       <main className="w-full pb-12">
+        <MyOrders slug={slug} brand={brand} onBrand={brandText} />
         <MenuOrder
           menu={canJoin ? menu : { ...menu, loyalty_slug: null }}
           brand={brand}

@@ -817,6 +817,44 @@ export async function setOrderStatus(
   return true;
 }
 
+export interface GuestOrderSummary {
+  token: string;
+  order_number: number;
+  status: string;
+  mode: string;
+  total: number;
+  currency: string;
+  created_at: string;
+}
+
+/**
+ * The orders a guest's phone remembers for one menu (by their tracking tokens), with
+ * where each one stands now. Only these few fields come back; a token is the only key.
+ */
+export async function guestOrdersByTokens(rawSlug: string, tokens: string[]): Promise<GuestOrderSummary[]> {
+  const slug = decodeSlug(rawSlug);
+  const clean = [...new Set(tokens.map((token) => token.trim().toLowerCase()).filter((token) => /^[a-f0-9]{32}$/.test(token)))].slice(0, 20);
+  if (!slug || clean.length === 0) return [];
+  const rows = await all<Record<string, unknown>>(
+    `select o.tracking_token, o.order_number, o.status, o.mode, o.total, o.created_at, m.currency
+       from orders o
+       join branches b on b.id = o.branch_id
+       join merchants m on m.id = o.merchant_id
+      where b.menu_slug = ? and o.tracking_token in (${clean.map(() => '?').join(', ')})
+      order by o.created_at desc`,
+    [slug, ...clean]
+  );
+  return rows.map((row) => ({
+    token: String(row.tracking_token),
+    order_number: Number(row.order_number ?? 0),
+    status: String(row.status),
+    mode: String(row.mode),
+    total: Number(row.total ?? 0),
+    currency: String(row.currency ?? 'EGP'),
+    created_at: String(row.created_at),
+  }));
+}
+
 /**
  * Customer status page: the branch menu slug plus the order's own random
  * tracking token. A guessed or sequential order number gets nothing back.

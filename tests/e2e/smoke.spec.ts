@@ -2502,3 +2502,40 @@ test.describe('wallet win-back message', () => {
     }
   });
 });
+
+test.describe('my orders on the menu', () => {
+  test('a guest who left the order page finds the order again on the menu, with its status and receipt', async ({ page }) => {
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    await expect(page.getByTestId('my-orders')).toHaveCount(0);
+
+    // ordered at a table, then the guest leaves the order page
+    await page.goto(`/m/${DEMO.menuSlug}?table=6`);
+    await page.getByRole('button', { name: /أضف|إضافة/ }).first().click();
+    const sheetAdd = page.getByRole('button', { name: /أضف للسلة/ });
+    if (await sheetAdd.first().isVisible().catch(() => false)) await sheetAdd.first().click();
+    await page.getByRole('button', { name: /عرض السلة/ }).first().click();
+    await page.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+    await Promise.all([page.waitForURL(/\/order\/[a-f0-9]{32}/, { timeout: 30_000 }), page.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+    const token = page.url().match(/\/order\/([a-f0-9]{32})/)![1]!;
+
+    // back on the menu later: the bar shows the order and where it stands
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    await expect(page.getByTestId('my-order-bar')).toBeVisible();
+    await expect(page.getByTestId('my-order-status')).toHaveText('جديد');
+    await withDb((db) => db.query(`update orders set status = 'preparing' where tracking_token = $1`, [token]));
+    await page.reload();
+    await expect(page.getByTestId('my-order-status')).toHaveText('قيد التحضير');
+
+    await page.getByTestId('my-orders-open').click();
+    const row = page.getByTestId('my-orders-row').first();
+    await expect(row.getByTestId('my-orders-receipt')).toHaveAttribute('href', new RegExp(`/order/${token}/receipt\\?auto=1$`));
+    await row.getByTestId('my-orders-view').click();
+    await page.waitForURL(new RegExp(`/order/${token}$`));
+
+    // once it is served the bar goes after a while; «my orders» stays
+    await withDb((db) => db.query(`update orders set status = 'served', paid_at = now()::text, created_at = $1 where tracking_token = $2`, [new Date(Date.now() - 3 * 3600_000).toISOString(), token]));
+    await page.goto(`/m/${DEMO.menuSlug}`);
+    await expect(page.getByTestId('my-orders-open')).toBeVisible();
+    await expect(page.getByTestId('my-order-bar')).toHaveCount(0);
+  });
+});

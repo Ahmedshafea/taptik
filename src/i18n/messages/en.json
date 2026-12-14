@@ -2028,7 +2028,13 @@
       "facebook": "Facebook",
       "tiktok": "TikTok",
       "whatsapp": "WhatsApp"
-    }
+    },
+    "myOrderBar": "Your order #{n}",
+    "myOrderTrack": "Track",
+    "myOrders": "My orders",
+    "myOrdersHint": "Orders placed from this phone in the last 30 days.",
+    "myOrderOpen": "Open order",
+    "myOrderReceipt": "Download receipt"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
