@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { TAPTIK_ICON } from '@/lib/card-icon';
 import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -23,7 +24,13 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
   return {
     title: found ? `${found.program.name} · ${found.merchant.name}` : 'Card',
     manifest: `/card/${code}/manifest.webmanifest`,
-    icons: { apple: `/api/icon?size=192&bg=${bg}` },
+    // iPhone's home-screen icon: the shop's logo too (card-icon.ts); the address changes with the logo
+    icons: {
+      apple:
+        found && (found.program.logo_url || found.merchant.logo_url)
+          ? `/card/${code}/icon?size=180&v=${encodeURIComponent(`${bg}-${(found.program.logo_url || found.merchant.logo_url || '').split('/').pop() ?? ''}`.slice(0, 80))}`
+          : TAPTIK_ICON,
+    },
     appleWebApp: { capable: true, title: found?.merchant.name ?? 'Card', statusBarStyle: 'default' },
   };
 }
