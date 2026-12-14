@@ -187,7 +187,7 @@ test.describe('support desk', () => {
       await page.fill('input[name=phone]', '01012345678');
       await page.fill('input[name=slug]', `support-dup-${tag}`);
       await page.getByTestId('new-shop-form').locator('button[type=submit]').click();
-      await expect(page.getByRole('alert')).toBeVisible();
+      await expect(page.getByTestId('new-shop-form').getByRole('alert')).toBeVisible();
     } finally {
       await asFull();
     }
