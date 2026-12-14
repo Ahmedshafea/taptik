@@ -1160,7 +1160,9 @@
     "walletButtonOffHint": "Hidden now: customers only see «add the card to the home screen». To test, open any card with ?wallet=1 at the end of the link.",
     "walletButtonOnHint": "Shown to every customer on the card page.",
     "walletButtonShow": "Show to customers",
-    "walletButtonHide": "Hide"
+    "walletButtonHide": "Hide",
+    "afterReminderDays": "Reminder days after the plan ends",
+    "afterReminderDaysHelp": "An email to the owner on these days after the end, while the grace days last. For example 1, 4, 7: the next day, mid-way, and the last day before the stop."
   },
   "programs": {
     "title": "Loyalty programs",

@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { requireApp, SESSION_COOKIE } from '@/lib/auth';
 import { getEntitlement } from '@/lib/billing/entitlements';
 import { getPaymobConfig } from '@/lib/billing/paymob';
+import { getBillingConfig } from '@/lib/platform-config';
 import { getMerchantTheme, getSessionImpersonator } from '@/lib/repo';
 import { endImpersonationAction } from './admin/merchants/actions';
 import { themeCss } from '@/lib/themes';
@@ -35,7 +36,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     else if (ent.state === 'blocked') notice = { tone: 'bad', text: ent.menuOpen ? t('blockedMenu') : t('blocked') };
     else if (ent.state === 'grace') notice = { tone: 'warn', text: t('grace', { n: graceDays }) };
     else if (ent.state === 'trial') notice = { tone: 'info', text: t('trial', { n: days }) };
-    else if (ent.state === 'active' && days <= 3) notice = { tone: 'info', text: t('renewSoon', { n: days }) };
+    // from the first reminder day (7 by default), as the emails
+    else if (ent.state === 'active' && days <= Math.max(3, (await getBillingConfig()).reminderDays[0] ?? 3)) notice = { tone: 'info', text: t('renewSoon', { n: days }) };
   }
   // a platform admin signed in as this shop's owner to help
   const helper = await getSessionImpersonator((await cookies()).get(SESSION_COOKIE)?.value ?? '');

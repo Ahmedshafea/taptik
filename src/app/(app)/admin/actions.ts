@@ -16,7 +16,7 @@ import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import { logAdmin } from '@/lib/admin-audit';
 import { whatsappNumber } from '@/lib/whatsapp';
 import { parsePlanTrialInput } from '@/lib/billing/trial';
-import { BILLING_KEYS, parseReminderDays } from '@/lib/platform-config';
+import { BILLING_KEYS, parseAfterReminderDays, parseReminderDays } from '@/lib/platform-config';
 import { cleanTexts, getLandingContent, LANDING_KEY, LANDING_TEXT_FIELDS } from '@/lib/landing-content';
 import {
   createPlatformLink,
@@ -403,11 +403,15 @@ export async function saveSubscriptionRulesAction(formData: FormData): Promise<v
   const reminderRaw = String(formData.get('reminder_days') ?? '').trim();
   const reminders = parseReminderDays(reminderRaw);
   if (reminderRaw && reminders.length === 0) redirect('/admin/settings?tab=subscription&rules=bad_days');
+  const afterRaw = String(formData.get('after_reminder_days') ?? '').trim();
+  const afterReminders = parseAfterReminderDays(afterRaw);
+  if (afterRaw && afterReminders.length === 0) redirect('/admin/settings?tab=subscription&rules=bad_days');
 
   const values: [string, string, string][] = [
     [BILLING_KEYS.graceDays, 'Grace days after a plan ends', String(grace)],
     [BILLING_KEYS.afterGrace, 'After the grace days (closed | menu)', pick('after_grace', ['closed', 'menu'], 'closed')],
     [BILLING_KEYS.reminderDays, 'Renewal reminder days', reminders.join(',')],
+    [BILLING_KEYS.afterReminderDays, 'Reminder days after the end (grace)', afterReminders.join(',')],
   ];
   for (const [key, label, value] of values) {
     await savePlatformSetting({ key, label, value, isSecret: false, userId: user.id });

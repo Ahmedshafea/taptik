@@ -20,6 +20,8 @@ export interface BillingConfig {
   trialDays: number;
   /** days before the end when the owner is emailed, largest first */
   reminderDays: number[];
+  /** days after the end (within the grace days) when the owner is emailed again, smallest first */
+  afterReminderDays: number[];
   payInstapay: string;
   payVodafone: string;
   payBank: string;
@@ -33,12 +35,20 @@ export const BILLING_KEYS = {
   trialEnabled: 'trial_enabled',
   trialDays: 'trial_days',
   reminderDays: 'reminder_days',
+  afterReminderDays: 'after_reminder_days',
   payInstapay: 'pay_instapay',
   payVodafone: 'pay_vodafone',
   payBank: 'pay_bank',
 } as const;
 
 export const DEFAULT_REMINDER_DAYS = [7, 3, 1];
+/** after the end: the day after, mid-way, and the grace period's last day (7 grace days) */
+export const DEFAULT_AFTER_REMINDER_DAYS = [1, 4, 7];
+
+export function parseAfterReminderDays(raw: string | null | undefined): number[] {
+  if (raw === null || raw === undefined || raw.trim() === '') return DEFAULT_AFTER_REMINDER_DAYS;
+  return [...parseReminderDays(raw)].sort((a, b) => a - b);
+}
 
 export function parseReminderDays(raw: string | null | undefined): number[] {
   if (raw === null || raw === undefined || raw.trim() === '') return DEFAULT_REMINDER_DAYS;
@@ -67,6 +77,7 @@ async function readConfig(): Promise<BillingConfig> {
     trialEnabled: map.get(BILLING_KEYS.trialEnabled) === '1',
     trialDays: platformTrialDays(map.get(BILLING_KEYS.trialDays)),
     reminderDays: parseReminderDays(map.get(BILLING_KEYS.reminderDays)),
+    afterReminderDays: parseAfterReminderDays(map.get(BILLING_KEYS.afterReminderDays)),
     payInstapay: map.get(BILLING_KEYS.payInstapay) ?? '',
     payVodafone: map.get(BILLING_KEYS.payVodafone) ?? '',
     payBank: map.get(BILLING_KEYS.payBank) ?? '',

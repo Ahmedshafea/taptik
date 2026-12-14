@@ -27,7 +27,7 @@ export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' | 'refunds
         <h1 className="text-3xl font-black">{t(kind)}</h1>
         <div className="mt-8 space-y-4 text-[15px] leading-relaxed text-[#2f3f3c]">
           {paragraphs.map((paragraph, index) => (
-            <p key={index} className="whitespace-pre-line">{paragraph}</p>
+            <LegalBlock key={index} text={paragraph} />
           ))}
         </div>
         {/* the contact block comes from config, so it is here even with no admin text written */}
@@ -40,5 +40,84 @@ export async function LegalPage({ kind }: { kind: 'terms' | 'privacy' | 'refunds
         </div>
       </main>
     </div>
+  );
+}
+
+/** **bold** inside a line */
+function Inline({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.startsWith('**') && part.endsWith('**') ? <strong key={index} className="font-bold text-[#10201e]">{part.slice(2, -2)}</strong> : part
+      )}
+    </>
+  );
+}
+
+/**
+ * One block of the admin's text, read as simple markdown so a pasted document keeps its
+ * shape: «## » headings, «- » and «1. » lists, «---» rules, **bold**. Plain text stays a paragraph.
+ */
+function LegalBlock({ text }: { text: string }) {
+  const lines = text.split('\n');
+  if (/^-{3,}$/.test(text.trim())) return <hr className="border-[#e3ecea]" />;
+  if (lines.length === 1 && /^#{1,3}\s/.test(text)) {
+    const level = text.match(/^#+/)![0].length;
+    const body = text.replace(/^#+\s*/, '');
+    // the page has its own title: a document's «# » title reads as a section here
+    return level <= 2 ? (
+      <h2 className="pt-4 text-xl font-black text-[#10201e]">
+        <Inline text={body} />
+      </h2>
+    ) : (
+      <h3 className="pt-2 text-lg font-bold text-[#10201e]">
+        <Inline text={body} />
+      </h3>
+    );
+  }
+  const bullet = /^\s*-\s+/;
+  const numbered = /^\s*\d+[.)]\s+/;
+  if (lines.every((line) => bullet.test(line) || /^\s{2,}\S/.test(line))) {
+    return (
+      <ul className="list-disc space-y-1 ps-6">
+        {lines.filter((line) => bullet.test(line)).map((line, index) => (
+          <li key={index}>
+            <Inline text={line.replace(bullet, '')} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (lines.every((line) => numbered.test(line) || /^\s{2,}\S/.test(line))) {
+    // a numbered item may carry its own indented «- » lines
+    const items: { head: string; subs: string[] }[] = [];
+    for (const line of lines) {
+      if (numbered.test(line)) items.push({ head: line.replace(numbered, ''), subs: [] });
+      else items[items.length - 1]?.subs.push(line.replace(/^\s*-\s*/, '').trim());
+    }
+    return (
+      <ol className="list-decimal space-y-1 ps-6">
+        {items.map((item, index) => (
+          <li key={index}>
+            <Inline text={item.head} />
+            {item.subs.length ? (
+              <ul className="mt-1 list-disc space-y-0.5 ps-5">
+                {item.subs.map((sub, subIndex) => (
+                  <li key={subIndex}>
+                    <Inline text={sub} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  return (
+    <p className="whitespace-pre-line">
+      <Inline text={text} />
+    </p>
   );
 }

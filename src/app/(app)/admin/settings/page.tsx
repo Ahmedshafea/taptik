@@ -136,6 +136,11 @@ export default async function AdminSettingsPage({
                   <span className="hint-text">{t('reminderDaysHelp')}</span>
                 </label>
                 <label className="field flex flex-col">
+                  <span className="text-xs font-medium">{t('afterReminderDays')}</span>
+                  <input name="after_reminder_days" dir="ltr" defaultValue={rules.afterReminderDays.join(', ')} placeholder="1, 4, 7" className="h-9 rounded-md border bg-background px-3 text-sm" data-testid="after-reminder-days" />
+                  <span className="hint-text">{t('afterReminderDaysHelp')}</span>
+                </label>
+                <label className="field flex flex-col">
                   <span className="text-xs font-medium">{t('notifyEmail')}</span>
                   <input name="signup_notify_email" dir="ltr" defaultValue={notifyEmail} placeholder={t('notifyEmailPlaceholder')} className="h-9 rounded-md border bg-background px-3 text-sm" />
                   <span className="hint-text">{t('notifyHelp')}</span>

@@ -813,14 +813,26 @@ async function manualReminder(
   now: Date,
   rules: BillingConfig
 ): Promise<RenewalRun | null> {
-  if (rules.reminderDays.length === 0) return null;
   const daysLeft = Math.ceil((new Date(end).getTime() - now.getTime()) / DAY_MS);
-  if (daysLeft > rules.reminderDays[0]) return null;
-  // past the grace days there is nothing left to remind about
-  if (daysLeft <= 0 && -daysLeft >= rules.graceDays) return null;
-  const stage = daysLeft <= 0 ? 'ended' : String([...rules.reminderDays].reverse().find((day) => day >= daysLeft) ?? rules.reminderDays[0]);
+  // days since the end (1 on the first day after it)
+  const daysPast = Math.floor((now.getTime() - new Date(end).getTime()) / DAY_MS) + 1;
+  let stage: string;
+  if (daysLeft > 0) {
+    // before the end: on each reminder day
+    if (rules.reminderDays.length === 0 || daysLeft > rules.reminderDays[0]) return null;
+    stage = String([...rules.reminderDays].reverse().find((day) => day >= daysLeft) ?? rules.reminderDays[0]);
+  } else {
+    // after the end: on each «after» day while the grace days last
+    if (daysPast > rules.graceDays) return null;
+    const due = [...rules.afterReminderDays].filter((day) => day <= Math.min(daysPast, rules.graceDays)).pop();
+    if (due === undefined) return null;
+    stage = `after-${due}`;
+  }
   const key = `${end}|${stage}`;
   if (sub.renewal_notice_for === key) return null;
+  // a later «after» stage already went out (a missed day): don't send an older one
+  const sentAfter = /\|after-(\d+)$/.exec(sub.renewal_notice_for ?? '');
+  if (sentAfter && sub.renewal_notice_for?.startsWith(`${end}|`) && stage.startsWith('after-') && Number(sentAfter[1]) >= Number(stage.slice(6))) return null;
   // the earlier stage of a run that started before this one existed: count it as sent
   if (sub.renewal_notice_for === end && stage !== 'ended' && daysLeft > 1) {
     await run('update subscriptions set renewal_notice_for = ?, updated_at = ? where id = ?', [key, nowIso(), sub.id]);
@@ -837,8 +849,9 @@ async function manualReminder(
   const endDay = new Date(end).toISOString().slice(0, 10);
   const trial = sub.status === 'trialing';
   const what = trial ? `التجربة المجانية لـ ${sub.merchant_name}` : `اشتراك ${sub.merchant_name}`;
+  const graceLeft = Math.max(0, rules.graceDays - daysPast + 1);
   const subject = daysLeft <= 0
-    ? `${trial ? 'التجربة المجانية خلصت' : 'الاشتراك خلص'} - ${sub.merchant_name}`
+    ? `${trial ? 'التجربة المجانية خلصت' : 'الاشتراك خلص'}، فاضل ${graceLeft === 1 ? 'يوم' : `${graceLeft} أيام`} على الإيقاف - ${sub.merchant_name}`
     : `${trial ? 'التجربة المجانية' : 'الاشتراك'} بيخلص بعد ${daysLeft === 1 ? 'يوم' : `${daysLeft} أيام`} - ${sub.merchant_name}`;
   const afterGrace = rules.afterGrace === 'menu'
     ? 'بعدها المنيو هيفضل ظاهر للعملاء، لكن الطلبات والولاء هيقفوا.'
@@ -852,9 +865,11 @@ async function manualReminder(
     `قيمة الاشتراك: ${price} ${sub.currency} في الشهر.`,
     ...(pay.length > 0 ? ['تقدر تحوّل على:', ...pay] : []),
     whatsapp ? `بعد التحويل ابعتلنا على واتساب: https://wa.me/${whatsapp}` : 'بعد التحويل رد على الإيميل ده.',
-    rules.graceDays > 0
-      ? `بعد ما ${trial ? 'التجربة تخلص' : 'الاشتراك يخلص'} فيه ${rules.graceDays} يوم سماح. ${afterGrace}`
-      : afterGrace,
+    daysLeft <= 0
+      ? `فاضل ${graceLeft === 1 ? 'يوم واحد' : `${graceLeft} أيام`} من أيام السماح. ${afterGrace} لوحة التحكم هتفضل مفتوحة علشان تجدد.`
+      : rules.graceDays > 0
+        ? `بعد ما ${trial ? 'التجربة تخلص' : 'الاشتراك يخلص'} فيه ${rules.graceDays} يوم سماح. ${afterGrace}`
+        : afterGrace,
     'بياناتك كلها بتفضل محفوظة.',
   ].join('\n');
   let emailed = false;
