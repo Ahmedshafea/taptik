@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { newId, nowIso, one, run } from '../db';
+import { nowIso, one, run } from '../db';
 import { openSetting, sealSetting } from '../secret-box';
 import { forgetPlatformSettings, getPlatformSetting } from '../repo';
 
@@ -246,4 +246,3 @@ export async function chargeSavedCard(cfg: PaymobConfig, token: string, paymentK
   return { ok: res.ok, status: res.status, body };
 }
 
-export const makeId = newId;

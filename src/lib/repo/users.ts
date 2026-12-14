@@ -19,10 +19,6 @@ export async function linkGoogleAccount(userId: string, sub: string): Promise<vo
   await run('update users set google_sub = ? where id = ? and google_sub is null', [sub, userId]);
 }
 
-export async function findUserById(id: string): Promise<UserRecord | null> {
-  return one<UserRecord>('select * from users where id = ?', [id]);
-}
-
 export async function createUser(email: string, passwordHash: string, fullName: string | null): Promise<string> {
   const id = newId();
   await run('insert into users (id, email, password_hash, full_name, created_at) values (?, ?, ?, ?, ?)', [
@@ -73,23 +69,27 @@ export async function getSessionUser(token: string): Promise<UserRecord | null> 
   return row;
 }
 
-export type SessionContext = { user: UserRecord; staff: Staff | null; merchant: Merchant | null };
+/** The signed-in user as every request sees it: never the password hash or two-step secrets. */
+export type SessionUser = Omit<UserRecord, 'password_hash'>;
+export type SessionContext = { user: SessionUser; staff: Staff | null; merchant: Merchant | null };
 
 /**
  * The signed-in user with their staff row and shop, in one query instead of three.
- * Columns come back through row_to_json; the three tables hold only text, integer
- * and double columns, which read the same either way.
+ * Staff and shop columns come back through row_to_json; the three tables hold only
+ * text, integer and double columns, which read the same either way. The user comes
+ * back with only the columns pages need, so no request carries the password hash
+ * or the two-step secrets around (the password check reads the hash itself).
  */
 export async function getSessionContext(token: string): Promise<SessionContext | null> {
   if (!token) return null;
   const key = sessionKey(token);
   const row = await one<{
-    u: UserRecord;
+    u: SessionUser;
     expires_at: string;
     st: Record<string, unknown> | null;
     m: Record<string, unknown> | null;
   }>(
-    `select row_to_json(u) as u, s.expires_at, row_to_json(st) as st, row_to_json(m) as m
+    `select json_build_object('id', u.id, 'email', u.email, 'full_name', u.full_name, 'created_at', u.created_at, 'totp_enabled', u.totp_enabled) as u, s.expires_at, row_to_json(st) as st, row_to_json(m) as m
        from sessions s
        join users u on u.id = s.user_id
        left join staff st on st.user_id = u.id

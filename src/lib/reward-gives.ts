@@ -10,8 +10,6 @@ export type RewardGives =
   | { kind: 'amount'; value: number }
   | null;
 
-export const REWARD_KINDS = ['item', 'section', 'percent', 'amount'] as const;
-
 export function parseGives(kind: unknown, itemId: unknown, sectionId: unknown, value: unknown): RewardGives {
   const id = (raw: unknown) => {
     const text = String(raw ?? '').trim();

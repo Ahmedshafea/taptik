@@ -36,17 +36,6 @@ export async function listAlerts(merchantId: string, limit = 20): Promise<AlertR
   }));
 }
 
-export async function countOpenOrders(merchantId: string, branchId?: string | null): Promise<number> {
-  const params: string[] = [merchantId];
-  let where = "merchant_id = ? and status in ('new','preparing','ready')";
-  if (branchId) {
-    where += ' and branch_id = ?';
-    params.push(branchId);
-  }
-  const row = await one<{ total: number }>(`select count(*) as total from orders where ${where}`, params);
-  return Number(row?.total ?? 0);
-}
-
 export async function countUnreadAlerts(merchantId: string): Promise<number> {
   const row = await one<{ total: number }>('select count(*) as total from alerts where merchant_id = ? and is_read = 0', [
     merchantId,

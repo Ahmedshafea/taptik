@@ -7,11 +7,11 @@ import { cashierBlockReason } from './billing/entitlements';
 /**
  * The one server-side function that every cashier operation goes through.
  *
- * The brief asked for a Postgres function, but this app stores data in a local
- * SQLite file (sql.js), so the equivalent lives here: `performOperation` opens
- * a real transaction on the database file, runs every check in order, and only
- * commits when all of them pass. A rejected attempt rolls back and is written
- * to `cashier_attempts` in its own statement so the refusal is never lost.
+ * `performOperation` opens one Postgres transaction (withTransaction), runs every
+ * check in order, and only commits when all of them pass. The logic stays in
+ * application code rather than a database function, so it is tested and deployed
+ * with the rest of the app. A rejected attempt rolls back and is written to
+ * `cashier_attempts` in its own statement so the refusal is never lost.
  *
  * Checks, in order:
  *   1. the card belongs to the cashier's merchant

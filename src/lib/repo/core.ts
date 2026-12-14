@@ -5,9 +5,11 @@ import type { Branch, Card, Customer, Merchant, Program, ProgramReward, Role, St
 /**
  * Data access layer.
  *
- * Tenant isolation is enforced HERE, in application code: every query that
- * touches merchant data filters on merchant_id, and the value always comes from
- * the signed-in staff row (never from a form field). The SQLite file has no RLS.
+ * Tenant isolation starts HERE, in application code: every query that touches
+ * merchant data filters on merchant_id, and the value always comes from the
+ * signed-in staff row (never from a form field). Postgres row-level security is
+ * a second wall behind it for signed-in shop requests (db.ts enterShopScope,
+ * migration 0020); guest pages and scheduled jobs rely on these filters alone.
  */
 export class RepoError extends Error {
   constructor(public code: string) {

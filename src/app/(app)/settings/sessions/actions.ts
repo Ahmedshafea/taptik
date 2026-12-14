@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { SESSION_COOKIE, requireUser } from '@/lib/auth';
-import { deleteOtherSessions, deleteSessionForUser, deleteSession, sessionKey, setUserPassword } from '@/lib/repo';
+import { deleteOtherSessions, deleteSessionForUser, deleteSession, findUserByEmail, sessionKey, setUserPassword } from '@/lib/repo';
 import { hashPassword, verifyPassword } from '@/lib/password';
 import { checkPassword, passwordErrorKey } from '@/lib/password-policy';
 
@@ -39,7 +39,9 @@ export async function changePasswordAction(_prev: PasswordState, formData: FormD
   const next = String(formData.get('password') ?? '');
   const confirm = String(formData.get('confirm') ?? '');
 
-  if (!(await verifyPassword(currentPassword, user.password_hash))) return { error: 'password.wrongCurrent' };
+  // the hash is read here only; the signed-in user object never carries it
+  const stored = await findUserByEmail(user.email);
+  if (!stored || !(await verifyPassword(currentPassword, stored.password_hash))) return { error: 'password.wrongCurrent' };
   if (next !== confirm) return { error: 'password.mismatch' };
   const problem = checkPassword(next, user.email);
   if (problem) return { error: passwordErrorKey(problem) };

@@ -107,8 +107,6 @@ export const THEMES: Theme[] = [
   },
 ];
 
-export const DEFAULT_THEME = 'olive';
-
 export function isThemeId(value: string | null | undefined): value is string {
   return Boolean(value && THEMES.some((theme) => theme.id === value));
 }

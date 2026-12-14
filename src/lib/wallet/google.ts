@@ -35,10 +35,6 @@ interface CachedToken {
 }
 const tokenCache = new Map<string, CachedToken>();
 
-export function resetTokenCache() {
-  tokenCache.clear();
-}
-
 export async function getAccessToken(config: WalletConfig): Promise<string> {
   const key = config.serviceAccount.client_email;
   const cached = tokenCache.get(key);
@@ -145,10 +141,6 @@ export function insertClass(config: WalletConfig, body: Record<string, unknown>)
 
 export function patchClass(config: WalletConfig, classId: string, body: Record<string, unknown>) {
   return request(config, 'PATCH', `/loyaltyClass/${encodeURIComponent(classId)}`, body);
-}
-
-export function getClass(config: WalletConfig, classId: string) {
-  return request(config, 'GET', `/loyaltyClass/${encodeURIComponent(classId)}`);
 }
 
 export function insertObject(config: WalletConfig, body: Record<string, unknown>) {

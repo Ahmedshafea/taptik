@@ -6,6 +6,7 @@ import { featureBlockReason, getEntitlement } from './billing/entitlements';
 import { addDays, dayStartIso, todayKey } from './insights';
 import { deliverMail, mailProvider } from './email';
 import { getAppSettings } from './repo/alerts';
+import { parseSettings } from './app-settings';
 import { hourInZone } from './hours';
 
 /**
@@ -313,13 +314,16 @@ export async function runDigest(merchantId: string, opts: { dayKey?: string; for
 }
 
 export async function runDigestForAll(opts: { dayKey?: string; force?: boolean; scheduled?: boolean } = {}): Promise<DigestRun[]> {
-  const merchants = await all<{ id: string; timezone: string | null }>('select id, timezone from merchants order by created_at asc');
+  // the settings come with the shops, so the hourly run is one read, not one per shop
+  const merchants = await all<{ id: string; timezone: string | null; app_settings: string | null }>(
+    'select id, timezone, app_settings from merchants order by created_at asc'
+  );
   const out: DigestRun[] = [];
   for (const m of merchants) {
     // The hourly runs: a shop gets its digest once its chosen hour has come in its
     // own time zone. A digest already sent today is skipped by runDigest itself.
     if (opts.scheduled) {
-      const email = (await getAppSettings(m.id)).email;
+      const email = parseSettings(m.app_settings).email;
       if (hourInZone(m.timezone || 'Africa/Cairo') < email.digestHour) continue;
     }
     const r = await runDigest(m.id, opts);

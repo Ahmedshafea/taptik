@@ -1,4 +1,4 @@
-import { vercelBaseUrl } from '@/lib/app-url';
+import { envAppUrl } from '@/lib/app-url';
 import { mutate, newId, one, run, withTransaction } from '../db';
 import type { Card, Customer, Merchant, Program, ProgramReward } from '../types';
 import { overLimit } from '../billing/entitlements';
@@ -208,10 +208,9 @@ export async function getOrderRating(orderId: string): Promise<number | null> {
 }
 
 export async function getAppBaseUrl(): Promise<string> {
-  const configured = await getPlatformSetting('app_url');
-  const fromEnv = process.env.NEXT_PUBLIC_APP_URL;
-  const base = configured || fromEnv || vercelBaseUrl() || 'http://localhost:3000';
-  return base.replace(/\/+$/, '');
+  // the platform admin's setting wins; otherwise the environment rule (app-url.ts)
+  const configured = (await getPlatformSetting('app_url'))?.trim();
+  return configured ? configured.replace(/\/+$/, '') : envAppUrl();
 }
 
 export async function joinUrlFor(slug: string | null): Promise<string> {

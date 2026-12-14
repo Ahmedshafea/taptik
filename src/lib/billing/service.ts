@@ -1,10 +1,9 @@
-import { vercelBaseUrl } from '@/lib/app-url';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { all, newId, nowIso, one, run, write } from '../db';
 import { deliverMail } from '../email';
-import { getPlatformSetting } from '../repo';
+import { getAppBaseUrl, getPlatformSetting } from '../repo';
 import { DAY_MS, getEntitlement, PERIOD_DAYS, RENEW_NOTICE_DAYS } from './entitlements';
 import { getBillingConfig, type BillingConfig } from '../platform-config';
 import { whatsappNumber } from '../whatsapp';
@@ -117,8 +116,7 @@ export async function pendingPayment(merchantId: string): Promise<PaymentRow | n
 }
 
 export async function publicBase(): Promise<string> {
-  const raw = (process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? '').trim() || (await getPlatformSetting('app_url')) || vercelBaseUrl() || 'http://localhost:3000';
-  return raw.replace(/\/+$/, '');
+  return getAppBaseUrl();
 }
 
 async function ownerContact(merchantId: string) {
@@ -240,14 +238,6 @@ export function upgradeQuote(
     toPrice: targetPrice,
     periodEnd: new Date(end).toISOString(),
   };
-}
-
-/** The quote for one plan, for the billing page. */
-export async function quoteUpgrade(merchantId: string, planId: string): Promise<UpgradeQuote | null> {
-  const sub = await getSubscriptionRow(merchantId);
-  if (!sub) return null;
-  const price = await planPriceFor(planId, await merchantCurrency(merchantId));
-  return price === null ? null : upgradeQuote(sub, price);
 }
 
 /**

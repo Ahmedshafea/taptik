@@ -1,4 +1,4 @@
-import type { Program, ProgramReward } from './types';
+import type { Program } from './types';
 
 function formatRate(value: number): string {
   const n = Number(value ?? 1);
@@ -37,7 +37,3 @@ export function balanceLabel(
   return locale === 'ar' ? `${card.points} نقطة` : `${card.points} points`;
 }
 
-export function bestReward(program: Program, rewards: ProgramReward[]): ProgramReward | null {
-  if (rewards.length === 0) return null;
-  return rewards.find((reward) => reward.cost_points <= program.reward_cost_points) ?? rewards[0];
-}

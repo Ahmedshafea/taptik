@@ -68,6 +68,3 @@ export async function productTagline(locale?: string | null): Promise<string> {
   return locale === 'en' ? product.taglineEn : product.taglineAr;
 }
 
-export async function productInitial(locale?: string | null): Promise<string> {
-  return (await productName(locale)).slice(0, 1);
-}

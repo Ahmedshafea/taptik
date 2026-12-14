@@ -117,16 +117,6 @@ export async function createCard(merchantId: string, customerId: string, program
   return mapCard(created as Record<string, unknown>);
 }
 
-export interface EarnResult {
-  points: number;
-  stamps: number;
-  welcomePoints: number;
-  cardPoints: number;
-  cardStamps: number;
-  rewardReady: boolean;
-  programType: 'points' | 'stamps' | 'cashback';
-}
-
 /** Largest manual points change in one go. */
 export const MAX_POINTS_ADJUSTMENT = 10_000;
 

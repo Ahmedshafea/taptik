@@ -11,8 +11,6 @@ import { all, mutate, newId, nowIso, one, selectOne, withTransaction } from './d
  * starts the clock again. Runs once a day with the daily job.
  */
 
-export const EXPIRY_MONTHS = [3, 6, 12, 24] as const;
-
 function monthsBefore(now: Date, months: number): Date {
   const date = new Date(now);
   date.setUTCMonth(date.getUTCMonth() - months);

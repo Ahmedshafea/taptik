@@ -802,15 +802,6 @@ export async function listFinishedOrders(merchantId: string, limit = 20, branchI
   return attachItems(rows);
 }
 
-export async function listRecentOrders(merchantId: string, limit = 20): Promise<Order[]> {
-  const rows = await all<Record<string, unknown>>(
-    `select o.*, b.name as branch_name, m.currency from orders o join branches b on b.id = o.branch_id join merchants m on m.id = o.merchant_id
-      where o.merchant_id = ? order by o.created_at desc limit ?`,
-    [merchantId, limit]
-  );
-  return attachItems(rows);
-}
-
 /** The whole order history for the CSV export, newest first. */
 export async function listOrdersForExport(merchantId: string, limit = 20000): Promise<Order[]> {
   const rows = await all<Record<string, unknown>>(

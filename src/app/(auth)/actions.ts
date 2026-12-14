@@ -124,7 +124,7 @@ export async function acceptInviteAction(_prev: FormState, formData: FormData): 
     const userId = await createUser(email, await hashPassword(password), fullName || null);
     const sessionToken = await createSession(userId);
     await setSessionCookie(sessionToken);
-    user = { id: userId, email, password_hash: '', full_name: fullName || null, created_at: '' };
+    user = { id: userId, email, full_name: fullName || null, created_at: '' };
   }
 
   try {

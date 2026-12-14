@@ -316,12 +316,6 @@ export async function allVariantPrices(merchantId: string): Promise<Record<strin
   return out;
 }
 
-/** This item's price for each size or type choice (option id → price). */
-export async function itemVariantPrices(merchantId: string, itemId: string): Promise<Record<string, number>> {
-  const rows = await all<{ option_id: string; price: number }>('select option_id, price from addon_item_prices where merchant_id = ? and item_id = ?', [merchantId, itemId]);
-  return Object.fromEntries(rows.map((row) => [row.option_id, Number(row.price)]));
-}
-
 /**
  * Replaces this item's size/type prices. Only the shop's own variant choices are
  * kept; a choice left without a price is not offered on this item.

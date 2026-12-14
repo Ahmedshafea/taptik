@@ -1,4 +1,4 @@
-import { all, one, run, write } from '../db';
+import { all, one, write } from '../db';
 import { bool } from './core';
 
 /* ------------------------------------------------------------ plan prices */
@@ -12,14 +12,6 @@ export async function planPriceMap(currency: string): Promise<Map<string, number
   );
   const byId = new Map(prices.map((row) => [String(row.plan_id), Number(row.price)]));
   return new Map(plans.map((plan) => [String(plan.id), byId.get(String(plan.id)) ?? null]));
-}
-
-export async function setPlanPrice(planId: string, currency: string, price: number): Promise<void> {
-  await run('insert into plan_prices (plan_id, currency, price) values (?, ?, ?) on conflict (plan_id, currency) do update set price = excluded.price', [
-    planId,
-    currency.toUpperCase(),
-    price,
-  ]);
 }
 
 /* ------------------------------------------------------- platform plans */

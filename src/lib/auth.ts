@@ -3,8 +3,8 @@ import { cookies } from 'next/headers';
 import { isPlatformConsole } from '@/lib/platform';
 import { redirect } from 'next/navigation';
 import { enterShopScope } from './db';
-import { getSessionContext, type SessionContext } from './repo';
-import type { Merchant, Role, Staff, UserRecord } from './types';
+import { getSessionContext, type SessionContext, type SessionUser } from './repo';
+import type { Merchant, Role, Staff } from './types';
 
 export const SESSION_COOKIE = 'loyalty_session';
 const SESSION_DAYS = 30;
@@ -13,7 +13,7 @@ const SESSION_DAYS = 30;
  * App-owned sessions: a random token in an httpOnly cookie, matched against the
  * sessions table in the local database. No external auth service.
  */
-export async function currentUser(): Promise<UserRecord | null> {
+export async function currentUser(): Promise<SessionUser | null> {
   return (await sessionContext())?.user ?? null;
 }
 
@@ -59,11 +59,6 @@ export async function setSessionCookie(token: string) {
   });
 }
 
-export async function clearSessionCookie() {
-  const store = await cookies();
-  store.delete(SESSION_COOKIE);
-}
-
 export function homeForRole(role: Role) {
   return role === 'cashier' ? '/cashier' : '/dashboard';
 }
@@ -77,7 +72,7 @@ export function homeForStaff(staff: { role: Role; is_platform_admin: boolean }) 
   return staff.is_platform_admin ? '/admin-console' : homeForRole(staff.role);
 }
 
-export async function requireUser(): Promise<UserRecord> {
+export async function requireUser(): Promise<SessionUser> {
   const user = await currentUser();
   if (!user) redirect('/login');
   return user;
@@ -120,11 +115,7 @@ export async function requirePlatformAdmin(level: 'any' | 'full' = 'any') {
   return { user, staff };
 }
 
-export function isFullAdmin(staff: Pick<Staff, 'is_platform_admin' | 'admin_role'>): boolean {
-  return staff.is_platform_admin && staff.admin_role === 'full';
-}
-
-export type AppContext = { user: UserRecord; staff: Staff; merchant: Merchant };
+export type AppContext = { user: SessionUser; staff: Staff; merchant: Merchant };
 
 /** Same checks as requireApp, but returns null instead of redirecting (route handlers). */
 export async function appContextOrNull(): Promise<AppContext | null> {

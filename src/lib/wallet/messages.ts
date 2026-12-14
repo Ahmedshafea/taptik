@@ -1,4 +1,4 @@
-import { all, newId, nowIso, one, run, type SqlValue } from '../db';
+import { all, newId, nowIso, one, run, write, type SqlValue } from '../db';
 import { featureBlockReason } from '../billing/entitlements';
 import { getWalletState } from './config';
 import { addMessage, patchObject, WalletApiError } from './google';
@@ -168,21 +168,31 @@ async function queueMessage(
 ): Promise<string> {
   const id = newId();
   const time = nowIso();
-  await run(
-    `insert into wallet_messages (id, merchant_id, header, body, notify, created_by, created_at, kind, audience_days) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, merchantId, input.header, input.body, input.notify ? 1 : 0, input.staffId, time, input.kind, input.awayDays]
+  // one delivery row per card, written in batches inside one transaction: a message to
+  // thousands of cards is a few statements, and a failure leaves no half-queued campaign
+  const rows = cards.map((card) =>
+    // a phone with the card's notifications on gets a push; otherwise the Wallet pass
+    card.push || !card.wallet_object_id
+      ? { id: newId(), card_id: card.id, object_id: 'push', message_type: 'PUSH' }
+      : { id: newId(), card_id: card.id, object_id: card.wallet_object_id, message_type: input.notify ? 'TEXT_AND_NOTIFY' : 'TEXT' }
   );
-  for (const card of cards) {
-    await run(
-      `insert into wallet_message_deliveries (id, merchant_id, message_id, card_id, object_id, message_type, status,
-                                              created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?, 'queued', ?, ?)`,
-      // a phone with the card's notifications on gets a push; otherwise the Wallet pass
-      card.push || !card.wallet_object_id
-        ? [newId(), merchantId, id, card.id, 'push', 'PUSH', time, time]
-        : [newId(), merchantId, id, card.id, card.wallet_object_id, input.notify ? 'TEXT_AND_NOTIFY' : 'TEXT', time, time]
-    );
+  const BATCH = 1000;
+  const batches: { sql: string; params: SqlValue[] }[] = [];
+  for (let start = 0; start < rows.length; start += BATCH) {
+    batches.push({
+      sql: `insert into wallet_message_deliveries (id, merchant_id, message_id, card_id, object_id, message_type, status, created_at, updated_at)
+            select x.id, ?, ?, x.card_id, x.object_id, x.message_type, 'queued', ?, ?
+              from json_to_recordset(?::json) as x(id text, card_id text, object_id text, message_type text)`,
+      params: [merchantId, id, time, time, JSON.stringify(rows.slice(start, start + BATCH))],
+    });
   }
+  await write([
+    {
+      sql: `insert into wallet_messages (id, merchant_id, header, body, notify, created_by, created_at, kind, audience_days) values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [id, merchantId, input.header, input.body, input.notify ? 1 : 0, input.staffId, time, input.kind, input.awayDays],
+    },
+    ...batches,
+  ]);
   return id;
 }
 

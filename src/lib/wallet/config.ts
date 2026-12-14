@@ -1,4 +1,4 @@
-import { vercelBaseUrl } from '@/lib/app-url';
+import { envAppUrl } from '@/lib/app-url';
 import { getPlatformSetting } from '../repo';
 
 /**
@@ -73,9 +73,7 @@ export async function getWalletState(): Promise<WalletState> {
  * so a localhost value means "no images" rather than a broken pass.
  */
 export function appBaseUrl(): string {
-  const raw = (process.env.APP_BASE_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? '').trim();
-  const value = raw || vercelBaseUrl() || 'http://localhost:3000';
-  return value.replace(/\/+$/, '');
+  return envAppUrl();
 }
 
 export function isPublicBaseUrl(url: string): boolean {

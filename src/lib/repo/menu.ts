@@ -101,15 +101,6 @@ export async function updateMenuSection(
   );
 }
 
-export async function setSectionIcon(merchantId: string, sectionId: string, icon: string | null): Promise<void> {
-  await run('update menu_sections set icon = ?, updated_at = ? where id = ? and merchant_id = ?', [
-    icon,
-    ts(),
-    sectionId,
-    merchantId,
-  ]);
-}
-
 /** Customer-menu look: theme and brand colour live on the merchant. */
 export async function updateMenuAppearance(
   merchantId: string,

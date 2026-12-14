@@ -1,6 +1,5 @@
 'use server';
 
-import { vercelBaseUrl } from '@/lib/app-url';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -11,7 +10,7 @@ import {
   createInvite,
   createPasswordReset,
   deleteStaff,
-  getPlatformSetting,
+  getAppBaseUrl,
   getStaffById,
   RepoError,
   rotateInviteToken,
@@ -24,8 +23,7 @@ import type { Role } from '@/lib/types';
 export type InviteState = { ok?: boolean; error?: string | null; inviteUrl?: string | null; sent?: boolean };
 
 async function resolveAppUrl() {
-  const configured = await getPlatformSetting('app_url');
-  return (configured || process.env.NEXT_PUBLIC_APP_URL || vercelBaseUrl() || 'http://localhost:3000').replace(/\/$/, '');
+  return getAppBaseUrl();
 }
 
 /**

@@ -180,14 +180,6 @@ export async function listStaff(merchantId: string): Promise<(Staff & { branch_n
   return rows.map((row) => ({ ...mapStaff(row), branch_name: (row.branch_name as string) ?? null }));
 }
 
-export async function findStaffByEmail(merchantId: string, email: string): Promise<Staff | null> {
-  const row = await one<Record<string, unknown>>(
-    'select * from staff where merchant_id = ? and lower(email) = lower(?)',
-    [merchantId, email.trim()]
-  );
-  return row ? mapStaff(row) : null;
-}
-
 export async function createInvite(input: {
   merchantId: string;
   email: string;

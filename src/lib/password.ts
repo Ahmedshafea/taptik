@@ -34,6 +34,3 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export function newToken() {
-  return randomBytes(32).toString('hex');
-}

@@ -271,7 +271,12 @@ function beginFor(merchantId: string | null): string {
   return merchantId ? `BEGIN; SELECT set_config('app.merchant_id', '${merchantId}', true)` : 'BEGIN';
 }
 
-/** `?` → `$n`, leaving question marks inside quoted strings alone. */
+/**
+ * `?` → `$n`, leaving question marks inside quoted strings alone.
+ * Known limit: a `?` in an SQL comment or a Postgres operator that contains one
+ * (jsonb `?`, `?|`, `?&`) is also taken for a placeholder. Write such checks with
+ * jsonb_exists() / jsonb_exists_any() / jsonb_exists_all() instead.
+ */
 export function toPg(sql: string): string {
   let out = '';
   let n = 0;
