@@ -506,67 +506,516 @@ TapTik خدمة اشتراك رقمية تُدفع مقدمًا عن كل مدة
 };
 
 const EN: Record<LegalKind, string> = {
-  terms: `The service
-{app} is a monthly subscription for restaurants and cafes: a digital menu with a QR code, order taking, and loyalty programmes depending on the plan you choose. The subscription is monthly, paid in advance, with no commission on orders.
+  terms: `**Last updated: 14 December 2026**
 
-Trial and activation
-Every account starts on a free trial of the plan you pick. When the trial or the paid period ends, ordering stops until the subscription is renewed. Your data is kept.
+Welcome to TapTik.
 
-Prices and changes
-The price shown on the pricing page at renewal time is the price that applies. We announce a price change before the renewal date, and it never applies to a period already paid for.
+These terms and conditions govern the use of the TapTik platform and its digital services. They cover the website, the dashboard, the digital menu, order and branch management, and any other service or feature the platform offers.
 
-Cancelling
-You can stop at any time by not renewing. There is no penalty and no minimum term. After the paid period (and any grace days) ordering stops, and the menu stays visible only if the platform is configured that way.
+By using the platform, creating an account on it or subscribing to any of its services, you confirm that you have read, understood and agreed to these terms and conditions.
 
-Your responsibility
-You are responsible for the accuracy of the prices, items and photos on your menu, and for following the laws of your country on selling and delivery. The service is provided as it is: we work to keep it running, but we cannot promise it never stops.
+If you do not agree to these terms and conditions, please do not use the platform.
 
-Contact
-For any question or subscription problem, use the number on the subscription page inside your account.`,
-  privacy: `What we collect
-From the shop owner: name, email address, mobile number, and shop details such as name, address and branches.
-From the shop's guests: the name and mobile number a guest enters to order or to join a loyalty card, and their order and points history.
+## 1. Definitions
 
-Why we collect it
-To run the service: show the menu, pass the order to the shop, count points and rewards, and send the owner a daily report. We do not sell the data and we do not share it with third parties for marketing.
+In these terms and conditions, the following words have the meanings given here:
 
-Who sees what
-Each shop sees only its own data and its own guests. The platform team sees subscription data and limited operational data for support.
+- **TapTik or the Platform:** the TapTik digital platform and the software, systems, services and tools it includes.
+- **Merchant:** the restaurant, café or business that creates an account and uses TapTik's services.
+- **User:** a person who creates an account, signs in to the dashboard or uses the platform's services on behalf of a merchant.
+- **Main Account:** the business's primary account, through which branches, users and settings are managed.
+- **Branch:** any location or branch of the business managed through the main account.
+- **End Customer:** a person who uses the digital menu to view products or place an order with the merchant.
+- **Services:** all the features and tools TapTik provides to the merchant.
+- **Subscription:** the paid plan that lets the merchant use the platform's services for a set period and within the limits of the chosen plan.
 
-Keeping and deleting
-We keep the data for as long as the subscription runs. If you ask us to delete your account, we delete the shop's data within a reasonable period, except what the law requires us to keep.
+## 2. Nature of TapTik's services
 
-Your rights
-You can ask for a copy of your data, ask us to correct it, or ask us to delete it, by contacting us from the subscription page inside your account.
+TapTik is a technology platform that helps restaurants, cafés and other businesses run their digital operations, present their products, and receive and manage orders.
 
-Contact
-For any data request, use the number on the subscription page.`,
-  refunds: `The service
-{app} is a monthly subscription paid in advance: a digital menu, orders and loyalty programmes depending on the plan you choose. There is no commission on orders, and the price covers using the service for the paid period.
+Depending on the plan and the features available, the services may include:
 
-Before activation
-If you paid and your account was never activated, we refund the full amount.
+1. Creating and managing a digital menu.
+2. Showing products with prices, photos and descriptions.
+3. Adding sizes, options and add-ons to products.
+4. Receiving and managing online orders.
+5. Creating and managing several branches from one main account.
+6. Customising the menu's look and choosing a design.
+7. Showing business and branch information and opening hours.
+8. Controlling whether orders are accepted and which products are available.
+9. Loyalty tools and promotions, where available.
+10. Any additional features or services launched in the future.
 
-The first 14 days
-If a serious fault in the service stops you using it and we cannot fix it, you can ask for a full refund within 14 days of the first payment.
+TapTik may develop, improve, add or change features as operation and development require, with due regard to subscribers' rights and the platform's obligations.
 
-After that
-A monthly subscription is not refunded once the period has been used. Money paid for a period that has not started yet is carried as credit to the next period, or refunded if you ask before that period begins.
+## 3. Creating an account
 
-Renewal and cancelling
-The subscription renews at the end of each period. If you do not want to renew, tell us at least 48 hours before the renewal date. There is no cancellation fee and no minimum term.
+When creating an account on TapTik, the merchant agrees to:
 
-Changing plan
-Moving to a cheaper plan takes effect from the next period, and money already paid for a period that has not started is carried as credit. Moving to a dearer plan means paying the difference.
+- Provide true, accurate and current information.
+- Have the legal authority to create the account and manage the business, or the owner's authorisation to do so.
+- Provide a valid email address that can receive notices.
+- Keep the sign-in details confidential.
+- Not share sign-in details with unauthorised people.
+- Notify TapTik immediately of any unauthorised use of the account.
+- Update the account information whenever it changes.
 
-Exchanges
-The service is digital and has no goods to exchange, so the exchange available is changing the plan or carrying the amount as credit.
+The merchant is responsible for all activity through their account, including activity by staff or anyone they gave access to.
 
-How a refund is paid
-We refund to the same payment method within 14 working days of approving the request. If you paid by bank transfer, we refund to the account you transferred from.
+TapTik may ask for additional information or documents to verify the merchant's identity or authority when needed.
 
-How to ask
-Use the contact details at the bottom of this page, and send the shop name plus the account or payment reference.`,
+## 4. Main account and branches
+
+TapTik uses one main account per business. Through it, the merchant manages several branches of the same business from one dashboard.
+
+The main account manages branches, users, permissions and settings. Each branch's details, menu and settings can be customised within the features of the plan.
+
+The merchant agrees to:
+
+- Make sure each branch's details are correct.
+- Set the products and prices available in each branch.
+- Manage the permissions of their staff and users.
+- Follow up the orders of each branch.
+- Stay within the maximum number of branches allowed by the plan.
+
+The main account may not be used to manage independent businesses with no lawful ownership or management link, unless TapTik agrees.
+
+## 5. Subscriptions and plans
+
+TapTik offers subscription plans suited to businesses of different needs and sizes.
+
+Each plan may include usage limits, such as:
+
+- The number of branches.
+- The number of products or menu items.
+- The number of users and team accounts.
+- The number of tables.
+- The number of loyalty program customers.
+- Any other limits shown in the plan.
+
+Each plan's details, price and limits are shown on the website or inside the platform.
+
+The merchant must stay within the limits of the chosen plan and may not exceed or work around them.
+
+TapTik may change plans, prices or usage limits in the future. Subscribers will be notified of changes that affect their subscriptions, with due regard to existing legal and contractual obligations.
+
+## 6. Subscription period, renewal and grace period
+
+Renewal is manual, unless the merchant chooses to save their card for automatic renewal.
+
+The merchant must renew the subscription and pay the fees due before the subscription ends or within the grace period.
+
+The following applies:
+
+1. The subscription starts on its activation date and lasts for the period of the plan.
+2. When the subscription ends, TapTik gives the merchant a grace period of **7 calendar days**, starting the day after the end date.
+3. During the grace period the account keeps working, but the subscription must be renewed to avoid the services stopping.
+4. Reminders are sent before the subscription ends and after it, throughout the grace period (7 days after the end date), through:
+   - notices shown in the dashboard;
+   - emails to the user's registered email address.
+5. If the subscription is not renewed and paid before the grace period ends, the account is suspended.
+6. When the account is suspended, orders and loyalty services stop, and the menu may stop being shown to customers. Access to the dashboard remains available so that the merchant can renew.
+7. The account and services are reactivated once the subscription is renewed and the fees are paid.
+
+The merchant is responsible for following the subscription status and renewing on time. Not reading the reminders does not release the merchant from the obligation to renew.
+
+## 7. Trial period
+
+1. Every new account starts with a free trial of **7 days**, or the period TapTik sets and shows to the merchant at sign-up or in the dashboard.
+2. During the trial, the features and limits of the chosen plan apply, unless TapTik states otherwise.
+3. No fees are charged for the trial.
+4. If the trial ends without a subscription, the grace period and suspension rules in clause 6 apply. Orders and loyalty services stop until the merchant subscribes, and the account data is kept.
+
+## 8. Payment and fees
+
+The merchant must pay the subscription fees according to the price, period and payment method shown when subscribing or renewing.
+
+A subscription or renewal is complete once TapTik has received the amount due and confirmed that the payment succeeded.
+
+Subscription prices or fees may change in the future under the platform's pricing policy. Subscribers will be notified of changes that affect their subscriptions.
+
+After a subscription is activated, the merchant has no automatic right to a refund for the unused period. The exceptions are the cases in the refund and exchange policy published on the website, or where applicable law or a written agreement provides otherwise.
+
+## 9. The merchant's responsibility for content and products
+
+The merchant is fully responsible for all information and content they add or publish through the platform, including:
+
+- Product names and descriptions.
+- Prices, sizes and add-ons.
+- Photos and visual material.
+- Ingredients and nutritional information.
+- Product availability and stock.
+- Offers and discounts.
+- Business and branch details.
+- Opening hours and contact details.
+
+The merchant must make sure this information is accurate and kept up to date.
+
+The merchant is also responsible for the legality of the products and services they offer, for the quality and safety of their food products, and for the licences their business requires.
+
+TapTik is not responsible for errors or losses caused by incorrect or outdated information entered by the merchant.
+
+## 10. Orders and transactions
+
+TapTik provides technical tools that let customers view the digital menu and send orders to the merchant.
+
+The platform's role is limited to providing the technical means to show products and to pass on and manage orders.
+
+The merchant is fully responsible for:
+
+- Reviewing incoming orders.
+- Accepting or refusing orders.
+- Making sure products are available.
+- Preparing and fulfilling orders.
+- Setting preparation and delivery times.
+- Handling customer complaints.
+- Handling cancellations, exchanges and refunds.
+- Honouring the prices and information shown to customers.
+
+TapTik is not a party to the transaction between the merchant and the end customer. It is not responsible for product quality, order fulfilment or disputes arising from these transactions.
+
+## 11. Payments between merchants and customers
+
+TapTik is a technology platform for menus and orders. It is not a collection agent or financial intermediary that receives customers' payments on behalf of merchants.
+
+Accordingly:
+
+- TapTik does not receive the value of orders on behalf of restaurants or cafés.
+- TapTik does not hold customers' money for merchants.
+- Payments are made directly between the customer and the merchant, by the payment methods the merchant chooses.
+- The merchant is responsible for collecting the value of orders and for managing payments, refunds and payment disputes with customers.
+
+TapTik's responsibility is limited to providing the technical tools available on the platform. It bears no financial obligations arising from transactions between the merchant and customers.
+
+## 12. Loyalty programs
+
+TapTik provides tools to run loyalty programs. These include collecting points or stamps, setting rewards and their value, points expiry, and redeeming rewards at the cashier or through online orders.
+
+Accordingly:
+
+- The merchant alone is responsible to their customers for the terms of their loyalty program. This includes how points or stamps are earned, the value and validity of rewards, and any change to the program or its suspension.
+- When a customer uses a reward through an order, the points or stamps needed are held on the order. They are deducted for good when the order is delivered, and returned if the order is cancelled, as recorded by the platform.
+- The merchant must give customers the rewards they are entitled to under the program's terms.
+- TapTik only provides the technical tool to record points and rewards. It is not a party to the loyalty program and has no financial or other obligation to the merchant's customers because of it.
+
+## 13. Customer messages and notifications
+
+The platform lets the merchant send messages and offers to their customers. These include manual messages, automatic messages to customers who have stopped visiting, and notifications on the loyalty card.
+
+- These messages reach only customers who agreed to receive notifications on their card or who added the card to Google Wallet. The customer can turn them off at any time.
+- Messages must relate to the merchant's business and offers, and must be accurate and not misleading.
+- Messages may not be used for spam, sent unreasonably often, or carry content unrelated to the merchant's business.
+- TapTik may limit the number or frequency of messages, and may turn off messaging when it is misused.
+
+## 14. Acceptable use
+
+The user must use TapTik for lawful business purposes and in line with these terms and conditions.
+
+The user may not:
+
+1. Use the platform for any unlawful activity.
+2. Publish unlawful or misleading content, or content that infringes the rights of others.
+3. Try to breach the platform or affect its security or performance.
+4. Reverse-engineer the software or copy its components.
+5. Try to access other users' accounts or data without authorisation.
+6. Use the platform to send spam or unwanted content.
+7. Sell, rent or share access to the account with unauthorised parties.
+8. Exceed usage limits or work around the technical limits of the subscription.
+9. Use the platform in a way that harms other users or the service's infrastructure.
+
+TapTik may take appropriate action when it finds a breach, including restricting access, or suspending or ending the account under these terms.
+
+## 15. Intellectual property
+
+All intellectual property rights in the TapTik platform remain with TapTik or its licensors. This includes:
+
+- Software and source code.
+- Designs and templates.
+- User interfaces.
+- Trademarks and logos.
+- Content and technical material.
+- Databases and technical architecture.
+- Features and software functions.
+
+The merchant receives a limited, non-exclusive, non-transferable right to use the platform for the duration of their subscription and under these terms and conditions.
+
+The platform may not be copied, resold, exploited or used to create derivative products without TapTik's prior written consent.
+
+The merchant keeps the rights to the content, photos and data they upload. They grant TapTik a limited licence to use them as far as needed to provide the services and run the platform.
+
+## 16. Data and privacy
+
+TapTik respects the privacy of merchants, users and end customers, and takes appropriate measures to protect the data processed through the platform.
+
+TapTik may collect and process the data needed to provide the services, including:
+
+- Account and registration data.
+- Business and branch data.
+- Product and menu data.
+- Order data and records.
+- Customer data entered or collected through the platform.
+- Technical data needed to run and secure the service.
+
+Data is used to run the platform, provide the services and technical support, improve performance, protect accounts and meet legal obligations.
+
+The merchant is responsible for the lawfulness of collecting their customers' data, entering it into the platform and using it, and for obtaining consent where the law requires it.
+
+Personal data is processed under TapTik's privacy policy and applicable law, including Egypt's Personal Data Protection Law No. 151 of 2020, to the extent it applies.
+
+## 17. Keeping data, and data requests after the subscription ends
+
+TapTik keeps order records and the data linked to the merchant's account for as long as the merchant subscribes to and uses the platform.
+
+When the subscription is cancelled or the account ends, the following applies:
+
+1. The merchant may request a copy of their data and order records within **30 days of the cancellation of the subscription or the end of the account**.
+2. The request must be made through TapTik's official contact channels.
+3. The merchant must provide the information needed to verify their identity and authority to make the request.
+4. The data is provided as technically possible and in the formats TapTik decides.
+5. If no request is made within the 30 days, TapTik may delete the account's data and records from its systems.
+6. Deletion does not apply to data that the law requires to be kept, or that must be kept for legitimate legal purposes, to the extent and for the time needed.
+
+The merchant is responsible for making the data request within the set period.
+
+## 18. Third-party services
+
+Some TapTik features rely on external services, infrastructure or providers. These include hosting, databases, email, payment gateways, Google Wallet and other technical services.
+
+For example, Google Wallet loyalty passes are subject to Google's terms and approval. Issuing or updating passes may be delayed or stopped by Google, which is outside TapTik's control. In that case the loyalty card stays available to the customer through its link on the website.
+
+TapTik aims to choose suitable providers and to keep its technical integrations with them stable.
+
+TapTik is not responsible for faults or interruptions caused directly by external services outside its control. It makes reasonable efforts to fix problems and to work with those providers where possible.
+
+The use of any external service is subject to the terms and policies of its provider.
+
+## 19. Availability, maintenance and updates
+
+TapTik aims to provide stable, continuously available services, but does not guarantee that interruptions or technical faults will never occur.
+
+Scheduled or urgent maintenance and updates may temporarily affect the availability of some services.
+
+Where possible, TapTik aims to notify users of planned maintenance in advance.
+
+TapTik is not responsible for interruptions caused by circumstances outside its control, including failures of internet or hosting providers, disasters or force majeure.
+
+## 20. Suspending or ending use of the platform
+
+TapTik may suspend the account, restrict some services or end the use of the platform in these cases:
+
+- A breach of these terms and conditions.
+- Use of the platform for unlawful activities.
+- Providing misleading or false information.
+- Trying to harm the security of the platform or its systems.
+- Not renewing the subscription and paying the fees due after the grace period ends.
+- Misusing the services or exceeding their limits.
+
+Where possible, the merchant is notified of the breach and given a reasonable chance to remedy it before suspension or termination. The exception is a case that requires immediate action to protect the platform or its users, or to comply with the law.
+
+The merchant may request to cancel their subscription through the available cancellation procedure.
+
+Cancelling the subscription does not affect obligations that arose before the cancellation date, including outstanding financial or legal obligations.
+
+## 21. Limitation of liability
+
+To the fullest extent the law allows, TapTik is not liable for:
+
+- Losses caused by incorrect data entered by the merchant.
+- Orders not being fulfilled, or delays in preparing or delivering them.
+- The quality or safety of products, or whether they match their description.
+- Commercial disputes between the merchant and customers.
+- Indirect losses, lost profits or lost business opportunities.
+- Faults caused by third parties or circumstances outside TapTik's control.
+- Unauthorised use of the account caused by the merchant's failure to protect their sign-in details.
+- Any damage caused by the merchant not complying with these terms and conditions.
+
+This clause does not aim to exclude any liability that cannot be excluded under applicable law.
+
+## 22. Indemnity
+
+The merchant is responsible, to the extent the law allows, for claims, damages or expenses that arise from their breach of these terms, their infringement of others' rights or their unlawful use of the platform.
+
+This does not apply to damages caused by an error or failure on TapTik's part.
+
+## 23. Changes to these terms
+
+TapTik may change these terms and conditions from time to time to keep up with technical, operational or legal developments.
+
+The updated version is published on the website or inside the platform, with the date of the last update.
+
+Changes take effect from the date stated in them. Users are notified of material changes as the law and contractual obligations require.
+
+Continuing to use the platform after changes take effect counts as accepting them, to the extent the law allows.
+
+## 24. Governing law and disputes
+
+These terms and conditions are governed by the laws in force in the Arab Republic of Egypt, unless otherwise lawfully agreed.
+
+If a dispute arises about the use of the platform or the interpretation of these terms, both parties will first try to settle it amicably.
+
+If an amicable settlement is not reached, the dispute goes to the competent courts under applicable law.
+
+## 25. General
+
+- If any clause of these terms is found invalid or unenforceable, the validity of the other clauses is not affected.
+- TapTik not exercising any of its rights is not a waiver of that right.
+- The merchant may not transfer their rights or obligations under these terms to another party without TapTik's consent, unless the law allows it.
+- These terms and conditions are the main agreement governing the use of TapTik's services, together with the privacy policy and any additional agreements or annexes agreed.
+- If the Arabic and English versions differ, the Arabic version prevails.
+
+## 26. Contact and support
+
+For enquiries, complaints, support or data requests, contact the TapTik team through the official contact channels published on the website.
+
+**Website:** https://taptikapp.com
+
+**Email:** Info@taptikapp.com
+
+---
+
+By using the TapTik platform, the user confirms that they have read, understood and agreed to these terms and conditions.`,
+  privacy: `**Last updated: 14 December 2026**
+
+This policy explains what data the TapTik platform handles, why, who sees it and how it is kept. Personal data is processed under Egypt's Personal Data Protection Law No. 151 of 2020, to the extent it applies.
+
+## 1. Data we collect
+
+**From the restaurant owner and their team:** name, email address, mobile number, business details such as the name, address, branches and logo, and subscription and payment details.
+
+**From the restaurant's customers:**
+- the name and mobile number a customer enters to place an order or join the loyalty card;
+- the delivery address for delivery orders;
+- the history of orders, points, stamps and rewards.
+
+**Technical data:** operational data needed to secure and run the service, such as error logs and connection addresses. It is used to prevent abuse and fix faults.
+
+## 2. What is kept on the customer's phone
+
+A restaurant's customer does not need an account or a password. To make things easier, the customer's browser keeps on their own device:
+
+- The link to their loyalty card, so the menu can show their balance and rewards.
+- Links to the orders placed from the same device in the last 30 days, so they can follow and return to them.
+
+This data stays on the customer's own device. The customer can delete it at any time by clearing the site's data in the browser settings.
+
+## 3. Notifications and messages
+
+- Loyalty card notifications are sent only after the customer turns them on from the card page. They can turn them off at any time.
+- Card messages in Google Wallet reach only customers who added the card to their wallet.
+- The restaurant sends these messages about its own offers and business only. TapTik does not use them to advertise for itself or for anyone else.
+
+## 4. Why we collect data
+
+We use data only to run the service:
+
+- showing the menu;
+- passing the order to the restaurant and following it;
+- counting points and rewards;
+- sending notifications the customer agreed to;
+- sending reports and alerts to the restaurant owner;
+- technical support;
+- protecting accounts.
+
+We do not sell data, and we do not share it with any third party for marketing.
+
+## 5. Who sees the data
+
+- Each restaurant sees only its own data and its own customers' data, never another restaurant's.
+- The platform team sees subscription data and limited operational data for support and customer service.
+
+## 6. Service providers
+
+TapTik relies on external service providers to run the platform. Each sees data only as far as needed to provide its service:
+
+- **Vercel:** hosting and running the website.
+- **Supabase:** the database where the platform's data is kept.
+- **Sentry:** monitoring technical errors so they can be fixed.
+- **The email provider:** sending emails such as alerts and reports.
+- **Google (Google Wallet and its notification service):** issuing loyalty passes in the wallet, and delivering notifications to Android devices. Apple delivers notifications to iPhones.
+- **Paymob:** processing subscription payments made online. TapTik does not keep card details. If a merchant chooses to save their card for automatic renewal, Paymob keeps only a token that represents it.
+
+Some of this data may be processed on servers outside the Arab Republic of Egypt, by providers that apply suitable protection standards.
+
+## 7. Retention and deletion
+
+We keep data for as long as the subscription lasts. After the subscription is cancelled or the account ends, the merchant may request a copy of their data within 30 days. After that, TapTik may delete it, except what the law requires us to keep, as set out in the terms and conditions.
+
+## 8. Your rights
+
+You can ask for a copy of your data, or for it to be corrected or deleted. A restaurant's customer can ask the restaurant itself, or contact us directly.
+
+## 9. Contact
+
+For any request about data: **Info@taptikapp.com**
+
+**Website:** https://taptikapp.com
+
+If the Arabic and English versions of this policy differ, the Arabic version prevails.`,
+  refunds: `**Last updated: 14 December 2026**
+
+This policy explains when a merchant can get back what they paid for a TapTik subscription, and how. It completes the terms and conditions, in particular clauses 6, 7 and 8.
+
+## 1. Nature of the service
+
+TapTik is a digital subscription paid in advance for each period. It includes the digital menu, orders and loyalty programs, depending on the plan chosen. No commission is charged on orders, and the subscription price covers the use of the service for the whole paid period.
+
+## 2. Trial period
+
+The trial period is free. Nothing is charged for it, so there is nothing to refund.
+
+## 3. Renewal
+
+- **Renewal is manual:** at the end of each period, the merchant renews the subscription themselves and pays for the new period. No amount is charged unless the merchant pays it themselves.
+- **Automatic renewal** happens only if the merchant chooses to save their card for it. The new period is then charged to the saved card in the three days before the subscription ends.
+- **Stopping automatic renewal:** the merchant can ask at any time to stop automatic renewal and delete the saved card, by contacting us before the charge date.
+- Reminders are sent before the subscription ends and after it, throughout the grace period (7 days), in the dashboard and by email.
+
+## 4. Cancellation
+
+- The merchant can stop subscribing at any time, with no penalty and no minimum term.
+- When they stop, the service continues until the end of the paid period. After that, the grace period and suspension rules in clause 6 of the terms and conditions apply.
+- An amount paid for a period that has already started is not refunded, except in the cases in section 5.
+
+## 5. Refund cases
+
+The merchant is entitled to a refund in these cases:
+
+1. **Paid but not activated:** if the merchant paid and their subscription was not activated, the full amount is refunded.
+2. **Material defect:** the merchant can ask for a full refund within 14 days of the first payment, if both of these apply:
+   - the service has a material defect that prevents them from using it;
+   - we could not fix it.
+3. **Duplicate or wrong charge:** if the same amount was paid more than once, or an amount was charged by mistake, the extra amount is refunded in full.
+4. **Unwanted automatic renewal:** if the renewal was charged to the saved card and the merchant asks for a refund before the new period starts, it is refunded in full and automatic renewal is stopped.
+
+## 6. Changing plans
+
+- **Upgrading to a higher plan:** takes effect at once. The merchant pays the price difference for the remaining days of the current period only, and the subscription end date stays the same.
+- **Moving to a lower plan:** takes effect at once, and the new price applies from the next renewal. The price difference for the current period is not refunded.
+- The service is digital and includes no physical goods to exchange, so the exchange available is a change of plan.
+
+## 7. Refund method and timing
+
+- Refunds are made by the same payment method within 14 working days of the request being accepted.
+- If payment was by bank transfer or mobile wallet, the refund goes to the same account or wallet the payment came from.
+- The amount may take longer to appear in the merchant's account, depending on the bank or payment provider.
+
+## 8. How to make a request
+
+The merchant sends the request to **Info@taptikapp.com**, including:
+
+- The business name and the email address it is registered with.
+- The payment reference, or its date and amount.
+- The reason for the request.
+
+We reply within 3 working days.
+
+## 9. Restaurant customers' orders
+
+This policy covers only the merchant's subscription to TapTik. Refunds or exchanges for orders placed by the restaurant's customers are the restaurant's responsibility under its own policy, as set out in clauses 10 and 11 of the terms and conditions.
+
+**Website:** https://taptikapp.com
+
+If the Arabic and English versions of this policy differ, the Arabic version prevails.`,
 };
 
 export async function defaultLegalText(kind: LegalKind, locale: string): Promise<string> {
