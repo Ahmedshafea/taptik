@@ -157,19 +157,10 @@ export interface SyncResult {
 }
 
 /** Create or update the LoyaltyClass for a program. */
-export async function syncProgramClass(merchantId: string, programId: string): Promise<SyncResult> {
+/** The program's LoyaltyClass as Google wants it, or null when the program is gone. */
+export async function programClassBody(merchantId: string, programId: string, base: string): Promise<Record<string, unknown> | null> {
   const state = await getWalletState();
-  if (!state.configured) return { ok: false, skipped: 'not_configured' };
-
-  const base = publicBaseUrl();
-  if (!base) {
-    await run(
-      `update programs set wallet_class_status = 'failed', wallet_class_error = ? where id = ? and merchant_id = ?`,
-      ['APP_BASE_URL must be a public https URL: Google fetches the class logo itself', programId, merchantId]
-    );
-    return { ok: false, skipped: 'local_base_url' };
-  }
-
+  if (!state.configured) return null;
   const row = await one<Record<string, unknown>>(
     `select p.id, p.name, p.type, p.background_color, p.text_color, p.reward_title, p.stamps_required,
             p.reward_cost_points, p.slug, m.id as merchant_id, m.name as merchant_name, m.country,
@@ -178,7 +169,7 @@ export async function syncProgramClass(merchantId: string, programId: string): P
      where p.id = ? and p.merchant_id = ?`,
     [programId, merchantId]
   );
-  if (!row) return { ok: false, skipped: 'not_found' };
+  if (!row) return null;
 
   const program: WalletProgram = {
     id: String(row.id),
@@ -206,6 +197,24 @@ export async function syncProgramClass(merchantId: string, programId: string): P
     logoUrl: logoUrlFor(base, program, merchant),
     joinUrl: program.slug ? `${base}${joinPath(program.slug)}` : null,
   });
+  return body;
+}
+
+export async function syncProgramClass(merchantId: string, programId: string): Promise<SyncResult> {
+  const state = await getWalletState();
+  if (!state.configured) return { ok: false, skipped: 'not_configured' };
+
+  const base = publicBaseUrl();
+  if (!base) {
+    await run(
+      `update programs set wallet_class_status = 'failed', wallet_class_error = ? where id = ? and merchant_id = ?`,
+      ['APP_BASE_URL must be a public https URL: Google fetches the class logo itself', programId, merchantId]
+    );
+    return { ok: false, skipped: 'local_base_url' };
+  }
+
+  const body = await programClassBody(merchantId, programId, base);
+  if (!body) return { ok: false, skipped: 'not_found' };
   const id = String(body.id);
 
   try {

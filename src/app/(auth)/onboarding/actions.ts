@@ -1,6 +1,9 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
+import { all } from '@/lib/db';
+import { syncProgramClass } from '@/lib/wallet/sync';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { completeOnboarding, createMerchantForUser, ensureDefaultBranch, isMenuSlugFree, RepoError } from '@/lib/repo';
@@ -102,6 +105,12 @@ export async function createMerchantAction(
   await ensureDefaultBranch(merchantId, slug);
   await completeOnboarding(merchantId);
   await notifyNewSignup(merchantId);
+  // the loyalty program made with the shop gets its Google Wallet class now, as one made by hand does
+  const newShop = merchantId;
+  after(async () => {
+    const programs = await all<{ id: string }>('select id from programs where merchant_id = ?', [newShop]);
+    for (const program of programs) await syncProgramClass(newShop, program.id).catch(() => undefined);
+  });
 
   revalidatePath('/', 'layout');
 

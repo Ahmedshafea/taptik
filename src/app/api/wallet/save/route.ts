@@ -1,8 +1,9 @@
 import { getCardByCode } from '@/lib/repo';
 import { appBaseUrl, getWalletState, publicBaseUrl } from '@/lib/wallet/config';
-import { buildLoyaltyObject, buildSaveJwtClaims, classIdFor, saveUrlFor } from '@/lib/wallet/builders';
+import { buildLoyaltyObject, buildSaveJwtClaims, saveUrlFor } from '@/lib/wallet/builders';
 import { signJwtRs256 } from '@/lib/wallet/jwt';
-import { heroImageUrl } from '@/lib/wallet/sync';
+import { heroImageUrl, programClassBody, syncProgramClass } from '@/lib/wallet/sync';
+import { one } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -75,13 +76,22 @@ export async function GET(request: Request) {
     ),
   });
 
+  // the card's program needs its class at Google. A program made with the shop at sign-up
+  // (or before Wallet was set up) may have none: make it now, and also send it inside the
+  // token, so Google makes it itself if that call did not go through.
+  // (only then: the token travels in the address, so it stays short when the class is there)
+  const classState = await one<{ wallet_class_status: string | null }>('select wallet_class_status from programs where id = ?', [program.id]);
+  let classReady = classState?.wallet_class_status === 'synced';
+  if (base && !classReady) classReady = (await syncProgramClass(merchant.id, program.id).catch(() => ({ ok: false }))).ok;
+  const loyaltyClass = base && !classReady ? await programClassBody(merchant.id, program.id, base).catch(() => null) : null;
+
   const claims = buildSaveJwtClaims({
     clientEmail: state.config.serviceAccount.client_email,
     object,
+    loyaltyClass,
     origins: [new URL(appBaseUrl()).origin],
   });
   const jwt = signJwtRs256(claims, state.config.serviceAccount.private_key);
 
-  void classIdFor(state.config.issuerId, program.id);
   return Response.redirect(saveUrlFor(jwt), 302);
 }

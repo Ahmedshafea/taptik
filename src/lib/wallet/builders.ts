@@ -159,6 +159,8 @@ export function buildObjectPatch(input: {
 export function buildSaveJwtClaims(input: {
   clientEmail: string;
   object: Record<string, unknown>;
+  /** the program's class: Google makes it from here if it has none yet, so the save never fails on it */
+  loyaltyClass?: Record<string, unknown> | null;
   origins: string[];
   issuedAt?: number;
 }): Record<string, unknown> {
@@ -169,7 +171,7 @@ export function buildSaveJwtClaims(input: {
     typ: 'savetowallet',
     iat,
     origins: input.origins,
-    payload: { loyaltyObjects: [input.object] },
+    payload: input.loyaltyClass ? { loyaltyClasses: [input.loyaltyClass], loyaltyObjects: [input.object] } : { loyaltyObjects: [input.object] },
   };
 }
 
