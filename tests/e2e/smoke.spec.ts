@@ -2666,3 +2666,77 @@ test.describe('shop reports and platform shop tracking', () => {
     expect(await download.text()).toContain('مقهى الواحة');
   });
 });
+
+test.describe('loyalty rewards while ordering', () => {
+  test('a guest with a full stamp card gets the reward item free, held until served, and the cashier sees it', async ({ page, browser }) => {
+    const ids = await withDb(async (db) => {
+      const merchant = (await db.query<{ id: string; app_settings: string | null }>(`select id, app_settings from merchants where slug = 'al-waha-demo'`)).rows[0]!;
+      const card = (await db.query<{ id: string; card_code: string; stamps: number; program_id: string; card_number: string }>(
+        `select c.id, c.card_code, c.stamps, c.program_id, c.card_number from cards c join programs p on p.id = c.program_id
+          where c.merchant_id = $1 and p.type = 'stamps' and c.status = 'active' and c.card_code is not null limit 1`,
+        [merchant.id]
+      )).rows[0]!;
+      const program = (await db.query<{ stamps_required: number; reward_kind: string | null; reward_item_id: string | null }>('select stamps_required, reward_kind, reward_item_id from programs where id = $1', [card.program_id])).rows[0]!;
+      const latte = (await db.query<{ id: string; price: string }>(`select id, price from menu_items where merchant_id = $1 and name_ar = 'لاتيه' limit 1`, [merchant.id])).rows[0]!;
+      return { merchant, card, program, latte };
+    });
+    const { merchant, card, program, latte } = ids;
+    let orderId = '';
+    try {
+      await withDb(async (db) => {
+        await db.query(`update programs set reward_kind = 'item', reward_item_id = $1, reward_section_id = null, reward_value = null where id = $2`, [latte.id, card.program_id]);
+        await db.query('update cards set stamps = $1 where id = $2', [program.stamps_required, card.id]);
+        await db.query(`update orders set status = 'served' where merchant_id = $1 and table_label = '9' and status not in ('served', 'cancelled')`, [merchant.id]);
+        // the suite's earlier orders count against the per-address order limit
+        await db.query('delete from rate_limits');
+      });
+
+      // the phone has the card saved (as its card page does)
+      const context = await browser.newContext();
+      await context.addInitScript(([key, code]) => window.localStorage.setItem(key, code), [`taptik-card:${merchant.id}`, card.card_code] as const);
+      const guest = await context.newPage();
+      await guest.goto(`/m/${DEMO.menuSlug}?table=9`);
+      await guest.locator('article').getByText('لاتيه', { exact: true }).first().click();
+      await guest.getByRole('button', { name: /أضف للسلة/ }).first().click();
+      await guest.getByRole('button', { name: /عرض السلة/ }).first().click();
+      await guest.getByRole('button', { name: /كمّل الطلب/ }).first().click();
+      const rewards = guest.getByTestId('cart-rewards');
+      await expect(rewards).toBeVisible();
+      await rewards.getByTestId('cart-reward-use').first().click();
+      await expect(guest.getByTestId('cart-reward-discount')).toContainText(String(Math.round(Number(latte.price))));
+      await Promise.all([guest.waitForURL(/\/order\/[a-f0-9]{32}/, { timeout: 30_000 }), guest.getByRole('button', { name: /إرسال الطلب/ }).click()]);
+      await expect(guest.getByTestId('track-reward')).toBeVisible();
+      await context.close();
+
+      const order = await withDb(async (db) =>
+        (await db.query<{ id: string; reward_status: string; reward_stamps: number; reward_discount: string }>(
+          `select id, reward_status, reward_stamps, reward_discount from orders where merchant_id = $1 and reward_card_id = $2 order by created_at desc limit 1`,
+          [merchant.id, card.id]
+        )).rows[0]!
+      );
+      orderId = order.id;
+      expect(order.reward_status).toBe('held');
+      expect(Number(order.reward_stamps)).toBe(program.stamps_required);
+      expect(Number(order.reward_discount)).toBeCloseTo(Number(latte.price), 2);
+
+      // the cashier sees the reward on the card, and the held stamps can't be redeemed again
+      await signIn(page, DEMO.owner, DEMO.password);
+      await page.goto(`/cashier?q=${encodeURIComponent(card.card_number)}`);
+      await expect(page.getByTestId('cashier-reward-orders')).toContainText('محجوزة');
+
+      // served: the stamps come off the card
+      await withDb((db) => db.query(`update orders set status = 'ready' where id = $1`, [orderId]));
+      await page.goto('/orders');
+      await page.locator(`form:has(input[name=id][value="${orderId}"]):has(input[name=status][value=served])`).first().getByRole('button').click();
+      await expect.poll(async () => withDb(async (db) => (await db.query<{ s: string }>('select reward_status as s from orders where id = $1', [orderId])).rows[0]!.s)).toBe('used');
+      const after = await withDb(async (db) => (await db.query<{ stamps: number }>('select stamps from cards where id = $1', [card.id])).rows[0]!.stamps);
+      expect(Number(after)).toBeLessThan(program.stamps_required);
+    } finally {
+      await withDb(async (db) => {
+        if (orderId) await db.query(`update orders set status = 'served' where id = $1`, [orderId]);
+        await db.query('update programs set reward_kind = $1, reward_item_id = $2 where id = $3', [program.reward_kind, program.reward_item_id, card.program_id]);
+        await db.query('update cards set stamps = $1 where id = $2', [card.stamps, card.id]);
+      });
+    }
+  });
+});

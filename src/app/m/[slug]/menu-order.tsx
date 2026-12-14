@@ -34,6 +34,17 @@ import { pickRange } from '@/lib/addon-picks';
 import { bestOffer, offerBadge, shopClock, type AppliedOffer } from '@/lib/offers';
 import { QUANTITY_TYPES, evaluateOrderOffers, inOfferSet, liveOrderOffers, type OrderOffer } from '@/lib/order-offers';
 import { placeOrderAction, type OrderState } from './order-actions';
+import { rewardDiscount, type RewardGives } from '@/lib/reward-gives';
+
+/** A reward the saved card can use, as /api/my-rewards sends it. */
+interface RewardChoiceView {
+  ref: string;
+  title: string;
+  cost: number;
+  unit: 'points' | 'stamps';
+  gives: Exclude<RewardGives, null>;
+  enough: boolean;
+}
 
 
 const EMPTY: OrderState = {};
@@ -144,6 +155,25 @@ export function MenuOrder({
 
   const storageKey = `menu-cart-v2:${menu.branch.menu_slug}`;
   const [cart, setCart] = useState<Record<string, CartLine>>({});
+  // the loyalty card saved on this phone, and the rewards it can use here
+  const [savedCard, setSavedCard] = useState('');
+  const [myRewards, setMyRewards] = useState<{ unit: 'points' | 'stamps'; available: number; name: string; choices: RewardChoiceView[] } | null>(null);
+  const [rewardRef, setRewardRef] = useState('');
+  useEffect(() => {
+    if (!ordersEnabled) return;
+    let code = '';
+    try {
+      code = window.localStorage.getItem(`taptik-card:${menu.merchant.id}`) ?? '';
+    } catch {
+      return;
+    }
+    if (!/^[a-f0-9]{16,64}$/.test(code)) return;
+    setSavedCard(code);
+    fetch('/api/my-rewards', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: menu.branch.menu_slug, code }) })
+      .then((response) => (response.ok ? response.json() : { rewards: null }))
+      .then((data: { rewards: typeof myRewards }) => setMyRewards(data.rewards))
+      .catch(() => undefined);
+  }, [ordersEnabled, menu.merchant.id, menu.branch.menu_slug]);
   const [open, setOpen] = useState(false);
   // the cart opens on the order review; the details form is the second step
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
@@ -331,8 +361,11 @@ export function MenuOrder({
   const orderOffer = evaluateOrderOffers(offersWaitForBill ? [] : (menu.order_offers ?? []).filter(forGuest), { subtotal, mode, deliveryFee: baseFee, lines: offerLines }, clock);
   const orderDiscount = orderOffer.applied?.discount ?? 0;
   const fee = Math.max(0, baseFee - (orderOffer.applied?.waived ?? 0));
-  const extra = orderCharges(subtotal - orderDiscount, mode, charges);
-  const total = Math.round((subtotal - orderDiscount + extra.added + fee) * 100) / 100;
+  // a loyalty reward from the card saved on this phone (the server prices it again)
+  const chosen = myRewards?.choices.find((choice) => choice.ref === rewardRef && choice.enough) ?? null;
+  const rewardOff = chosen ? rewardDiscount(chosen.gives, offerLines, Math.max(0, subtotal - orderDiscount)) : 0;
+  const extra = orderCharges(subtotal - orderDiscount - rewardOff, mode, charges);
+  const total = Math.round((subtotal - orderDiscount - rewardOff + extra.added + fee) * 100) / 100;
   const chargesNote = hasCharges(charges)
     ? t(charges.included ? 'chargesIncludedNote' : 'chargesExtra', {
         parts: [
@@ -767,6 +800,12 @@ export function MenuOrder({
             >
               <input type="hidden" name="slug" value={menu.branch.menu_slug} />
               <input type="hidden" name="device_id" value={deviceId} />
+              {chosen ? (
+                <>
+                  <input type="hidden" name="reward_card" value={savedCard} />
+                  <input type="hidden" name="reward_ref" value={chosen.ref} />
+                </>
+              ) : null}
               <input
                 type="hidden"
                 name="lines"
@@ -950,6 +989,67 @@ export function MenuOrder({
                 </div>
               ) : null}
               {orderOfferBanner}
+              {myRewards ? (
+                <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: brand }} data-testid="cart-rewards">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-1.5 font-bold">
+                      <Gift className="h-4 w-4" style={{ color: brand }} />
+                      {t('myRewardsTitle')}
+                    </span>
+                    <span className={skin.muted} data-testid="cart-rewards-balance">
+                      {myRewards.unit === 'stamps' ? t('rewardStampsHave', { n: myRewards.available }) : t('rewardPointsHave', { n: myRewards.available })}
+                    </span>
+                  </div>
+                  {myRewards.choices.map((choice) => {
+                    const on = chosen?.ref === choice.ref;
+                    const needItem = choice.gives.kind === 'item' ? byId.get(choice.gives.item_id) ?? null : null;
+                    const missing =
+                      on &&
+                      ((choice.gives.kind === 'item' && !offerLines.some((line) => line.item_id === (choice.gives as { item_id: string }).item_id)) ||
+                        (choice.gives.kind === 'section' && !offerLines.some((line) => line.section_id === (choice.gives as { section_id: string }).section_id)));
+                    return (
+                      <div key={choice.ref} className={`rounded-lg border px-2.5 py-2 text-xs ${on ? '' : skin.chip}`} style={on ? { borderColor: brand } : undefined} data-testid="cart-reward">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="min-w-0">
+                            <span className="block font-bold">{choice.title}</span>
+                            <span className={skin.muted}>{choice.unit === 'stamps' ? t('rewardCostStamps', { n: choice.cost }) : t('rewardCostPoints', { n: choice.cost })}</span>
+                          </span>
+                          {choice.enough ? (
+                            <button
+                              type="button"
+                              onClick={() => setRewardRef(on ? '' : choice.ref)}
+                              className="shrink-0 rounded-lg px-3 py-1.5 font-bold"
+                              style={on ? { backgroundColor: brand, color: onBrandText } : { border: `1px solid ${brand}`, color: brand }}
+                              data-testid="cart-reward-use"
+                              aria-pressed={on}
+                            >
+                              {on ? t('rewardUsed') : t('rewardUse')}
+                            </button>
+                          ) : (
+                            <span className={`shrink-0 ${skin.muted}`}>{t('rewardNeedMore', { n: choice.cost - myRewards.available })}</span>
+                          )}
+                        </div>
+                        {missing ? (
+                          <p className="mt-1.5 flex flex-wrap items-center gap-2 font-semibold text-amber-700" data-testid="cart-reward-missing">
+                            {needItem ? t('rewardAddItem', { item: name(needItem) }) : t('rewardAddFromSection')}
+                            {needItem ? (
+                              <button type="button" onClick={() => openSheet(needItem)} className="rounded-md border px-2 py-0.5" style={{ borderColor: brand, color: brand }}>
+                                {t('rewardAddItemButton')}
+                              </button>
+                            ) : null}
+                          </p>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+              {rewardOff > 0 ? (
+                <div className="flex items-center justify-between text-xs font-bold text-violet-700" data-testid="cart-reward-discount">
+                  <span>{t('rewardLine', { title: chosen?.title ?? '' })}</span>
+                  <span dir="ltr">-{formatMoney(rewardOff, menu.merchant.currency, locale)}</span>
+                </div>
+              ) : null}
               {orderDiscount > 0 ? (
                 <div className="flex items-center justify-between text-xs font-bold text-emerald-700" data-testid="cart-order-discount">
                   <span>{t('orderDiscountLine', { name: offerInLine(orderOffer.applied?.offer.name_ar) })}</span>

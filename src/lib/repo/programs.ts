@@ -1,3 +1,4 @@
+import { givesColumns, type RewardGives } from '../reward-gives';
 import { all, newId, one, run, write } from '../db';
 import type { Program, ProgramReward, Subscription } from '../types';
 import { makeSlug } from '../slug';
@@ -24,6 +25,8 @@ export interface ProgramInput {
   name: string;
   type: 'stamps' | 'points';
   rewardTitle: string | null;
+  /** what the program's own reward gives on an order; undefined leaves it as it is */
+  rewardGives?: RewardGives;
   rewardDescription: string | null;
   stampsRequired: number | null;
   currencyPerPoint: number;
@@ -140,6 +143,17 @@ export async function updateProgram(merchantId: string, programId: string, input
       merchantId,
     ]
   );
+  if (input.rewardGives !== undefined) {
+    const [kind, item, section, value] = givesColumns(input.rewardGives);
+    await run('update programs set reward_kind = ?, reward_item_id = ?, reward_section_id = ?, reward_value = ? where id = ? and merchant_id = ?', [
+      kind,
+      item,
+      section,
+      value,
+      programId,
+      merchantId,
+    ]);
+  }
 }
 
 export async function setProgramLogo(merchantId: string, programId: string, logoUrl: string | null): Promise<void> {
@@ -179,7 +193,7 @@ export async function listProgramRewards(merchantId: string, programId: string):
 export async function replaceProgramRewards(
   merchantId: string,
   programId: string,
-  rows: { title: string; cost: number; description?: string | null }[]
+  rows: { title: string; cost: number; description?: string | null; gives?: RewardGives }[]
 ): Promise<void> {
   const statements: { sql: string; params: (string | number | null)[] }[] = [
     { sql: 'delete from program_rewards where merchant_id = ? and program_id = ?', params: [merchantId, programId] },
@@ -188,9 +202,10 @@ export async function replaceProgramRewards(
   rows.forEach((row, index) => {
     const time = ts();
     statements.push({
-      sql: `insert into program_rewards (id, merchant_id, program_id, title, cost_points, description, sort_order, is_active, created_at, updated_at)
-            values (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-      params: [newId(), merchantId, programId, row.title, row.cost, row.description ?? null, index, time, time],
+      sql: `insert into program_rewards (id, merchant_id, program_id, title, cost_points, description, sort_order, is_active, created_at, updated_at,
+                                         reward_kind, reward_item_id, reward_section_id, reward_value)
+            values (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+      params: [newId(), merchantId, programId, row.title, row.cost, row.description ?? null, index, time, time, ...givesColumns(row.gives ?? null)],
     });
   });
 

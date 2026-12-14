@@ -77,6 +77,8 @@ export interface Program {
   reward_title: string | null;
   reward_description: string | null;
   reward_cost_points: number;
+  /** what the program's own reward gives on an order (stamps programs) */
+  reward_gives: import('./reward-gives').RewardGives;
   logo_url: string | null;
   background_color: string;
   text_color: string;
@@ -104,6 +106,8 @@ export interface ProgramReward {
   description: string | null;
   sort_order: number;
   is_active: boolean;
+  /** what it gives when the guest uses it on an order (null: cashier only) */
+  gives: import('./reward-gives').RewardGives;
 }
 
 export interface Customer {
@@ -321,6 +325,12 @@ export interface Order {
   /** a discount on the whole order, and the offer it came from */
   order_discount?: number;
   order_offer_name?: string | null;
+  /** a loyalty reward used on the order: held until served, then used; released if cancelled */
+  reward_title?: string | null;
+  reward_discount?: number;
+  reward_points?: number;
+  reward_stamps?: number;
+  reward_status?: string | null;
   /** service and VAT on the order; with charges_included they are part of the item prices */
   service_amount: number;
   tax_amount: number;

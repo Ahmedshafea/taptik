@@ -1,3 +1,4 @@
+import { heldOnCard } from './order-reward';
 import { all, mutate, newId, nowIso, run, selectOne, withTransaction, type Tx } from './db';
 import { verifyPassword } from './password';
 import { refreshAlerts } from './alerts';
@@ -377,11 +378,13 @@ async function runOperation(
   let cost = 0;
   let rewardTitle = program.reward_title ?? null;
 
+  // points or stamps a guest's open order holds for a reward can't be spent here too
+  const held = await heldOnCard(card.id, db);
   if (isStamps) {
     cost = Number(program.stamps_required ?? 0);
     if (cost <= 0) throw new Refused('no_reward_configured');
-    if (Number(card.stamps) < cost) {
-      throw new Refused('not_enough_stamps', { required: cost, have: Number(card.stamps) });
+    if (Number(card.stamps) - held.stamps < cost) {
+      throw new Refused('not_enough_stamps', { required: cost, have: Number(card.stamps) - held.stamps });
     }
   } else {
     const requested = (input as RedeemInput).rewardId;
@@ -399,8 +402,8 @@ async function runOperation(
       cost = Number(program.reward_cost_points);
     }
     if (cost <= 0) throw new Refused('no_reward_configured');
-    if (Number(card.points) < cost) {
-      throw new Refused('not_enough_points', { required: cost, have: Number(card.points) });
+    if (Number(card.points) - held.points < cost) {
+      throw new Refused('not_enough_points', { required: cost, have: Number(card.points) - held.points });
     }
   }
 

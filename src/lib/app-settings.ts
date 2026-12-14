@@ -60,6 +60,8 @@ export interface MenuSettings {
   weekHours: DayHours[] | null;
   /** the shop's name in English, for guests reading the menu in English ('' = the name as is) */
   nameEn: string;
+  /** guests may use a loyalty reward from their saved card while ordering */
+  rewardsAtOrder: boolean;
   /** links to the shop's own pages, shown on the menu */
   socials: Socials;
   /** VAT and service in percent (0 = none); service is charged on dine-in only. */
@@ -158,6 +160,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     deliveryZones: [],
     weekHours: null,
     nameEn: '',
+    rewardsAtOrder: true,
     socials: { instagram: '', facebook: '', tiktok: '', whatsapp: '' },
     taxRate: 0,
     serviceRate: 0,

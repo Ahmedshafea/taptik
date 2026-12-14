@@ -342,7 +342,7 @@
     "balance": "الرصيد",
     "availableRewards": "المكافآت المتاحة",
     "noRewards": "مفيش مكافأة متاحة للعميل ده دلوقتي",
-    "rewardAvailable": "متاحة",
+    "rewardAvailable": "المتاح للصرف دلوقتي: {n} {unit}",
     "rewardLocked": "مش كفاية",
     "rewardCostPoints": "{points} نقطة",
     "rewardCostStamps": "{stamps} أختام",
@@ -381,7 +381,12 @@
     "needMorePoints": "محتاج {n} نقطة كمان",
     "needMoreStamps": "فاضل {n} ختم",
     "sendCardWhatsapp": "ابعتله لينك الكارت واتساب",
-    "cardWhatsappText": "أهلاً، ده لينك كارت الولاء بتاعك في {shop}: {link}"
+    "cardWhatsappText": "أهلاً، ده لينك كارت الولاء بتاعك في {shop}: {link}",
+    "rewardOrder": "العميل ده استخدم «{title}» ({cost}) على طلب رقم {n}",
+    "rewardOrderPoints": "{n} نقطة",
+    "rewardOrderStamps": "{n} ختم",
+    "rewardHeld": "محجوزة لحد ما الطلب يتسلّم",
+    "rewardSpent": "اتخصمت"
   },
   "settings": {
     "title": "الإعدادات",
@@ -1232,7 +1237,19 @@
     "expiryTitle": "انتهاء الرصيد",
     "expiryNever": "الرصيد ما بينتهيش",
     "expiryAfter": "ينتهي بعد {n} شهر من آخر زيارة",
-    "expiryHint": "لو العميل ما جاش طول المدة دي (لا كسب ولا صرف مكافأة)، رصيده بيتصفّر ويتسجّل في سجل العمليات. أي زيارة جديدة بتبدأ المدة من الأول."
+    "expiryHint": "لو العميل ما جاش طول المدة دي (لا كسب ولا صرف مكافأة)، رصيده بيتصفّر ويتسجّل في سجل العمليات. أي زيارة جديدة بتبدأ المدة من الأول.",
+    "gives": {
+      "label": "العميل ياخد إيه لو استخدمها وهو بيطلب؟",
+      "none": "الكاشير بيسلّمها (من غير طلب)",
+      "item": "صنف مجاني من المنيو",
+      "section": "أي صنف من قسم مجانًا",
+      "percent": "خصم % من الطلب",
+      "amount": "خصم مبلغ ({currency})",
+      "pickItem": "اختار الصنف",
+      "pickSection": "اختار القسم",
+      "hintNone": "العميل مش هيقدر يستخدمها من المنيو. الكاشير بس بيصرفها.",
+      "hintSet": "العميل يقدر يستخدمها من السلة وهو بيطلب، والخصم يتحسب في الفاتورة. في القسم، الصنف الأغلى في الطلب هو اللي ببلاش."
+    }
   },
   "join": {
     "title": "انضم لبرنامج الولاء",
@@ -2047,7 +2064,19 @@
     "myOrders": "طلباتي",
     "myOrdersHint": "الطلبات اللي عملتها من الموبايل ده في آخر 30 يوم.",
     "myOrderOpen": "افتح الطلب",
-    "myOrderReceipt": "نزّل الإيصال"
+    "myOrderReceipt": "نزّل الإيصال",
+    "myRewardsTitle": "مكافآت كارتك",
+    "rewardPointsHave": "معاك {n} نقطة",
+    "rewardStampsHave": "معاك {n} ختم",
+    "rewardCostPoints": "بـ {n} نقطة",
+    "rewardCostStamps": "بـ {n} ختم",
+    "rewardUse": "استخدمها",
+    "rewardUsed": "اتستخدمت ✓",
+    "rewardNeedMore": "فاضلك {n}",
+    "rewardAddItem": "ضيف {item} للسلة عشان يتحسب ببلاش.",
+    "rewardAddFromSection": "ضيف صنف من القسم بتاع المكافأة للسلة.",
+    "rewardAddItemButton": "ضيفه",
+    "rewardLine": "مكافأة: {title}"
   },
   "orders": {
     "waiterCalls": "نداءات الويتر ({n})",
@@ -2131,7 +2160,15 @@
     "bellAll": "كل الطلبات",
     "bellMore": "و{n} كمان",
     "closedNow": "المحل مقفول دلوقتي. جرّب تاني في مواعيد الشغل.",
-    "zoneUnknown": "المنطقة دي مش من مناطق التوصيل بتاعتنا. اختار منطقتك من القايمة."
+    "zoneUnknown": "المنطقة دي مش من مناطق التوصيل بتاعتنا. اختار منطقتك من القايمة.",
+    "reward_card": "الكارت ده مش متاح دلوقتي. اطلب من غير المكافأة.",
+    "reward_off": "المحل بيصرف المكافآت عند الكاشير بس.",
+    "reward_gone": "المكافأة دي اتغيرت. افتح السلة تاني واختار.",
+    "reward_balance": "رصيدك ما يكفيش المكافأة دي دلوقتي.",
+    "reward_item": "ضيف صنف المكافأة للسلة الأول عشان يتحسب ببلاش.",
+    "rewardLine": "مكافأة ولاء: {title} ({cost}) · خصم {amount}",
+    "rewardPoints": "{n} نقطة",
+    "rewardStamps": "{n} ختم"
   },
   "menuSettings": {
     "title": "إعدادات المنيو",
@@ -2265,7 +2302,9 @@
     "promoShownAlways": "ظاهر دايمًا",
     "promoShownNow": "ظاهر دلوقتي",
     "promoHiddenNow": "مخفي دلوقتي: العرض مش شغال",
-    "promoSave": "احفظ المربع"
+    "promoSave": "احفظ المربع",
+    "rewardsAtOrder": "العميل يقدر يستخدم مكافأة الولاء وهو بيطلب",
+    "rewardsAtOrderHint": "من الموبايل اللي عليه كارته بس. النقط بتتحجز لما الطلب يتبعت، وبتتخصم لما يتسلّم، وبترجع لو اتلغى. اقفله لو عايز الصرف عند الكاشير بس."
   },
   "cashierSettings": {
     "title": "إعدادات الطلبات",
@@ -2315,7 +2354,8 @@
     "lineDiscount": "خصم {offer}: -{amount}",
     "orderDiscount": "خصم {name}",
     "freeDelivery": "مجاني ({name})",
-    "giftFrom": "هدية من عرض {offer}"
+    "giftFrom": "هدية من عرض {offer}",
+    "rewardLine": "مكافأة: {title}"
   },
   "itemOptions": {
     "title": "خيارات {name}",

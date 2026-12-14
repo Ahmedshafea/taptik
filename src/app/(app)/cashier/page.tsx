@@ -1,3 +1,4 @@
+import { heldOnCard, recentRewardOrders } from '@/lib/order-reward';
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -119,6 +120,12 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
     ? (await findCustomerByPhone(merchant.id, query)) ?? (await findCustomerByCardCode(merchant.id, query))
     : null;
   const cards = customer ? await listCustomerCards(merchant.id, customer.id) : [];
+  // rewards the guest used on orders: held ones can't be spent here as well
+  const rewardInfo = new Map(
+    await Promise.all(
+      cards.map(async (card) => [card.id, { held: await heldOnCard(card.id), orders: await recentRewardOrders(merchant.id, card.id) }] as const)
+    )
+  );
   const transactions = customer ? await listCardTransactions(merchant.id, cards.map((card) => card.id), 6) : [];
   // A guest who lost their card's link gets it again from here, on WhatsApp to the
   // number on file: the cashier sees who is asking, which the public page can't.
@@ -353,7 +360,10 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
             const required = card.stamps_required ?? 0;
             const program = allPrograms.find((item) => item.id === card.program_id);
             const rewards = (program?.rewards ?? []).filter((reward) => reward.is_active && reward.cost_points > 0);
-            const stampAffordable = required > 0 && card.stamps >= required;
+            const info = rewardInfo.get(card.id);
+            const freeStamps = card.stamps - (info?.held.stamps ?? 0);
+            const freePoints = card.points - (info?.held.points ?? 0);
+            const stampAffordable = required > 0 && freeStamps >= required;
 
             const rewardRows: { id: string | null; title: string; costText: string; disabled: boolean; short: string | null }[] = isStamps
               ? required > 0
@@ -363,7 +373,7 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                       title: card.reward_title ?? t('reward'),
                       costText: t('rewardCostStamps', { stamps: required }),
                       disabled: !stampAffordable,
-                      short: stampAffordable ? null : t('needMoreStamps', { n: required - card.stamps }),
+                      short: stampAffordable ? null : t('needMoreStamps', { n: required - freeStamps }),
                     },
                   ]
                 : []
@@ -372,8 +382,8 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                     id: reward.id,
                     title: reward.title,
                     costText: t('rewardCostPoints', { points: reward.cost_points }),
-                    disabled: card.points < reward.cost_points,
-                    short: card.points < reward.cost_points ? t('needMorePoints', { n: reward.cost_points - card.points }) : null,
+                    disabled: freePoints < reward.cost_points,
+                    short: freePoints < reward.cost_points ? t('needMorePoints', { n: reward.cost_points - freePoints }) : null,
                   }))
                 : card.reward_cost_points > 0
                   ? [
@@ -381,8 +391,8 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                         id: null,
                         title: card.reward_title ?? t('reward'),
                         costText: t('rewardCostPoints', { points: card.reward_cost_points }),
-                        disabled: card.points < card.reward_cost_points,
-                        short: card.points < card.reward_cost_points ? t('needMorePoints', { n: card.reward_cost_points - card.points }) : null,
+                        disabled: freePoints < card.reward_cost_points,
+                        short: freePoints < card.reward_cost_points ? t('needMorePoints', { n: card.reward_cost_points - freePoints }) : null,
                       },
                     ]
                   : [];
@@ -400,6 +410,28 @@ export default async function CashierPage({ searchParams }: { searchParams: Prom
                     {card.status === 'active' ? tCommon('active') : tCommon('inactive')}
                   </Badge>
                 </div>
+
+                {info && info.orders.length > 0 ? (
+                  <div className="space-y-1 rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900" data-testid="cashier-reward-orders">
+                    {info.orders.map((order) => (
+                      <p key={order.id} className="font-medium">
+                        {t('rewardOrder', {
+                          title: order.reward_title,
+                          cost: order.reward_stamps ? t('rewardOrderStamps', { n: order.reward_stamps }) : t('rewardOrderPoints', { n: order.reward_points }),
+                          n: order.order_number,
+                        })}{' '}
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] ${order.reward_status === 'held' ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}>
+                          {t(order.reward_status === 'held' ? 'rewardHeld' : 'rewardSpent')}
+                        </span>
+                      </p>
+                    ))}
+                    {(info.held.points || info.held.stamps) ? (
+                      <p className="text-xs">
+                        {t('rewardAvailable', { n: isStamps ? freeStamps : freePoints, unit: isStamps ? t('stamps') : tCommon('points') })}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 <div className="rounded-lg bg-muted/50 p-3 text-center">
                   <p className="text-xs text-muted-foreground">{t('cardCurrent')}</p>

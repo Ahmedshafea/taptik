@@ -312,6 +312,15 @@ export default async function OrdersPage() {
                     {t('orderDiscount', { name: offerInLine(order.order_offer_name), amount: money(order.order_discount) })}
                   </p>
                 ) : null}
+                {order.reward_status && order.reward_status !== 'released' ? (
+                  <p className="mt-2 rounded-lg bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-800" data-testid="order-reward">
+                    {t('rewardLine', {
+                      title: order.reward_title ?? '',
+                      cost: order.reward_stamps ? t('rewardStamps', { n: order.reward_stamps }) : t('rewardPoints', { n: order.reward_points ?? 0 }),
+                      amount: money(order.reward_discount ?? 0),
+                    })}
+                  </p>
+                ) : null}
                 {order.note ? <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">{t('note')}: {order.note}</p> : null}
 
                 <div className="no-print mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-3">

@@ -1,5 +1,7 @@
 'use server';
 
+import { parseGives } from '@/lib/reward-gives';
+
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { requireRole } from '@/lib/auth';
@@ -46,6 +48,12 @@ export async function saveProgramAction(_prev: EditorState, formData: FormData):
           .map((value, index) => ({
             title: String(value).trim(),
             cost: Math.floor(Number(String(formData.getAll('reward_cost')[index] ?? 0))),
+            gives: parseGives(
+              formData.getAll('reward_gives_kind')[index],
+              formData.getAll('reward_gives_item')[index],
+              formData.getAll('reward_gives_section')[index],
+              formData.getAll('reward_gives_value')[index]
+            ),
           }))
           .filter((row) => row.title.length > 0 && row.cost > 0)
       : [];
@@ -62,6 +70,11 @@ export async function saveProgramAction(_prev: EditorState, formData: FormData):
           ? cheapest?.title ?? null
           : String(formData.get('reward_title') ?? '').trim() || null,
       rewardDescription: String(formData.get('reward_description') ?? '').trim() || null,
+      // stamps: the one reward; points: the cheapest row's, as the title above
+      rewardGives:
+        type === 'stamps'
+          ? parseGives(formData.get('reward_gives_kind'), formData.get('reward_gives_item'), formData.get('reward_gives_section'), formData.get('reward_gives_value'))
+          : cheapest?.gives ?? null,
       stampsRequired: type === 'stamps' ? int(formData.get('stamps_required'), 8, 1, 100) : null,
       currencyPerPoint: Math.max(0.01, num(formData.get('currency_per_point'), 1)),
       rewardCostPoints:

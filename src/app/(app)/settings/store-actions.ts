@@ -101,6 +101,8 @@ export async function saveOrderSettingsAction(formData: FormData): Promise<void>
       serviceRate: cleanRate(formData.get('serviceRate')),
       chargesIncluded: String(formData.get('chargesIncluded') ?? '') === 'included',
       offersOnBill: String(formData.get('offersOn') ?? '') === 'bill',
+      // the checkbox sends nothing when off: the hidden marker says the form had it
+      rewardsAtOrder: formData.has('rewardsAtOrderShown') ? formData.get('rewardsAtOrder') === 'on' : current.menu.rewardsAtOrder,
     },
   });
   revalidatePath('/', 'layout');

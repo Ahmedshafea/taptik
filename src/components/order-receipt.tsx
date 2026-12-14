@@ -125,6 +125,12 @@ export async function OrderReceipt({
           <span>-{money(order.order_discount)}</span>
         </p>
       ) : null}
+      {order.reward_discount && order.reward_status !== 'released' ? (
+        <p className="mt-1 flex items-center justify-between border-t border-dashed border-black/60 pt-1 text-[11px]" data-testid="receipt-reward">
+          <span>{t('rewardLine', { title: order.reward_title ?? '' })}</span>
+          <span>-{money(order.reward_discount)}</span>
+        </p>
+      ) : null}
       {order.delivery_fee > 0 || order.delivery_waived ? (
         <p className="mt-1 flex items-center justify-between border-t border-dashed border-black/60 pt-1 text-[11px]">
           <span>{t('deliveryFee')}</span>

@@ -12,11 +12,18 @@ import { Textarea } from '@/components/ui/textarea';
 import { CopyButton } from '@/components/copy-button';
 import type { Program } from '@/lib/types';
 import { saveProgramAction, type EditorState } from './actions';
+import { RewardGivesFields, type MenuChoice } from './reward-gives-fields';
+import type { RewardGives } from '@/lib/reward-gives';
 
 interface RewardRow {
   title: string;
   cost: string;
+  gives?: RewardGives;
+  /** keeps each row's fields with it when a row is removed */
+  key?: string;
 }
+
+let rowKey = 0;
 
 export function ProgramEditor({
   program,
@@ -25,9 +32,11 @@ export function ProgramEditor({
   currency,
   joinUrl,
   locale,
+  menu,
 }: {
   program: Program;
   rewards: RewardRow[];
+  menu: MenuChoice;
   merchantName: string;
   currency: string;
   joinUrl: string;
@@ -57,7 +66,9 @@ export function ProgramEditor({
   const [earnFromOrders, setEarnFromOrders] = useState(program.earn_from_orders);
   const [isActive, setIsActive] = useState(program.is_active);
   const [rows, setRows] = useState<RewardRow[]>(
-    rewards.length > 0 ? rewards.map((row) => ({ title: row.title, cost: String(row.cost) })) : [{ title: '', cost: '' }]
+    rewards.length > 0
+      ? rewards.map((row) => ({ title: row.title, cost: String(row.cost), gives: row.gives ?? null, key: `r${++rowKey}` }))
+      : [{ title: '', cost: '', gives: null, key: `r${++rowKey}` }]
   );
   const [logoPreview, setLogoPreview] = useState<string | null>(program.logo_url);
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -150,6 +161,9 @@ export function ProgramEditor({
                     placeholder={t('stamps.rewardPlaceholder')}
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <RewardGivesFields initial={program.reward_gives} menu={menu} currency={currency} />
+                </div>
               </div>
             ) : (
               <div className="field">
@@ -173,7 +187,8 @@ export function ProgramEditor({
                 <p className="text-sm font-medium">{t('points.rewards')}</p>
                 <p className="hint-text">{t('points.rewardsHint')}</p>
                 {rows.map((row, index) => (
-                  <div key={index} className="flex items-end gap-2">
+                  <div key={row.key ?? index} className="space-y-1.5 rounded-md border p-2">
+                  <div className="flex items-end gap-2">
                     <div className="field flex-1">
                       <Label htmlFor={`reward-title-${index}`}>{t('points.rewardTitle')}</Label>
                       <Input
@@ -217,8 +232,10 @@ export function ProgramEditor({
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
+                  <RewardGivesFields initial={row.gives ?? null} menu={menu} currency={currency} />
+                  </div>
                 ))}
-                <Button type="button" size="sm" variant="outline" onClick={() => setRows((current) => [...current, { title: '', cost: '' }])}>
+                <Button type="button" size="sm" variant="outline" onClick={() => setRows((current) => [...current, { title: '', cost: '', gives: null, key: `r${++rowKey}` }])}>
                   <Plus className="h-4 w-4" />
                   {t('points.addReward')}
                 </Button>

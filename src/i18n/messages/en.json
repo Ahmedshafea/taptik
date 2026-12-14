@@ -342,7 +342,7 @@
     "balance": "Balance",
     "availableRewards": "Available rewards",
     "noRewards": "No rewards available for this customer yet",
-    "rewardAvailable": "Available",
+    "rewardAvailable": "Available to redeem now: {n} {unit}",
     "rewardLocked": "Not enough",
     "rewardCostPoints": "{points} points",
     "rewardCostStamps": "{stamps} stamps",
@@ -381,7 +381,12 @@
     "needMorePoints": "{n} more points needed",
     "needMoreStamps": "{n} more stamps needed",
     "sendCardWhatsapp": "Send the card link on WhatsApp",
-    "cardWhatsappText": "Hi, here is your loyalty card at {shop}: {link}"
+    "cardWhatsappText": "Hi, here is your loyalty card at {shop}: {link}",
+    "rewardOrder": "This customer used «{title}» ({cost}) on order #{n}",
+    "rewardOrderPoints": "{n} points",
+    "rewardOrderStamps": "{n} stamps",
+    "rewardHeld": "held until the order is served",
+    "rewardSpent": "taken off"
   },
   "settings": {
     "title": "Settings",
@@ -1232,7 +1237,19 @@
     "expiryTitle": "Balance expiry",
     "expiryNever": "Balance never expires",
     "expiryAfter": "Expires {n} months after the last visit",
-    "expiryHint": "If the customer doesn't come for this long (no earning, no reward), the balance goes to zero and the log says so. Any new visit restarts the clock."
+    "expiryHint": "If the customer doesn't come for this long (no earning, no reward), the balance goes to zero and the log says so. Any new visit restarts the clock.",
+    "gives": {
+      "label": "What does the guest get when using it on an order?",
+      "none": "Handed over by the cashier (not on orders)",
+      "item": "A menu item free",
+      "section": "Any item of a section free",
+      "percent": "% off the order",
+      "amount": "Amount off ({currency})",
+      "pickItem": "Pick the item",
+      "pickSection": "Pick the section",
+      "hintNone": "Guests can't use it from the menu; only the cashier redeems it.",
+      "hintSet": "Guests can use it from the cart when ordering, and the discount goes on the bill. For a section, the dearest item of it in the order is free."
+    }
   },
   "join": {
     "title": "Join the loyalty program",
@@ -2047,7 +2064,19 @@
     "myOrders": "My orders",
     "myOrdersHint": "Orders placed from this phone in the last 30 days.",
     "myOrderOpen": "Open order",
-    "myOrderReceipt": "Download receipt"
+    "myOrderReceipt": "Download receipt",
+    "myRewardsTitle": "Your card's rewards",
+    "rewardPointsHave": "You have {n} points",
+    "rewardStampsHave": "You have {n} stamps",
+    "rewardCostPoints": "for {n} points",
+    "rewardCostStamps": "for {n} stamps",
+    "rewardUse": "Use it",
+    "rewardUsed": "Used ✓",
+    "rewardNeedMore": "{n} more to go",
+    "rewardAddItem": "Add {item} to the cart to get it free.",
+    "rewardAddFromSection": "Add an item from the reward's section to the cart.",
+    "rewardAddItemButton": "Add it",
+    "rewardLine": "Reward: {title}"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2131,7 +2160,15 @@
     "bellAll": "All orders",
     "bellMore": "and {n} more",
     "closedNow": "The shop is closed now. Please try again during opening hours.",
-    "zoneUnknown": "We don't deliver to that area. Pick your area from the list."
+    "zoneUnknown": "We don't deliver to that area. Pick your area from the list.",
+    "reward_card": "This card can't be used right now. Order without the reward.",
+    "reward_off": "This shop gives rewards at the cashier only.",
+    "reward_gone": "This reward changed. Open the cart again and pick.",
+    "reward_balance": "Your balance doesn't cover this reward right now.",
+    "reward_item": "Add the reward's item to the cart first to get it free.",
+    "rewardLine": "Loyalty reward: {title} ({cost}) · {amount} off",
+    "rewardPoints": "{n} points",
+    "rewardStamps": "{n} stamps"
   },
   "menuSettings": {
     "title": "Menu settings",
@@ -2265,7 +2302,9 @@
     "promoShownAlways": "Always shown",
     "promoShownNow": "Showing now",
     "promoHiddenNow": "Hidden now: the offer isn't running",
-    "promoSave": "Save box"
+    "promoSave": "Save box",
+    "rewardsAtOrder": "Guests can use a loyalty reward while ordering",
+    "rewardsAtOrderHint": "Only from the phone their card is saved on. Points are held when the order is sent, taken when it is served, and given back if it is cancelled. Switch off to redeem at the cashier only."
   },
   "cashierSettings": {
     "title": "Order settings",
@@ -2315,7 +2354,8 @@
     "lineDiscount": "{offer} discount: -{amount}",
     "orderDiscount": "{name} discount",
     "freeDelivery": "free ({name})",
-    "giftFrom": "Gift from {offer}"
+    "giftFrom": "Gift from {offer}",
+    "rewardLine": "Reward: {title}"
   },
   "itemOptions": {
     "title": "Options for {name}",

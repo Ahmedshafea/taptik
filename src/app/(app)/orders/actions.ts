@@ -9,6 +9,7 @@ import { requireApp } from '@/lib/auth';
 import { closeTableBill, PAYMENT_METHODS, RepoError, resolveWaiterCall, setOrderStatus, type PaymentMethod } from '@/lib/repo';
 import type { OrderStatus } from '@/lib/types';
 import { earnFromOrder, reverseOrderEarn } from '@/lib/order-loyalty';
+import { releaseOrderReward, spendOrderReward } from '@/lib/order-reward';
 import * as Sentry from '@sentry/nextjs';
 
 const STATUSES: OrderStatus[] = ['new', 'preparing', 'ready', 'served', 'cancelled'];
@@ -30,11 +31,16 @@ export async function setOrderStatusAction(formData: FormData): Promise<void> {
     if (changed && (status === 'served' || status === 'cancelled')) {
       try {
         if (status === 'served') {
+          // a reward the guest used on the order comes off the card, then the order earns
+          const rewardCard = await spendOrderReward(staff.merchant_id, id, staff.id);
           const earned = await earnFromOrder(staff.merchant_id, id, staff.id);
           // the guest's card tells them, if they turned notifications on
-          if (earned.cardId) after(() => pushCardUpdate(earned.cardId!, 'earn').catch(() => undefined));
+          const notify = earned.cardId ?? rewardCard;
+          if (notify) after(() => pushCardUpdate(notify, earned.cardId ? 'earn' : 'redeem').catch(() => undefined));
+        } else {
+          await releaseOrderReward(staff.merchant_id, id, staff.id);
+          await reverseOrderEarn(staff.merchant_id, id, staff.id);
         }
-        else await reverseOrderEarn(staff.merchant_id, id, staff.id);
       } catch (error) {
         Sentry.captureException(error, { tags: { where: 'order-loyalty', status } });
       }

@@ -116,6 +116,11 @@ export async function placeOrderAction(_prev: OrderState, formData: FormData): P
       delivery_zone: mode === 'delivery' ? area : null,
       device_id: deviceId,
       items: lines,
+      // a loyalty reward from the card saved on this phone (checked again on the server)
+      reward:
+        String(formData.get('reward_card') ?? '') && String(formData.get('reward_ref') ?? '')
+          ? { cardCode: String(formData.get('reward_card')).slice(0, 80), ref: String(formData.get('reward_ref')).slice(0, 64) }
+          : null,
     });
   } catch (error) {
     if (error instanceof RepoError) return { error: error.code === 'orders.empty' ? 'orders.cartEmpty' : error.code };

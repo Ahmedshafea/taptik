@@ -1,3 +1,4 @@
+import { givesFromRow } from '../reward-gives';
 import { all, nowIso } from '../db';
 import type { Branch, Card, Customer, Merchant, Program, ProgramReward, Role, Staff } from '../types';
 
@@ -99,6 +100,7 @@ export function mapProgram(row: Record<string, unknown>): Program {
     reward_title: (row.reward_title as string) ?? null,
     reward_description: (row.reward_description as string) ?? null,
     reward_cost_points: Number(row.reward_cost_points ?? 0),
+    reward_gives: givesFromRow(row),
     logo_url: (row.logo_url as string) ?? null,
     background_color: String(row.background_color ?? '#0f172a'),
     text_color: String(row.text_color ?? '#ffffff'),
@@ -127,6 +129,7 @@ export function mapReward(row: Record<string, unknown>): ProgramReward {
     description: (row.description as string) ?? null,
     sort_order: Number(row.sort_order ?? 0),
     is_active: bool(row.is_active),
+    gives: givesFromRow(row),
   };
 }
 

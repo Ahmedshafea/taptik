@@ -230,6 +230,12 @@ export default async function OrderStatusPage({
             <span dir="ltr">-{formatMoney(order.order_discount, order.currency ?? 'EGP', locale)}</span>
           </div>
         ) : null}
+        {order.reward_discount && order.reward_status !== 'released' ? (
+          <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs font-semibold text-violet-700" style={{ borderColor: theme.menu.border }} data-testid="track-reward">
+            <span>{t('rewardLine', { title: order.reward_title ?? '' })}</span>
+            <span dir="ltr">-{formatMoney(order.reward_discount, order.currency ?? 'EGP', locale)}</span>
+          </div>
+        ) : null}
         {order.delivery_fee > 0 || order.delivery_waived ? (
           <div className="mt-3 flex items-center justify-between border-t pt-2 text-xs" style={{ borderColor: theme.menu.border, color: theme.menu.muted }} data-testid="track-delivery">
             <span>{t('deliveryFee')}</span>

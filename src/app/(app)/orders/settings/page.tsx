@@ -98,6 +98,14 @@ export default async function OrderSettingsPage({ searchParams }: { searchParams
                 </label>
               ))}
             </fieldset>
+            <label className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm md:col-span-2" data-testid="rewards-at-order">
+              <input type="hidden" name="rewardsAtOrderShown" value="1" />
+              <input type="checkbox" name="rewardsAtOrder" defaultChecked={menu.rewardsAtOrder !== false} className="mt-1" />
+              <span>
+                <span className="block font-semibold">{t('rewardsAtOrder')}</span>
+                <span className="text-xs text-muted-foreground">{t('rewardsAtOrderHint')}</span>
+              </span>
+            </label>
             <div className="flex justify-end md:col-span-2">
               <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{t('save')}</button>
             </div>

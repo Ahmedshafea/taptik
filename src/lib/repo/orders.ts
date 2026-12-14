@@ -14,6 +14,8 @@ import { decodeSlug } from '../slug';
 import { zonedDayStart } from '../day';
 import { maskPhone } from '../security';
 import { getAppSettings } from './alerts';
+import { holdReward, RewardRefused } from '../order-reward';
+import { givesFromRow, rewardDiscount } from '../reward-gives';
 import { RepoError, ts } from './core';
 import { normalizePhone } from './join';
 import { orderCharges } from '../charges';
@@ -84,6 +86,11 @@ export function mapOrder(row: Record<string, unknown>, items: OrderItem[]): Orde
     delivery_waived: Number(row.delivery_waived ?? 0),
     order_discount: Number(row.order_discount ?? 0),
     order_offer_name: (row.order_offer_name as string) ?? null,
+    reward_title: (row.reward_title as string) ?? null,
+    reward_discount: Number(row.reward_discount ?? 0),
+    reward_points: Number(row.reward_points ?? 0),
+    reward_stamps: Number(row.reward_stamps ?? 0),
+    reward_status: (row.reward_status as string) ?? null,
     service_amount: Number(row.service_amount ?? 0),
     tax_amount: Number(row.tax_amount ?? 0),
     service_rate: Number(row.service_rate ?? 0),
@@ -115,6 +122,8 @@ export interface NewOrderInput {
   /** The browser the order came from, so a guest who orders again is recognised. */
   device_id?: string | null;
   items: { item_id: string; qty: number; option_ids?: string[] }[];
+  /** a loyalty reward from the guest's saved card (order-reward.ts) */
+  reward?: { cardCode: string; ref: string } | null;
 }
 
 export interface GuestOrderResult {
@@ -544,13 +553,20 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
       const discount = applied?.discount ?? 0;
       const waived = applied?.waived ?? 0;
       const fee = money2(Math.max(0, baseFee - waived));
-      const charges = orderCharges(money2(itemsTotal - discount), input.mode, rates);
-      const total = money2(itemsTotal - discount + charges.added + fee);
+      // a loyalty reward held on the order comes off after the offers
+      const rewardRow = await selectOne<Record<string, unknown>>(
+        tx,
+        `select reward_kind, reward_item_id, reward_section_id, reward_value from orders where id = ? and reward_status in ('held', 'used')`,
+        [orderId]
+      );
+      const rewardOff = rewardRow ? rewardDiscount(givesFromRow(rewardRow), offerLines, money2(itemsTotal - discount)) : 0;
+      const charges = orderCharges(money2(itemsTotal - discount - rewardOff), input.mode, rates);
+      const total = money2(itemsTotal - discount - rewardOff + charges.added + fee);
       await mutate(
         tx,
-        `update orders set total = ?, service_amount = ?, tax_amount = ?, order_discount = ?, order_offer_name = ?, delivery_fee = ?, delivery_waived = ?
+        `update orders set total = ?, service_amount = ?, tax_amount = ?, order_discount = ?, order_offer_name = ?, delivery_fee = ?, delivery_waived = ?, reward_discount = ?
           where id = ? and merchant_id = ?`,
-        [total, charges.service, charges.tax, discount, applied ? applied.offer.name_ar : null, fee, waived, orderId, merchantId]
+        [total, charges.service, charges.tax, discount, applied ? applied.offer.name_ar : null, fee, waived, rewardOff, orderId, merchantId]
       );
       return total;
     };
@@ -594,14 +610,35 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
         ? candidate
         : null;
 
+    // a reward the guest picked goes on the order (once: an order holds one reward)
+    const attachReward = async (orderId: string) => {
+      if (!input.reward) return;
+      const has = await selectOne<{ reward_status: string | null }>(tx, 'select reward_status from orders where id = ?', [orderId]);
+      if (has?.reward_status) return;
+      try {
+        await holdReward(tx, merchantId, orderId, input.reward);
+      } catch (error) {
+        if (error instanceof RewardRefused) throw new RepoError(`orders.${error.message}`);
+        throw error;
+      }
+    };
+    // a free item or section reward needs that item in the order
+    const checkReward = async (orderId: string) => {
+      if (!input.reward) return;
+      const row = await selectOne<{ reward_kind: string | null; reward_discount: number }>(tx, 'select reward_kind, reward_discount from orders where id = ?', [orderId]);
+      if ((row?.reward_kind === 'item' || row?.reward_kind === 'section') && Number(row.reward_discount) <= 0) throw new RepoError('orders.reward_item');
+    };
+
     if (mergeable) {
       await insertLines(mergeable.id, true);
+      await attachReward(mergeable.id);
       // the fee and rates written on the order when it was placed, not today's settings
       const total = await settle(mergeable.id, money2(Number(mergeable.delivery_fee ?? 0) + Number(mergeable.delivery_waived ?? 0)), {
         taxRate: Number(mergeable.tax_rate ?? 0),
         serviceRate: Number(mergeable.service_rate ?? 0),
         included: Number(mergeable.charges_included ?? 0) === 1,
       });
+      await checkReward(mergeable.id);
       await mutate(
         tx,
         `update orders
@@ -682,7 +719,9 @@ export async function placeGuestOrder(merchantId: string, input: NewOrderInput):
       ]
     );
     await insertLines(orderId, false);
+    await attachReward(orderId);
     const settledTotal = await settle(orderId, deliveryFee, shopRates);
+    await checkReward(orderId);
 
     // Is the kitchen already working on another order of this guest? The guest is
     // told so on their tracking page; it does not change what is written here.
