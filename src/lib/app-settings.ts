@@ -1,3 +1,4 @@
+import type { WhatsAppOrders } from './whatsapp-order';
 import type { DayHours } from './hours';
 /** Menu and cashier settings, stored as one JSON blob per merchant. */
 
@@ -62,6 +63,13 @@ export interface MenuSettings {
   nameEn: string;
   /** guests may use a loyalty reward from their saved card while ordering */
   rewardsAtOrder: boolean;
+  /**
+   * After ordering, a button sends the order to the shop's WhatsApp from the guest's
+   * own WhatsApp: on delivery and pickup orders, on every order, or never.
+   */
+  whatsappOrders: WhatsAppOrders;
+  /** The number that gets those messages; empty: the WhatsApp in the contact links. */
+  whatsappNumber: string;
   /** links to the shop's own pages, shown on the menu */
   socials: Socials;
   /** VAT and service in percent (0 = none); service is charged on dine-in only. */
@@ -174,6 +182,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     weekHours: null,
     nameEn: '',
     rewardsAtOrder: true,
+    whatsappOrders: 'takeaway',
+    whatsappNumber: '',
     socials: { instagram: '', facebook: '', tiktok: '', whatsapp: '' },
     taxRate: 0,
     serviceRate: 0,
@@ -229,7 +239,8 @@ export function parseSettings(raw: string | null | undefined): AppSettings {
     menu: { ...DEFAULT_SETTINGS.menu, ...(stored.menu ?? {}), deliveryZones: cleanZones(stored.menu?.deliveryZones), weekHours: cleanWeek(stored.menu?.weekHours), socials: { ...DEFAULT_SETTINGS.menu.socials, ...(stored.menu?.socials ?? {}) },
       coverFocusX: cleanFocus(stored.menu?.coverFocusX ?? 50),
       coverFocusY: cleanFocus(stored.menu?.coverFocusY ?? 50),
-      coverFit: stored.menu?.coverFit === 'full' ? 'full' : 'crop' },
+      coverFit: stored.menu?.coverFit === 'full' ? 'full' : 'crop',
+      whatsappOrders: (['off', 'takeaway', 'all'] as const).includes(stored.menu?.whatsappOrders as never) ? (stored.menu?.whatsappOrders as WhatsAppOrders) : 'takeaway' },
     cashier: { ...DEFAULT_SETTINGS.cashier, ...(stored.cashier ?? {}) },
     bookings: { ...DEFAULT_SETTINGS.bookings, ...(stored.bookings ?? {}) },
     email: { ...DEFAULT_SETTINGS.email, ...(stored.email ?? {}) },

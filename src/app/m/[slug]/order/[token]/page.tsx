@@ -16,6 +16,9 @@ import { LiveRefresh } from '@/components/live-refresh';
 import { RememberOrder } from '@/components/my-orders';
 import { ClearCart } from './clear-cart';
 import { getOrderLoyalty } from '@/lib/order-loyalty';
+import { getAppBaseUrl } from '@/lib/repo';
+import { buildWaOrder, waChatLink, waOffered } from '@/lib/whatsapp-order';
+import { WhatsAppCard } from './whatsapp-card';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +62,18 @@ export default async function OrderStatusPage({
     const minutes = line.item_id ? menuItems.get(line.item_id)?.prep_minutes ?? 0 : 0;
     return Math.max(max, minutes);
   }, 0);
+  // the copy on WhatsApp is for a fresh order; once the shop is on it there's nothing to send
+  const waChat =
+    menu && (status === 'new' || status === 'preparing') && waOffered(menuSettings.whatsappOrders, order.mode)
+      ? waChatLink(menuSettings.whatsappNumber, menuSettings.socials.whatsapp, menu.merchant.country)
+      : null;
+  const waOrder = waChat
+    ? buildWaOrder(order, {
+        shopName: menu?.merchant.name ?? order.merchant_name ?? '',
+        currency: order.currency ?? 'EGP',
+        link: `${(await getAppBaseUrl()).replace(/\/$/, '')}/m/${encodeURIComponent(slug)}/order/${encodeURIComponent(token)}`,
+      })
+    : null;
   const stageIndex = status === 'served' ? STAGES.length : STAGES.indexOf(status as (typeof STAGES)[number]);
   // for delivery, "ready" means it left with the driver and "served" that it arrived
   const stageLabel = (value: string) =>
@@ -113,6 +128,8 @@ export default async function OrderStatusPage({
           <p className="mt-1 text-xs" style={{ color: theme.menu.muted }}>{t('otherOrderInProgressHint')}</p>
         </div>
       ) : null}
+
+      {waChat && waOrder ? <WhatsAppCard order={waOrder} chat={waChat} shopName={menu?.merchant.name ?? ''} labels={{ send: t('waSend'), hint: t('waSendHint'), preview: t('waPreview') }} /> : null}
 
       {/* on paper this is the invoice head: which shop, which order */}
       <div className="print-only mx-4 mt-4">

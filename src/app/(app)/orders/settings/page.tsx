@@ -106,6 +106,21 @@ export default async function OrderSettingsPage({ searchParams }: { searchParams
                 <span className="text-xs text-muted-foreground">{t('rewardsAtOrderHint')}</span>
               </span>
             </label>
+            <fieldset className="space-y-2 rounded-lg border border-dashed p-3 md:col-span-2" data-testid="whatsapp-orders">
+              <legend className="px-1 text-sm font-semibold">{t('waTitle')}</legend>
+              <p className="hint-text">{t('waHint')}</p>
+              {(['takeaway', 'all', 'off'] as const).map((value) => (
+                <label key={value} className="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                  <input type="radio" name="whatsappOrders" value={value} defaultChecked={menu.whatsappOrders === value} className="mt-1" />
+                  <span className="font-medium">{t(`waMode.${value}`)}</span>
+                </label>
+              ))}
+              <label className="field">
+                <span className="text-sm font-medium">{t('waNumber')}</span>
+                <input name="whatsappNumber" inputMode="tel" dir="ltr" maxLength={24} defaultValue={menu.whatsappNumber} placeholder={menu.socials.whatsapp || '01012345678'} className="input" />
+                <span className="hint-text">{menu.socials.whatsapp ? t('waNumberHintContact', { n: menu.socials.whatsapp }) : t('waNumberHint')}</span>
+              </label>
+            </fieldset>
             <div className="flex justify-end md:col-span-2">
               <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">{t('save')}</button>
             </div>

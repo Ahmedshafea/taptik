@@ -103,6 +103,10 @@ export async function saveOrderSettingsAction(formData: FormData): Promise<void>
       offersOnBill: String(formData.get('offersOn') ?? '') === 'bill',
       // the checkbox sends nothing when off: the hidden marker says the form had it
       rewardsAtOrder: formData.has('rewardsAtOrderShown') ? formData.get('rewardsAtOrder') === 'on' : current.menu.rewardsAtOrder,
+      whatsappOrders: (['off', 'takeaway', 'all'] as const).find((value) => value === formData.get('whatsappOrders')) ?? current.menu.whatsappOrders,
+      whatsappNumber: formData.has('whatsappNumber')
+        ? arabicDigits(String(formData.get('whatsappNumber') ?? '')).replace(/[^\d+\s-]/g, '').trim().slice(0, 24)
+        : current.menu.whatsappNumber,
     },
   });
   revalidatePath('/', 'layout');

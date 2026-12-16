@@ -2229,7 +2229,10 @@
     "rewardAddItem": "Add {item} to the cart to get it free.",
     "rewardAddFromSection": "Add an item from the reward's section to the cart.",
     "rewardAddItemButton": "Add it",
-    "rewardLine": "Reward: {title}"
+    "rewardLine": "Reward: {title}",
+    "waSend": "Send the order on WhatsApp",
+    "waSendHint": "WhatsApp opens with the message written in; just tap send. Your order has already reached the shop.",
+    "waPreview": "WhatsApp message preview"
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",
@@ -2466,7 +2469,17 @@
     "coverFitFullHint": "Nothing is cut; the space around it is filled with a blurred copy. Good for photos with text or that are not wide.",
     "coverOnPhone": "On a phone",
     "coverOnComputer": "On a computer",
-    "coverLookSave": "Save photo look"
+    "coverLookSave": "Save photo look",
+    "waTitle": "Send orders on WhatsApp",
+    "waHint": "After ordering, guests get a button that opens WhatsApp on your number with the order written in, sent from their own number. The order still reaches TapTik as usual; the message is an extra copy.",
+    "waMode": {
+      "takeaway": "Delivery and pickup orders only",
+      "all": "Every order (tables too)",
+      "off": "Off"
+    },
+    "waNumber": "WhatsApp number for orders",
+    "waNumberHint": "Left empty with no WhatsApp in your contact links, the button does not show.",
+    "waNumberHintContact": "Left empty, the WhatsApp from your contact links is used ({n})."
   },
   "cashierSettings": {
     "title": "Order settings",
