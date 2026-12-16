@@ -106,12 +106,18 @@ test.describe('wallet button switch and card notifications', () => {
       await signIn(page, DEMO.owner, DEMO.password);
       await page.goto('/admin-console/settings?tab=advanced');
       const panel = page.getByTestId('wallet-button-switch');
-      await expect(panel).toContainText('مخفي دلوقتي');
-      await panel.getByRole('button', { name: 'اظهره للعملاء' }).click();
-      await expect(page.getByTestId('wallet-button-switch')).toContainText('ظاهر لكل العملاء');
+      await expect(panel).toContainText('مقفولة دلوقتي');
+      // while it's off no shop page speaks of the Wallet
+      await page.goto('/messages');
+      await expect(page.locator('main')).not.toContainText('Wallet');
+      await expect(page.locator('main')).not.toContainText('المحفظة');
+      await expect(page.locator('nav').first()).not.toContainText('المحفظة');
+      await page.goto('/admin-console/settings?tab=advanced');
+      await panel.getByRole('button', { name: 'شغّلها للكل' }).click();
+      await expect(page.getByTestId('wallet-button-switch')).toContainText('شغالة');
       await expect.poll(async () => withDb(async (db) => (await db.query<{ value: string }>(`select value from platform_settings where key = 'wallet_button_public'`)).rows[0]?.value)).toBe('1');
-      await page.getByTestId('wallet-button-switch').getByRole('button', { name: 'اخفيه' }).click();
-      await expect(page.getByTestId('wallet-button-switch')).toContainText('مخفي دلوقتي');
+      await page.getByTestId('wallet-button-switch').getByRole('button', { name: 'اقفلها' }).click();
+      await expect(page.getByTestId('wallet-button-switch')).toContainText('مقفولة دلوقتي');
     } finally {
       await withDb(async (db) => {
         await db.query(`delete from platform_settings where key = 'wallet_button_public'`);

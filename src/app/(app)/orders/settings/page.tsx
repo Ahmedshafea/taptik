@@ -117,8 +117,8 @@ export default async function OrderSettingsPage({ searchParams }: { searchParams
               ))}
               <label className="field">
                 <span className="text-sm font-medium">{t('waNumber')}</span>
-                <input name="whatsappNumber" inputMode="tel" dir="ltr" maxLength={24} defaultValue={menu.whatsappNumber} placeholder={menu.socials.whatsapp || '01012345678'} className="input" />
-                <span className="hint-text">{menu.socials.whatsapp ? t('waNumberHintContact', { n: menu.socials.whatsapp }) : t('waNumberHint')}</span>
+                <input name="whatsappNumber" inputMode="tel" dir="ltr" maxLength={24} defaultValue={menu.whatsappNumber} placeholder={menu.socials.whatsapp || merchant.phone || '01012345678'} className="input" />
+                <span className="hint-text">{menu.socials.whatsapp ? t('waNumberHintContact', { n: menu.socials.whatsapp }) : t('waNumberHintOwner', { n: merchant.phone ?? '' })}</span>
               </label>
             </fieldset>
             <div className="flex justify-end md:col-span-2">

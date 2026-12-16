@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
-import { getWalletState } from '@/lib/wallet/config';
+import { walletLive } from '@/lib/wallet/config';
 import { pushConfigured } from '@/lib/push';
 import {
   BODY_MAX,
@@ -45,9 +45,12 @@ export default async function MessagesPage({
       timeZone: merchant.timezone,
     }).format(new Date(iso));
 
-  const wallet = await getWalletState();
-  // messages go out by Wallet, by the card's notifications, or both
-  const canSend = wallet.configured || pushConfigured();
+  // messages go out by Wallet (once it's live), by the card's notifications, or both
+  const live = await walletLive();
+  const canSend = live || pushConfigured();
+  // until Google Wallet is live the page speaks of notifications only
+  const w = (key: 'subtitle' | 'needWallet' | 'noRecipients' | 'winbackHint' | 'winbackAwayNow' | 'winbackWaitsWallet' | 'planFeature' | 'rule', values?: Record<string, string | number>) =>
+    live ? t(key, values) : t(`${key}NoWallet`, values);
   const quota = await messageQuota(merchant.id);
   const recipients = await recipientCount(merchant.id);
   const campaigns = await listCampaigns(merchant.id);
@@ -63,17 +66,17 @@ export default async function MessagesPage({
     };
   }
   if (sp.msg === 'invalid') banner = { text: t('invalid', { h: HEADER_MAX, b: BODY_MAX }), tone: 'bad' };
-  if (sp.msg === 'not_configured') banner = { text: t('needWallet'), tone: 'bad' };
-  if (sp.msg === 'plan_feature') banner = { text: t('planFeature'), tone: 'bad' };
+  if (sp.msg === 'not_configured') banner = { text: w('needWallet'), tone: 'bad' };
+  if (sp.msg === 'plan_feature') banner = { text: w('planFeature'), tone: 'bad' };
   if (sp.msg === 'subscription_blocked') banner = { text: t('subscriptionBlocked'), tone: 'bad' };
-  if (sp.msg === 'no_recipients') banner = { text: t('noRecipients'), tone: 'bad' };
+  if (sp.msg === 'no_recipients') banner = { text: w('noRecipients'), tone: 'bad' };
   if (sp.msg === 'winback_saved') banner = { text: t('winbackSaved'), tone: 'ok' };
 
   return (
     <div className="space-y-5">
       <div>
         <h1 className="page-title">{t('title')}</h1>
-        <p className="page-subtitle">{t('subtitle')}</p>
+        <p className="page-subtitle">{w('subtitle')}</p>
       </div>
 
       {banner ? (
@@ -87,7 +90,7 @@ export default async function MessagesPage({
 
       {!canSend ? (
         <div data-testid="wallet-off" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900">
-          {t('needWallet')}
+          {w('needWallet')}
         </div>
       ) : (
         <>
@@ -101,13 +104,13 @@ export default async function MessagesPage({
                   ? t('quotaUsed', { used: quota.used, when: when(quota.resetsAt) })
                   : t('quotaFresh')}
               </p>
-              <p className="text-xs text-muted-foreground">{t('rule')}</p>
+              <p className="text-xs text-muted-foreground">{w('rule')}</p>
               <p className="num text-xs text-muted-foreground">{t('recipients', { n: recipients })}</p>
             </CardContent>
           </Card>
 
           {recipients === 0 ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t('noRecipients')}</div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{w('noRecipients')}</div>
           ) : (
             <Card>
               <CardContent className="p-4">
@@ -148,7 +151,7 @@ export default async function MessagesPage({
       <Card id="winback" className="scroll-mt-20" data-testid="winback">
         <CardHeader>
           <CardTitle className="text-base">{t('winbackTitle')}</CardTitle>
-          <p className="text-xs leading-relaxed text-muted-foreground">{t('winbackHint', { hour: WINBACK_HOUR, gap: WINBACK_GAP_DAYS })}</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">{w('winbackHint', { hour: WINBACK_HOUR, gap: WINBACK_GAP_DAYS })}</p>
         </CardHeader>
         <CardContent>
           <form action={saveWinbackAction} className="space-y-3">
@@ -169,8 +172,8 @@ export default async function MessagesPage({
               {t('body')}
               <Textarea name="winback_body" maxLength={BODY_MAX} rows={2} defaultValue={winback.body} required className="mt-1" />
             </label>
-            <p className="num text-xs text-muted-foreground" data-testid="winback-away">{t('winbackAwayNow', { n: awayNow, days: winback.days })}</p>
-            {!canSend ? <p className="text-xs text-amber-800">{t('winbackWaitsWallet')}</p> : null}
+            <p className="num text-xs text-muted-foreground" data-testid="winback-away">{w('winbackAwayNow', { n: awayNow, days: winback.days })}</p>
+            {!canSend ? <p className="text-xs text-amber-800">{w('winbackWaitsWallet')}</p> : null}
             <Button type="submit">{t('winbackSave')}</Button>
           </form>
         </CardContent>

@@ -46,9 +46,12 @@ export function waOffered(setting: WhatsAppOrders | undefined, mode: Order['mode
   return false;
 }
 
-/** The shop's chat link: the orders number if set, else the WhatsApp from its contact links. */
-export function waChatLink(orderNumber: string, contactNumber: string, country: string | null | undefined): string | null {
-  return socialLink('whatsapp', orderNumber, country) ?? socialLink('whatsapp', contactNumber, country);
+/**
+ * The shop's chat link: the orders number if set, else the WhatsApp from its
+ * contact links, else the owner's own WhatsApp from the shop's details.
+ */
+export function waChatLink(orderNumber: string, contactNumber: string, country: string | null | undefined, ownerNumber = ''): string | null {
+  return socialLink('whatsapp', orderNumber, country) ?? socialLink('whatsapp', contactNumber, country) ?? socialLink('whatsapp', ownerNumber, country);
 }
 
 export function buildWaOrder(order: Order, input: { shopName: string; link: string; currency: string }): WaOrder {

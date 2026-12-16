@@ -105,6 +105,15 @@ export const WALLET_BUTTON_KEY = 'wallet_button_public';
  * admin switched the button on (off by default while Google has not approved the issuer).
  * `preview` (?wallet=1 on the card) shows it anyway, for testing.
  */
+/**
+ * Google Wallet is live for shops and guests: set up, and switched on by the
+ * platform admin once Google approved it. Until then nothing outside the admin
+ * console mentions the Wallet; loyalty cards work as web cards with notifications.
+ */
+export async function walletLive(): Promise<boolean> {
+  return walletButtonShown(false);
+}
+
 export async function walletButtonShown(preview = false): Promise<boolean> {
   if (!(await getWalletState()).configured) return false;
   if (preview) return true;

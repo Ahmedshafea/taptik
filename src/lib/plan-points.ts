@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import type { PlanRow } from './billing/entitlements';
-import { getWalletState } from './wallet/config';
+import { walletLive } from './wallet/config';
 
 /**
  * The one list of what a plan includes, built from the plan's own settings
@@ -30,6 +30,6 @@ export async function planPoints(
   // the points log exists only with loyalty
   if (has('loyalty') && has('csv_export')) points.push(t('export'));
   // sold only once Google Wallet is set up on the platform
-  if (has('wallet_messages') && (await getWalletState()).configured) points.push(t('walletMessages'));
+  if (has('wallet_messages') && (await walletLive())) points.push(t('walletMessages'));
   return points;
 }

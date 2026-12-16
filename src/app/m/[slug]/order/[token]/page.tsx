@@ -16,7 +16,7 @@ import { LiveRefresh } from '@/components/live-refresh';
 import { RememberOrder } from '@/components/my-orders';
 import { ClearCart } from './clear-cart';
 import { getOrderLoyalty } from '@/lib/order-loyalty';
-import { getAppBaseUrl } from '@/lib/repo';
+import { getAppBaseUrl, getMerchant } from '@/lib/repo';
 import { buildWaOrder, waChatLink, waOffered } from '@/lib/whatsapp-order';
 import { WhatsAppCard } from './whatsapp-card';
 
@@ -65,7 +65,7 @@ export default async function OrderStatusPage({
   // the copy on WhatsApp is for a fresh order; once the shop is on it there's nothing to send
   const waChat =
     menu && (status === 'new' || status === 'preparing') && waOffered(menuSettings.whatsappOrders, order.mode)
-      ? waChatLink(menuSettings.whatsappNumber, menuSettings.socials.whatsapp, menu.merchant.country)
+      ? waChatLink(menuSettings.whatsappNumber, menuSettings.socials.whatsapp, menu.merchant.country, (await getMerchant(order.merchant_id))?.phone ?? '')
       : null;
   const waOrder = waChat
     ? buildWaOrder(order, {

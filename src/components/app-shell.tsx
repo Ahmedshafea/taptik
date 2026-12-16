@@ -10,7 +10,7 @@ import { ProductMark } from '@/components/product-mark';
 import { productName } from '@/lib/product';
 import type { Merchant, Staff } from '@/lib/types';
 import { pushConfigured } from '@/lib/push';
-import { getWalletState } from '@/lib/wallet/config';
+import { walletLive } from '@/lib/wallet/config';
 
 type RoleItem = NavItem & { roles: string[] };
 
@@ -87,7 +87,7 @@ export default async function AppShell({
   ];
 
   // wallet messages make sense only once Google Wallet is set up on the platform
-  const walletReady = (await getWalletState()).configured || pushConfigured();
+  const walletReady = (await walletLive()) || pushConfigured();
   const pick = (hrefs: string[]): NavItem[] =>
     hrefs
       .filter((href) => href !== '/messages' || walletReady)
@@ -212,7 +212,15 @@ export default async function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-5 pb-20 md:px-6 md:py-6 md:pb-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1100px] flex-1 px-4 py-5 pb-20 md:px-6 md:py-6 md:pb-6">
+          {/* the owner's WhatsApp: how the platform reaches them about the subscription */}
+          {!consoleOnly && staff.role === 'owner' && !merchant.phone?.trim() ? (
+            <a href="/settings" className="mb-4 block rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 hover:border-amber-400" data-testid="phone-missing">
+              {t('phoneMissing')}
+            </a>
+          ) : null}
+          {children}
+        </main>
       </div>
 
       <MobileNav

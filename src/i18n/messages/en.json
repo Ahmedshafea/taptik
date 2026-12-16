@@ -59,7 +59,7 @@
     "adminMerchants": "Shops",
     "log": "Points log",
     "alerts": "Alerts",
-    "messages": "Wallet messages",
+    "messages": "Guest messages",
     "digest": "Daily digest",
     "billing": "Plan & billing",
     "loyaltyGroup": "Loyalty service",
@@ -103,7 +103,8 @@
     "adminUsage": "Shops at a glance",
     "reports": "Reports",
     "support": "Support",
-    "adminSupport": "Support"
+    "adminSupport": "Support",
+    "phoneMissing": "Add your WhatsApp number to the shop details: we reach you on it about your subscription, and guests' WhatsApp orders come to it."
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -184,8 +185,8 @@
     "trialNote": "You start with a free {n}-day trial on this plan. You can change it later.",
     "activationNote": "Set up your menu after signing up; it opens to guests once we activate your plan after the transfer.",
     "trialBadge": "{n}-day trial",
-    "phone": "Your mobile number",
-    "phoneHint": "Used to reach you about your subscription. Guests never see it.",
+    "phone": "Your WhatsApp number",
+    "phoneHint": "We reach you on it about your subscription, and guests' WhatsApp order messages come to it (you can set another orders number in settings). It isn't shown on the menu.",
     "payNote": "After signing up you go to the payment page, and the plan starts as soon as you pay. To pay later, the billing page has the button.",
     "createAndPay": "Sign up and pay",
     "changePlan": "Change plan"
@@ -440,8 +441,8 @@
     "presetColors": "Ready-made colours",
     "customColor": "Or type a colour code (optional)",
     "billingLinkCta": "Open billing",
-    "phone": "Your mobile number",
-    "phoneHint": "The number we reach you on about the subscription. Guests never see it.",
+    "phone": "Your WhatsApp number",
+    "phoneHint": "We reach you on it about your subscription, and guests' WhatsApp orders come to it unless you set another number in order settings. It isn't shown on the menu.",
     "tabDetails": "Shop details",
     "tabTheme": "Dashboard colours",
     "tabBilling": "Plan and billing",
@@ -1187,11 +1188,11 @@
     "google_saved": "Saved.",
     "google_removed": "Google sign-in is off.",
     "google_bad": "The Client ID must end in .apps.googleusercontent.com, and the Client secret is needed.",
-    "walletButtonTitle": "«Add to Google Wallet» button for customers",
-    "walletButtonOffHint": "Hidden now: customers only see «add the card to the home screen». To test, open any card with ?wallet=1 at the end of the link.",
-    "walletButtonOnHint": "Shown to every customer on the card page.",
-    "walletButtonShow": "Show to customers",
-    "walletButtonHide": "Hide",
+    "walletButtonTitle": "Google Wallet for shops and guests",
+    "walletButtonOffHint": "Off for now (until Google approves): no shop or guest sees any mention of the Wallet, and messages go out as phone notifications only. To test, open any card and add ?wallet=1 to its link.",
+    "walletButtonOnHint": "On: guests see \"Add to Google Wallet\" and shops see Wallet messages.",
+    "walletButtonShow": "Switch on for everyone",
+    "walletButtonHide": "Switch off",
     "afterReminderDays": "Reminder days after the plan ends",
     "afterReminderDaysHelp": "An email to the owner on these days after the end, while the grace days last. For example 1, 4, 7: the next day, mid-way, and the last day before the stop.",
     "sup": {
@@ -1312,7 +1313,8 @@
       "planHelp": "The free trial follows the plan settings, as in a normal signup.",
       "createShop": "Create the shop and send the invite",
       "waitingN": "{n} tickets waiting for support",
-      "escalatedN": "{n} items with the admins"
+      "escalatedN": "{n} items with the admins",
+      "noWhatsapp": "No WhatsApp number yet"
     }
   },
   "programs": {
@@ -1597,7 +1599,15 @@
     "winbackSave": "Save",
     "winbackSaved": "«We miss you» message saved.",
     "autoTag": "Automatic",
-    "awayTag": "to customers away {days} days"
+    "awayTag": "to customers away {days} days",
+    "subtitleNoWallet": "Write a short offer that reaches your guests as a phone notification on their loyalty card.",
+    "needWalletNoWallet": "Guest notifications are not switched on on the platform yet, so you can't send messages now.",
+    "noRecipientsNoWallet": "No guests to reach yet. Messages reach guests who turned on notifications on their loyalty card.",
+    "winbackHintNoWallet": "Sent on its own as a phone notification to a guest who hasn't come for a while, at {hour} in the morning shop time. The same guest gets it at most once every {gap} days.",
+    "winbackAwayNowNoWallet": "{n} guests with notifications on haven't come in {days} days.",
+    "winbackWaitsWalletNoWallet": "The message is ready and starts going out once notifications are on.",
+    "planFeatureNoWallet": "Guest messages are not in your current plan. Upgrade from the subscription page.",
+    "ruleNoWallet": "So guests aren't bothered: a limited number of messages every 24 hours."
   },
   "billing": {
     "title": "Plan & billing",
@@ -2479,7 +2489,8 @@
     },
     "waNumber": "WhatsApp number for orders",
     "waNumberHint": "Left empty with no WhatsApp in your contact links, the button does not show.",
-    "waNumberHintContact": "Left empty, the WhatsApp from your contact links is used ({n})."
+    "waNumberHintContact": "Left empty, the WhatsApp from your contact links is used ({n}).",
+    "waNumberHintOwner": "Left empty, your own WhatsApp from the shop details is used ({n})."
   },
   "cashierSettings": {
     "title": "Order settings",

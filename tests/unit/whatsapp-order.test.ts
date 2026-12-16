@@ -25,6 +25,7 @@ describe('whatsapp order message', () => {
   it('uses the orders number first, then the contact WhatsApp', () => {
     expect(waChatLink('01012345678', '01099999999', 'EG')).toBe('https://wa.me/201012345678');
     expect(waChatLink('', '01099999999', 'EG')).toBe('https://wa.me/201099999999');
+    expect(waChatLink('', '', 'EG', '01055555555')).toBe('https://wa.me/201055555555');
     expect(waChatLink('', '', 'EG')).toBeNull();
   });
 

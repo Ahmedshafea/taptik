@@ -18,6 +18,7 @@ import { ActionDialog } from '@/components/action-dialog';
 import { ownerResetLinkAction } from '../../actions';
 import { supportResetEmailAction } from '../support-actions';
 import { SupportTab } from './support-tab';
+import { socialLink } from '@/lib/socials';
 import { NotesTab } from './notes-tab';
 import {
   adminActivateAction,
@@ -230,7 +231,17 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
               <p className="text-xs text-muted-foreground">{t('ownerCol')}</p>
               <p className="font-medium">{owner?.full_name ?? '—'}</p>
               <p dir="ltr" className="text-xs">{owner?.email ?? '—'}</p>
-              <p dir="ltr" className="num text-xs">{owner?.phone ?? merchant.phone ?? ''}</p>
+              {(() => {
+                const phone = merchant.phone || owner?.phone || '';
+                const chat = socialLink('whatsapp', phone, merchant.country);
+                return chat ? (
+                  <a href={chat} target="_blank" rel="noopener noreferrer" dir="ltr" className="num text-xs font-semibold text-emerald-700 hover:underline" data-testid="owner-whatsapp">
+                    WhatsApp {phone}
+                  </a>
+                ) : (
+                  <p className="text-xs text-amber-700">{t('sup.noWhatsapp')}</p>
+                );
+              })()}
             </div>
             <div>
               <p className="text-xs text-muted-foreground">{t('priceCol')}</p>
