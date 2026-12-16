@@ -4,6 +4,7 @@ import { requirePlatformAdmin } from '@/lib/auth';
 import { all } from '@/lib/db';
 import { formatDate, formatMoney, formatNumber } from '@/lib/format';
 import { listMerchantsOverview, listPlansAdmin, supportCounts } from '@/lib/repo';
+import { countOpenRequests } from '@/lib/billing/requests';
 import { planLabel } from '@/lib/billing/entitlements';
 import { getBillingConfig } from '@/lib/platform-config';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
@@ -37,6 +38,7 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
     ),
     supportCounts(),
   ]);
+  const payQueue = await countOpenRequests();
   const shops = merchants.map((merchant) => ({ merchant, state: shopState(merchant, rules.graceDays, now) }));
   const count = (state: ShopState) => shops.filter((shop) => shop.state === state).length;
   const newThisMonth = merchants.filter((merchant) => merchant.created_at >= monthStart).length;
@@ -92,6 +94,12 @@ export default async function AdminHomePage({ searchParams }: { searchParams: Pr
         <p className="page-subtitle">{t('homeSubtitle')}</p>
       </div>
       {sp.denied ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t('fullOnly')}</p> : null}
+      {payQueue.toSend > 0 || payQueue.toConfirm > 0 ? (
+        <Link href="/admin-console/pay-requests" className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 hover:border-emerald-300" data-testid="pay-banner">
+          {payQueue.toSend > 0 ? <span>{t('payReq.toSendN', { n: payQueue.toSend })}</span> : null}
+          {payQueue.toConfirm > 0 ? <span className="font-semibold">{t('payReq.toConfirmN', { n: payQueue.toConfirm })}</span> : null}
+        </Link>
+      ) : null}
       {desk.waiting > 0 || desk.escalated > 0 ? (
         <Link
           href={desk.escalated > 0 && full ? '/admin-console/support?f=escalated' : '/admin-console/support'}

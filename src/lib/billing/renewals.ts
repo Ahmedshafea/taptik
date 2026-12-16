@@ -353,15 +353,13 @@ async function manualReminder(
   const afterGrace = rules.afterGrace === 'menu'
     ? 'بعدها المنيو هيفضل ظاهر للعملاء، لكن الطلبات والولاء هيقفوا.'
     : 'بعدها المنيو هيقفل للعملاء.';
-  const pay: string[] = [];
-  if (rules.payInstapay) pay.push(`إنستاباي: ${rules.payInstapay}`);
-  if (rules.payVodafone) pay.push(`فودافون كاش: ${rules.payVodafone}`);
-  if (rules.payBank) pay.push(`تحويل بنكي: ${rules.payBank}`);
+  // the platform's accounts go to each shop privately, from the request it makes on its subscription page
+  const billingUrl = `${(await publicBase()).replace(/\/$/, '')}/billing`;
   const bodyText = [
     daysLeft <= 0 ? `${what} (${plan.name}) خلص يوم ${endDay}.` : `${what} (${plan.name}) بيخلص يوم ${endDay}.`,
     `قيمة الاشتراك: ${price} ${sub.currency} في الشهر.`,
-    ...(pay.length > 0 ? ['تقدر تحوّل على:', ...pay] : []),
-    whatsapp ? `بعد التحويل ابعتلنا على واتساب: https://wa.me/${whatsapp}` : 'بعد التحويل رد على الإيميل ده.',
+    `علشان تدفع (إنستاباي، فودافون كاش، تحويل بنكي، أو PayPal من بره مصر) اطلب بيانات الدفع من صفحة الاشتراك، وهنبعتهالك: ${billingUrl}`,
+    whatsapp ? `أو كلمنا على واتساب: https://wa.me/${whatsapp}` : 'أو رد على الإيميل ده.',
     daysLeft <= 0
       ? `فاضل ${graceLeft === 1 ? 'يوم واحد' : `${graceLeft} أيام`} من أيام السماح. ${afterGrace} لوحة التحكم هتفضل مفتوحة علشان تجدد.`
       : rules.graceDays > 0

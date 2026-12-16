@@ -1,7 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { listPlans, planLabel as planName } from '@/lib/billing/entitlements';
-import { getBillingConfig } from '@/lib/platform-config';
 import { whatsappNumber } from '@/lib/whatsapp';
 import { planPoints } from '@/lib/plan-points';
 import { getPlatformSetting, planPriceMap } from '@/lib/repo';
@@ -12,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { changePlanAction, payNowAction } from './actions';
 import { SettingsTabs } from '../settings/tabs';
+import { PayRequestCard } from './pay-request';
+import { latestRequest, openRequest } from '@/lib/billing/requests';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,6 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     const plan = plans.find((row) => row.id === id);
     return plan ? planName(plan, locale) : fallback;
   };
-  const rules = await getBillingConfig();
   const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
   const planPrices = await planPriceMap(merchant.currency);
   const priceOf = (planId: string) => planPrices.get(planId) ?? null;
@@ -50,6 +50,9 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   );
   const priceDiffers = Boolean(currentPlan && storedPrice !== null && currentPlanPrice !== null && currentPlanPrice !== storedPrice);
   const whatsapp = whatsappNumber(await getPlatformSetting('support_whatsapp'));
+  // paying by hand: where to pay goes to this shop alone, from its request
+  const manual = cfg.mode === 'test' && isOwner;
+  const [openReq, lastReq] = manual ? await Promise.all([openRequest(merchant.id), latestRequest(merchant.id)]) : [null, null];
   const days = Math.max(0, Math.ceil(ent.msLeft / 86_400_000));
   const graceDays = Math.max(0, Math.ceil(ent.graceMsLeft / 86_400_000));
 
@@ -62,7 +65,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       : paymobReturn === true
         ? { ok: true, text: ent.state === 'active' || ent.state === 'trial' ? t('msgs.paid') : t('payProcessing') }
         : sp.msg
-          ? { ok: ['changed', 'paid'].includes(sp.msg), text: t.has(`msgs.${sp.msg}` as never) ? t(`msgs.${sp.msg}` as never) : t('msgs.unknown') }
+          ? { ok: ['changed', 'paid', 'request_sent', 'payment_submitted', 'request_canceled'].includes(sp.msg), text: t.has(`msgs.${sp.msg}` as never) ? t(`msgs.${sp.msg}` as never) : t('msgs.unknown') }
           : null;
 
   const stateTone = ent.state === 'blocked' ? 'destructive' : ent.state === 'grace' || ent.state === 'pending' ? 'warning' : 'success';
@@ -101,31 +104,23 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         ) : (
           t('liveMode', { mode: t(`renewal.${cfg.billingMode}` as never) })
         )}
-        {cfg.mode === 'test' && (rules.payInstapay || rules.payVodafone || rules.payBank) ? (
-          <ul data-testid="pay-details" className="mt-2 space-y-1 border-t border-amber-200 pt-2">
-            {rules.payInstapay ? (
-              <li>
-                {t('payInstapay')}: <span dir="ltr" className="num font-semibold select-all">{rules.payInstapay}</span>
-              </li>
-            ) : null}
-            {rules.payVodafone ? (
-              <li>
-                {t('payVodafone')}: <span dir="ltr" className="num font-semibold select-all">{rules.payVodafone}</span>
-              </li>
-            ) : null}
-            {rules.payBank ? (
-              <li className="whitespace-pre-line">
-                {t('payBank')}: <span className="font-semibold select-all">{rules.payBank}</span>
-              </li>
-            ) : null}
-          </ul>
-        ) : null}
       </div>
 
       {banner ? (
         <div data-testid="billing-banner" className={`rounded-lg border p-3 text-sm ${banner.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-900'}`}>
           {banner.text}
         </div>
+      ) : null}
+
+      {manual ? (
+        <PayRequestCard
+          open={openReq}
+          last={lastReq}
+          plans={plans.map((plan) => ({ id: plan.id, label: planLabel(plan.id, plan.name), price: priceOf(plan.id) }))}
+          planId={ent.planId}
+          currency={merchant.currency}
+          timezone={merchant.timezone}
+        />
       ) : null}
 
       <Card>

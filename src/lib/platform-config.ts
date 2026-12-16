@@ -25,6 +25,8 @@ export interface BillingConfig {
   payInstapay: string;
   payVodafone: string;
   payBank: string;
+  /** a PayPal address or link, sent to shops outside Egypt that pay by PayPal */
+  payPaypal: string;
 }
 
 export const BILLING_KEYS = {
@@ -39,6 +41,7 @@ export const BILLING_KEYS = {
   payInstapay: 'pay_instapay',
   payVodafone: 'pay_vodafone',
   payBank: 'pay_bank',
+  payPaypal: 'pay_paypal',
 } as const;
 
 export const DEFAULT_REMINDER_DAYS = [7, 3, 1];
@@ -81,6 +84,7 @@ async function readConfig(): Promise<BillingConfig> {
     payInstapay: map.get(BILLING_KEYS.payInstapay) ?? '',
     payVodafone: map.get(BILLING_KEYS.payVodafone) ?? '',
     payBank: map.get(BILLING_KEYS.payBank) ?? '',
+    payPaypal: map.get(BILLING_KEYS.payPaypal) ?? '',
   };
 }
 

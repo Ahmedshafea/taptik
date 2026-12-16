@@ -140,6 +140,7 @@ export default async function AppShell({
         { href: '/admin-console/usage', label: t('adminUsage'), icon: 'dashboard' },
         { href: '/admin-console/trial', label: t('adminTrial'), icon: 'trial' },
         { href: '/admin-console/plans', label: t('adminPlans'), icon: 'billing' },
+        { href: '/admin-console/pay-requests', label: t('adminPayRequests'), icon: 'billing' },
         { href: '/admin-console/payments', label: t('adminPayments'), icon: 'log' },
         { href: '/admin-console/landing', label: t('adminLanding'), icon: 'globe' },
         { href: '/admin-console/settings', label: t('adminSettings'), icon: 'settings' },

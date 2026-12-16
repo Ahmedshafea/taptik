@@ -18,6 +18,8 @@ import { ActionDialog } from '@/components/action-dialog';
 import { ownerResetLinkAction } from '../../actions';
 import { supportResetEmailAction } from '../support-actions';
 import { SupportTab } from './support-tab';
+import { openRequest, REQUEST_METHODS, REQUEST_MONTHS } from '@/lib/billing/requests';
+import { adminCreateRequestAction } from '../../pay-requests/actions';
 import { socialLink } from '@/lib/socials';
 import { NotesTab } from './notes-tab';
 import {
@@ -69,6 +71,7 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
     listBranches(id),
     listAudit({ merchantId: id, limit: 100 }),
   ]);
+  const payRequest = await openRequest(id);
   const state = shopState(
     { archived_at: merchant.archived_at, sub_status: sub?.status ?? null, sub_trial_ends_at: sub?.trial_ends_at ?? null, sub_period_end: sub?.current_period_end ?? null },
     rules.graceDays
@@ -291,6 +294,34 @@ export default async function AdminShopPage({ params, searchParams }: { params: 
                 </a>
               ) : null}
             </div>
+          </CardContent>
+        </Card>
+
+        {/* asking the shop to pay by hand: one request at a time */}
+        <Card id="pay-request" data-testid="shop-pay-request">
+          <CardHeader>
+            <CardTitle className="text-base">{t('payReq.shopTitle')}</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm">
+            {payRequest ? (
+              <Link href={`/admin-console/pay-requests/${payRequest.id}`} className="font-semibold text-primary hover:underline">
+                <span dir="ltr" className="num">{payRequest.reference}</span> · {t(`payReq.status.${payRequest.status}`)} →
+              </Link>
+            ) : (
+              <form action={adminCreateRequestAction} className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="merchant_id" value={id} />
+                <select name="plan_id" defaultValue={sub?.plan_id ?? 'menu'} className="h-9 rounded-md border bg-background px-2 text-sm">
+                  {plans.filter((plan) => plan.is_active).map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                </select>
+                <select name="months" defaultValue="1" className="h-9 rounded-md border bg-background px-2 text-sm">
+                  {REQUEST_MONTHS.map((n) => <option key={n} value={n}>{t('payReq.monthsN', { n })}</option>)}
+                </select>
+                <select name="method" defaultValue="instapay" className="h-9 rounded-md border bg-background px-2 text-sm">
+                  {REQUEST_METHODS.map((m) => <option key={m} value={m}>{t(`payReq.method.${m}`)}</option>)}
+                </select>
+                <button type="submit" className="h-9 rounded-md border px-3 text-sm font-medium hover:bg-muted">{t('payReq.askToPay')}</button>
+              </form>
+            )}
           </CardContent>
         </Card>
 

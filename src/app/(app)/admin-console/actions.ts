@@ -451,6 +451,7 @@ export async function savePaymentDetailsAction(formData: FormData): Promise<void
   await save(BILLING_KEYS.payInstapay, 'InstaPay', String(formData.get('pay_instapay') ?? '').trim().slice(0, 120));
   await save(BILLING_KEYS.payVodafone, 'Vodafone Cash', String(formData.get('pay_vodafone') ?? '').replace(/[^\d+]/g, '').slice(0, 20));
   await save(BILLING_KEYS.payBank, 'Bank transfer', String(formData.get('pay_bank') ?? '').trim().slice(0, 500));
+  await save(BILLING_KEYS.payPaypal, 'PayPal', String(formData.get('pay_paypal') ?? '').trim().slice(0, 300));
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'payment_details' });
   revalidatePath('/admin-console', 'layout');
   revalidatePath('/billing');

@@ -251,6 +251,10 @@ export default async function AdminSettingsPage({
                   <input name="pay_vodafone" dir="ltr" defaultValue={rules.payVodafone} placeholder="01001234567" inputMode="tel" className="h-9 rounded-md border bg-background px-3 text-sm" />
                 </label>
                 <label className="field flex flex-col sm:col-span-3">
+                  <span className="text-xs font-medium">PayPal</span>
+                  <input name="pay_paypal" dir="ltr" defaultValue={rules.payPaypal} placeholder="paypal.me/… / name@example.com" className="h-9 rounded-md border bg-background px-3 text-sm" />
+                </label>
+                <label className="field flex flex-col sm:col-span-3">
                   <span className="text-xs font-medium">{t('payBank')}</span>
                   <textarea name="pay_bank" rows={2} defaultValue={rules.payBank} placeholder={t('payBankPlaceholder')} className="rounded-md border bg-background px-3 py-2 text-sm" />
                 </label>

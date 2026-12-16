@@ -104,7 +104,8 @@
     "reports": "Reports",
     "support": "Support",
     "adminSupport": "Support",
-    "phoneMissing": "Add your WhatsApp number to the shop details: we reach you on it about your subscription, and guests' WhatsApp orders come to it."
+    "phoneMissing": "Add your WhatsApp number to the shop details: we reach you on it about your subscription, and guests' WhatsApp orders come to it.",
+    "adminPayRequests": "Payment requests"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -710,7 +711,7 @@
     "reminderDaysHelp": "Plus one email on the day it ends.",
     "trialPerPlan": "Trial days are set per plan on the plans page.",
     "payTitle": "Payment and contact",
-    "payHelp": "Shops see these on their subscription page and in reminder emails. Leave anything you don’t use empty.",
+    "payHelp": "No shop sees these. They fill in when you send a request its payment details, and you can edit them before sending.",
     "paySaved": "Saved.",
     "payInstapay": "InstaPay (address or number)",
     "payVodafone": "Vodafone Cash number",
@@ -880,7 +881,10 @@
       "escalated": "Handed to the admins, and they were emailed.",
       "resolved": "Closed.",
       "shop_created": "The shop was created and the owner's invite was emailed.",
-      "shop_created_no_mail": "The shop was created, but the invite email was not sent. Check the email settings and resend it from \"Shop team\"."
+      "shop_created_no_mail": "The shop was created, but the invite email was not sent. Check the email settings and resend it from \"Shop team\".",
+      "request_open": "This shop already has an open payment request.",
+      "plan_not_priced": "This plan has no price in the shop's currency.",
+      "bad_method": "Choose a payment method."
     },
     "auditAction": {
       "activate": "Activated with payment",
@@ -926,7 +930,10 @@
       "escalation_resolved": "Closed an escalation",
       "ticket_reply": "Replied to a ticket",
       "ticket_closed": "Closed a ticket",
-      "shop_created": "Created the shop and invited the owner"
+      "shop_created": "Created the shop and invited the owner",
+      "pay_request": "Made a payment request",
+      "pay_details_sent": "Sent payment details",
+      "pay_rejected": "Rejected a payment"
     },
     "adminLinks": "Hosting links",
     "quickTrial": "{n}-day trial",
@@ -1315,6 +1322,70 @@
       "waitingN": "{n} tickets waiting for support",
       "escalatedN": "{n} items with the admins",
       "noWhatsapp": "No WhatsApp number yet"
+    },
+    "payReq": {
+      "title": "Payment requests",
+      "subtitle": "Shops that want to pay: send each one its payment details privately, and confirm when the money arrives.",
+      "filter": {
+        "open": "Open",
+        "all": "All"
+      },
+      "empty": "No requests.",
+      "method": {
+        "instapay": "InstaPay",
+        "vodafone": "Vodafone Cash",
+        "bank": "Bank transfer",
+        "paypal": "PayPal"
+      },
+      "status": {
+        "requested": "Needs payment details",
+        "details_sent": "Details sent, waiting to pay",
+        "submitted": "Paid, needs a check",
+        "paid": "Confirmed and active",
+        "rejected": "Rejected",
+        "canceled": "Canceled"
+      },
+      "monthsN": "{n, plural, =1 {1 month} other {# months}}",
+      "openShop": "Open the shop",
+      "plan": "Plan",
+      "amount": "Amount",
+      "how": "Method",
+      "askedBy": "Asked by",
+      "payerRef": "Transaction number",
+      "rejectedFor": "Rejected: {reason}",
+      "sendTitle": "Send payment details",
+      "detailsSentTitle": "Payment details sent",
+      "detailsPlaceholder": "The {method} details to pay to",
+      "detailsHint": "Filled in from your accounts in platform settings; edit if needed. The amount and the reference are added to the message.",
+      "detailsNoSaved": "No saved account for this method in platform settings; write it here.",
+      "send": "Send to the shop",
+      "resend": "Edit and send again",
+      "sendWhatsapp": "Send on WhatsApp too",
+      "noWhatsapp": "The shop has no WhatsApp number.",
+      "decideTitle": "Confirm",
+      "amountReceived": "Amount received (optional)",
+      "confirm": "Money arrived, start the subscription",
+      "reject": "Reject",
+      "rejectTitle": "Reject {ref}",
+      "rejectReason": "Reason (sent to the shop)",
+      "confirmHint": "Confirming extends the subscription by the months asked and emails the receipt to the owner.",
+      "msg": {
+        "created": "Request created. Send the payment details.",
+        "details_sent": "Details sent to the shop's subscription page and email. Send them on WhatsApp too.",
+        "details_sent_no_mail": "The shop sees the details on its subscription page, but the email wasn't sent. Send them on WhatsApp.",
+        "paid_receipt": "Subscription started and receipt sent.",
+        "paid_no_receipt": "Subscription started, but the receipt wasn't sent.",
+        "rejected": "Rejected; the shop got the reason.",
+        "request_closed": "This request is already closed.",
+        "details_empty": "Write the payment details.",
+        "reason_required": "Write the reason.",
+        "bad_amount": "The amount is not valid.",
+        "failed": "Something went wrong."
+      },
+      "shopTitle": "Payment request",
+      "askToPay": "Ask them to pay",
+      "toSendN": "{n} payment requests need details",
+      "toConfirmN": "{n} payments to confirm"
     }
   },
   "programs": {
@@ -1674,7 +1745,14 @@
       "pay_pending": "Continue with the payment button above.",
       "unknown": "Something went wrong.",
       "contact_to_upgrade": "To activate or change a plan, message us on WhatsApp and we will switch it after the transfer.",
-      "plan_not_priced": "This plan has no price in your account currency yet. Contact us and we set it up."
+      "plan_not_priced": "This plan has no price in your account currency yet. Contact us and we set it up.",
+      "request_sent": "We got your request and will send the payment details shortly.",
+      "payment_submitted": "We got the transaction number and will confirm it.",
+      "request_canceled": "Request canceled.",
+      "request_open": "You already have an open payment request.",
+      "bad_method": "Choose how to pay.",
+      "ref_required": "Write the transaction number.",
+      "request_closed": "This request is closed."
     },
     "banner": {
       "trial": "The free trial ends in {n} days.",
@@ -1701,7 +1779,7 @@
     "yourPrice": "Your current price",
     "planPriceNow": "This plan now costs {price} per month, which applies at the next renewal or if you switch.",
     "priceSoon": "Price coming soon",
-    "manualMode": "Plans are activated after a transfer (InstaPay or Vodafone Cash).",
+    "manualMode": "Pay by InstaPay, Vodafone Cash, bank transfer, or PayPal from outside Egypt. Ask for the payment details below and we send them to you; the subscription starts once we confirm the payment.",
     "whatsappCta": "Message us on WhatsApp",
     "whatsappText": "I want to subscribe or change the plan for {shop}",
     "whatsappSoon": "Contact us and we will activate your plan.",
@@ -1725,6 +1803,47 @@
       "auth": "The bank check (the code sent to the phone) was not completed.",
       "bank": "The bank declined the payment.",
       "other": "Paymob did not confirm the payment."
+    },
+    "req": {
+      "title": "Pay your subscription",
+      "intro": "Choose the plan, how long and how to pay, and we send you the payment details here, by email and on WhatsApp.",
+      "noPrices": "Prices aren't set yet. Contact us and we'll set up your subscription.",
+      "plan": "Plan",
+      "month": "month",
+      "months": "How long",
+      "monthsN": "{n, plural, =1 {1 month} other {# months}}",
+      "how": "How to pay",
+      "method": {
+        "instapay": "InstaPay",
+        "vodafone": "Vodafone Cash",
+        "bank": "Bank transfer",
+        "paypal": "PayPal"
+      },
+      "methodHint": {
+        "instapay": "From any bank or the InstaPay app",
+        "vodafone": "From any mobile wallet",
+        "bank": "A transfer from your bank account",
+        "paypal": "For paying from outside Egypt"
+      },
+      "amountNote": "The amount is the monthly price × months, shown with the payment details.",
+      "send": "Ask for payment details",
+      "step": {
+        "requested": "Asked",
+        "details_sent": "Pay",
+        "submitted": "We check"
+      },
+      "summary": "{plan} · {months, plural, =1 {1 month} other {# months}} · {method}",
+      "waiting": "We got your request. We'll send the payment details here, by email and on WhatsApp shortly.",
+      "payTo": "Pay to:",
+      "putReference": "Write the reference {ref} in the transfer note.",
+      "payerRef": "Transaction number (from the bank or wallet message)",
+      "payerRefPlaceholder": "e.g. 123456789",
+      "payerNote": "Note (optional)",
+      "submit": "I paid, send the number",
+      "submitted": "We got transaction {ref}. We'll check the payment, start your subscription and email the receipt.",
+      "cancel": "Cancel the request",
+      "rejected": "We couldn't confirm payment {ref}: {reason}. You can ask again.",
+      "lastPaid": "Your last payment ({ref}) was confirmed on {when}."
     }
   },
   "landing": {
