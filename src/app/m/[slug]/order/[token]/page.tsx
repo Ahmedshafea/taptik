@@ -7,6 +7,7 @@ import { joinPath } from '@/lib/slug';
 import { EXISTING_CARD } from '@/lib/order-card';
 import { getOrderRating, getPublicOrder, getPublicMenu } from '@/lib/repo';
 import { rateOrderAction } from './rate-action';
+import { cancelOrderAction } from './cancel-action';
 import { getAppSettings, getMerchantTheme } from '@/lib/repo';
 import { brandColorFor, isBrandColor, onBrand } from '@/lib/brand';
 import { menuThemeCss, themeById } from '@/lib/themes';
@@ -16,7 +17,7 @@ import { LiveRefresh } from '@/components/live-refresh';
 import { RememberOrder } from '@/components/my-orders';
 import { ClearCart } from './clear-cart';
 import { getOrderLoyalty } from '@/lib/order-loyalty';
-import { getAppBaseUrl, getMerchant } from '@/lib/repo';
+import { GUEST_CANCEL_REASONS, getAppBaseUrl, getMerchant, guestCancelMinutesLeft } from '@/lib/repo';
 import { buildWaOrder, waChatLink, waOffered } from '@/lib/whatsapp-order';
 import { WhatsAppCard } from './whatsapp-card';
 
@@ -29,7 +30,7 @@ export default async function OrderStatusPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
-  searchParams: Promise<{ waiter?: string; bill?: string; added?: string; split?: string }>;
+  searchParams: Promise<{ waiter?: string; bill?: string; added?: string; split?: string; cancel?: string }>;
 }) {
   const { slug, token } = await params;
   const order = await getPublicOrder(slug, token);
@@ -62,10 +63,18 @@ export default async function OrderStatusPage({
     const minutes = line.item_id ? menuItems.get(line.item_id)?.prep_minutes ?? 0 : 0;
     return Math.max(max, minutes);
   }, 0);
+  const ownerPhone = (await getMerchant(order.merchant_id))?.phone ?? '';
+  // cancelling: on the page while the order is new and fresh, through the shop after that
+  const cancelLeft = guestCancelMinutesLeft(order);
+  const shopChat =
+    menu && cancelLeft === 0 && (status === 'new' || status === 'preparing')
+      ? waChatLink(menuSettings.whatsappNumber, menuSettings.socials.whatsapp, menu.merchant.country, ownerPhone)
+      : null;
+  const cancelNote = query.cancel === 'done' ? 'done' : query.cancel === 'late' ? 'late' : query.cancel === 'limit' ? 'limit' : null;
   // the copy on WhatsApp is for a fresh order; once the shop is on it there's nothing to send
   const waChat =
     menu && (status === 'new' || status === 'preparing') && waOffered(menuSettings.whatsappOrders, order.mode)
-      ? waChatLink(menuSettings.whatsappNumber, menuSettings.socials.whatsapp, menu.merchant.country, (await getMerchant(order.merchant_id))?.phone ?? '')
+      ? waChatLink(menuSettings.whatsappNumber, menuSettings.socials.whatsapp, menu.merchant.country, ownerPhone)
       : null;
   const waOrder = waChat
     ? buildWaOrder(order, {
@@ -412,6 +421,48 @@ export default async function OrderStatusPage({
             {t('loyaltyCta')}
           </Link>
         </div>
+      ) : null}
+
+      {cancelNote ? (
+        <p
+          className="no-print mx-4 mt-4 rounded-xl border p-3 text-center text-sm font-semibold"
+          style={{ borderColor: theme.menu.border, backgroundColor: theme.menu.card }}
+          data-testid="cancel-note"
+          data-note={cancelNote}
+        >
+          {t(`guestCancel.${cancelNote}`)}
+        </p>
+      ) : null}
+
+      {cancelLeft > 0 ? (
+        <details className="no-print mx-4 mt-4 rounded-2xl border p-3 text-sm" style={{ borderColor: theme.menu.border, backgroundColor: theme.menu.card }} data-testid="guest-cancel">
+          <summary className="cursor-pointer text-center font-semibold" style={{ color: theme.menu.muted }}>
+            {t('guestCancel.open', { n: cancelLeft })}
+          </summary>
+          <form action={cancelOrderAction} className="mt-3 space-y-2">
+            <input type="hidden" name="slug" value={slug} />
+            <input type="hidden" name="token" value={token} />
+            <p className="text-xs" style={{ color: theme.menu.muted }}>{t('guestCancel.why')}</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {GUEST_CANCEL_REASONS.map((reason) => (
+                <label key={reason} className="flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs" style={{ borderColor: theme.menu.border }}>
+                  <input type="radio" name="reason" value={reason} />
+                  {t(`guestCancel.reason.${reason}`)}
+                </label>
+              ))}
+            </div>
+            <button type="submit" className="w-full rounded-xl border-2 border-red-600 px-3 py-2 text-sm font-bold text-red-700" data-testid="guest-cancel-confirm">
+              {t('guestCancel.confirm')}
+            </button>
+          </form>
+        </details>
+      ) : shopChat ? (
+        <p className="no-print mx-4 mt-4 text-center text-xs" style={{ color: theme.menu.muted }} data-testid="cancel-through-shop">
+          {t('guestCancel.throughShop')}{' '}
+          <a href={shopChat} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+            {t('guestCancel.contactShop')}
+          </a>
+        </p>
       ) : null}
 
       <RememberOrder slug={slug} token={token} />

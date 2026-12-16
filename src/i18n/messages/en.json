@@ -1386,7 +1386,12 @@
       "askToPay": "Ask them to pay",
       "toSendN": "{n} payment requests need details",
       "toConfirmN": "{n} payments to confirm"
-    }
+    },
+    "paymobReadyOff": "Paymob keys are saved, but online payment is off. Subscriptions are paid by hand through Payment requests (InstaPay, Vodafone Cash, transfer, PayPal). Switch it on once Paymob approves.",
+    "paymobSwitchOn": "Switch on online payment with Paymob",
+    "paymobSwitchOff": "Switch Paymob off and go back to paying by hand",
+    "paymob_switched_on": "Online payment with Paymob is on.",
+    "paymob_switched_off": "Paymob is off. Subscriptions are paid by hand through payment requests."
   },
   "programs": {
     "title": "Loyalty programs",
@@ -2361,7 +2366,23 @@
     "rewardLine": "Reward: {title}",
     "waSend": "Send the order on WhatsApp",
     "waSendHint": "WhatsApp opens with the message written in; just tap send. Your order has already reached the shop.",
-    "waPreview": "WhatsApp message preview"
+    "waPreview": "WhatsApp message preview",
+    "guestCancel": {
+      "open": "Cancel the order? ({n, plural, =1 {1 minute} other {# minutes}} left)",
+      "why": "Why? (optional)",
+      "reason": {
+        "wrong": "Ordered the wrong thing",
+        "change": "I'll change the order",
+        "late": "It's taking too long",
+        "other": "Something else"
+      },
+      "confirm": "Yes, cancel the order",
+      "done": "Your order was canceled and the shop was told.",
+      "late": "It can't be canceled now: the shop started on it or the time is up. Contact the shop.",
+      "limit": "Too many canceled orders today. Contact the shop.",
+      "throughShop": "Want to cancel or change something?",
+      "contactShop": "Message the shop on WhatsApp"
+    }
   },
   "orders": {
     "waiterCalls": "Waiter calls ({n})",

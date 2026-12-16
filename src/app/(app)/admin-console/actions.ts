@@ -14,6 +14,7 @@ import { one } from '@/lib/db';
 import type { LinkState } from '@/components/link-maker';
 import { PLAN_CURRENCIES } from '@/lib/plan-currencies';
 import { logAdmin } from '@/lib/admin-audit';
+import { PAYMOB_ENABLED_KEY } from '@/lib/billing/paymob';
 import { whatsappNumber } from '@/lib/whatsapp';
 import { parsePlanTrialInput } from '@/lib/billing/trial';
 import { BILLING_KEYS, parseAfterReminderDays, parseReminderDays } from '@/lib/platform-config';
@@ -543,4 +544,19 @@ export async function savePaymobAction(formData: FormData): Promise<void> {
 
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'paymob_settings' });
   redirect('/admin-console/settings?tab=payment&paymob=saved');
+}
+
+/**
+ * Online collection on or off. Off (the default), every subscription is paid by
+ * hand through payment requests, whatever keys are saved; the keys stay for later.
+ */
+export async function paymobSwitchAction(formData: FormData): Promise<void> {
+  const { user } = await requirePlatformAdmin('full');
+  const on = String(formData.get('on') ?? '') === '1';
+  if (on) await savePlatformSetting({ key: PAYMOB_ENABLED_KEY, label: 'Collect subscriptions through Paymob', value: '1', isSecret: false, userId: user.id });
+  else await deletePlatformSetting(PAYMOB_ENABLED_KEY);
+  await logAdmin({ admin: { id: user.id, email: user.email }, action: 'paymob_settings', detail: on ? 'online on' : 'online off' });
+  revalidatePath('/admin-console', 'layout');
+  revalidatePath('/billing');
+  redirect(`/admin-console/settings?tab=payment&paymob=${on ? 'switched_on' : 'switched_off'}`);
 }

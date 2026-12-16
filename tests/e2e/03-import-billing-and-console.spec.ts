@@ -86,7 +86,7 @@ test.describe('menu import', () => {
 
 test.describe('online payment at signup', () => {
   test('Paymob keys from the Payment tab turn card payment on, and a no-trial signup is sent to pay', async ({ page, browser }) => {
-    const PAYMOB_KEYS = ['paymob_api_key', 'paymob_public_key', 'paymob_hmac_secret', 'paymob_integration_id', 'paymob_wallet_integration_id'];
+    const PAYMOB_KEYS = ['paymob_api_key', 'paymob_public_key', 'paymob_hmac_secret', 'paymob_integration_id', 'paymob_wallet_integration_id', 'paymob_enabled'];
     const saved = await withDb(async (db) =>
       (await db.query<{ key: string; label: string | null; value: string | null; is_secret: number }>(
         'select key, label, value, is_secret from platform_settings where key = any($1)',
@@ -116,6 +116,10 @@ test.describe('online payment at signup', () => {
       await form.locator('input[name=paymob_hmac_secret]').fill('E2E0HMAC0NOT0REAL');
       await form.locator('input[name=paymob_integration_id]').fill('6100106');
       await Promise.all([page.waitForURL(/paymob=saved/), form.getByTestId('paymob-save').click()]);
+      // saved keys alone don't switch online payment on: subscriptions stay paid by hand until the admin says so
+      await expect(page.getByTestId('paymob-status')).toHaveAttribute('data-ready', '1');
+      await expect(page.getByTestId('paymob-status')).toHaveAttribute('data-live', '0');
+      await Promise.all([page.waitForURL(/paymob=switched_on/), page.getByTestId('paymob-switch').locator('button').click()]);
       await expect(page.getByTestId('paymob-status')).toHaveAttribute('data-live', '1');
       // the secret is stored encrypted, never as typed
       const stored = await withDb(async (db) =>

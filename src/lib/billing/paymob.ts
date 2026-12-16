@@ -20,8 +20,15 @@ import { forgetPlatformSettings, getPlatformSetting } from '../repo';
  */
 export type PaymobMode = 'live' | 'test';
 
+/** Platform setting: '1' collects subscriptions online through Paymob; anything else, by hand. */
+export const PAYMOB_ENABLED_KEY = 'paymob_enabled';
+
 export interface PaymobConfig {
   mode: PaymobMode;
+  /** every value a real payment needs is saved */
+  keysReady: boolean;
+  /** the platform admin switched online collection on (PAYMOB_ENABLED_KEY) */
+  enabled: boolean;
   apiKey: string | null;
   publicKey: string | null;
   cardIntegration: number | null;
@@ -47,10 +54,15 @@ export async function getPaymobConfig(): Promise<PaymobConfig> {
   const rawMode = ((await get('paymob_billing_mode')) ?? 'link').trim();
   const baseUrl = (process.env.PAYMOB_BASE_URL || (await get('paymob_base_url')) || 'https://accept.paymob.com').replace(/\/+$/, '');
 
-  // live only when every value a real payment needs is present
-  const live = Boolean(apiKey && hmacSecret && (card || wallet) && (publicKey || iframeId));
+  // live only when every value a real payment needs is present AND the admin switched it on;
+  // off, subscriptions are paid by hand through payment requests
+  const keysReady = Boolean(apiKey && hmacSecret && (card || wallet) && (publicKey || iframeId));
+  const enabled = (await get(PAYMOB_ENABLED_KEY)) === '1';
+  const live = keysReady && enabled;
   return {
     mode: live ? 'live' : 'test',
+    keysReady,
+    enabled,
     apiKey,
     publicKey,
     cardIntegration: card,

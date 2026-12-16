@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { WalletPanel } from '../wallet-panel';
 import { AddSettingForm, SettingRow } from '../setting-row';
 import { mailProvider } from '@/lib/email';
-import { saveContactAction, saveGoogleAction, saveMailAction, savePaymentDetailsAction, savePaymobAction, saveSubscriptionRulesAction, testMailAction } from '../actions';
+import { saveContactAction, saveGoogleAction, saveMailAction, savePaymentDetailsAction, savePaymobAction, paymobSwitchAction, saveSubscriptionRulesAction, testMailAction } from '../actions';
 import { getPaymobConfig } from '@/lib/billing/paymob';
 import { publicBase } from '@/lib/billing/service';
 import { CopyButton } from '@/components/copy-button';
@@ -165,13 +165,25 @@ export default async function AdminSettingsPage({
                 <p className="rounded-md bg-emerald-50 p-2 text-emerald-800" data-testid="paymob-status" data-live="1">
                   {t(paymobTestKeys ? 'paymobLiveTest' : 'paymobLive')}
                 </p>
+              ) : paymob?.keysReady ? (
+                <p className="rounded-md bg-sky-50 p-2 text-sky-900" data-testid="paymob-status" data-live="0" data-ready="1">
+                  {t('paymobReadyOff')}
+                </p>
               ) : (
                 <p className="rounded-md bg-amber-50 p-2 text-amber-900" data-testid="paymob-status" data-live="0">
                   {t('paymobOff', { missing: paymobMissing.join('، ') })}
                 </p>
               )}
-              {sp.paymob === 'saved' ? <p className="text-emerald-700">{t('paySaved')}</p> : null}
-              {sp.paymob && sp.paymob !== 'saved' ? <p className="error-text" role="alert">{t(`paymob_${sp.paymob}` as never)}</p> : null}
+              {paymob?.keysReady ? (
+                <form action={paymobSwitchAction} data-testid="paymob-switch">
+                  <input type="hidden" name="on" value={paymob.enabled ? '0' : '1'} />
+                  <button type="submit" className={`h-9 rounded-md px-3 text-sm font-semibold ${paymob.enabled ? 'border hover:bg-muted' : 'bg-primary text-primary-foreground'}`}>
+                    {paymob.enabled ? t('paymobSwitchOff') : t('paymobSwitchOn')}
+                  </button>
+                </form>
+              ) : null}
+              {sp.paymob === 'saved' || sp.paymob === 'switched_on' || sp.paymob === 'switched_off' ? <p className="text-emerald-700">{t(sp.paymob === 'saved' ? 'paySaved' : `paymob_${sp.paymob}`)}</p> : null}
+              {sp.paymob && !['saved', 'switched_on', 'switched_off'].includes(sp.paymob) ? <p className="error-text" role="alert">{t(`paymob_${sp.paymob}` as never)}</p> : null}
               <p className="hint-text">{t('paymobHelp')}</p>
               <form action={savePaymobAction} className="grid gap-3 sm:grid-cols-2" data-testid="paymob-form">
                 <label className="field">

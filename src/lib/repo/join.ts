@@ -217,3 +217,53 @@ export async function joinUrlFor(slug: string | null): Promise<string> {
   const base = await getAppBaseUrl();
   return `${base}${joinPath(slug)}`;
 }
+
+/**
+ * Guests cancel their own order the way delivery apps allow it: only while it is
+ * still new (the shop hasn't started on it) and within the first minutes. After
+ * that, cancelling goes through the shop.
+ */
+export const GUEST_CANCEL_MINUTES = 5;
+export const GUEST_CANCEL_REASONS = ['wrong', 'change', 'late', 'other'] as const;
+
+export function guestCanCancel(order: { status: string; created_at: string }, now = Date.now()): boolean {
+  return order.status === 'new' && Date.parse(order.created_at) > now - GUEST_CANCEL_MINUTES * 60_000;
+}
+
+/** Minutes the guest still has to cancel, rounded up; 0 when the window is over. */
+export function guestCancelMinutesLeft(order: { status: string; created_at: string }, now = Date.now()): number {
+  if (order.status !== 'new') return 0;
+  return Math.max(0, Math.ceil((Date.parse(order.created_at) + GUEST_CANCEL_MINUTES * 60_000 - now) / 60_000));
+}
+
+export async function cancelOrderByGuest(
+  rawSlug: string,
+  trackingToken: string,
+  reason: string
+): Promise<{ orderId: string; merchantId: string; orderNumber: number } | null> {
+  const order = await getPublicOrder(rawSlug, trackingToken);
+  if (!order || !guestCanCancel(order)) return null;
+  // the same rule again in the statement, so a shop that just accepted it wins
+  const row = await one<{ id: string; merchant_id: string; order_number: number }>(
+    `update orders set status = 'cancelled', updated_at = ?
+      where id = ? and status = 'new' and created_at > ?
+      returning id, merchant_id, order_number`,
+    [ts(), order.id, new Date(Date.now() - GUEST_CANCEL_MINUTES * 60_000).toISOString()]
+  );
+  if (!row) return null;
+  const why: Record<string, string> = { wrong: 'طلب غلط', change: 'هيغيّر الطلب', late: 'الطلب اتأخر', other: 'سبب تاني' };
+  await run(
+    `insert into alerts (id, merchant_id, type, title, body, severity, audience, is_read, dedupe_key, created_at)
+     values (?, ?, 'system', ?, ?, 'info', 'all', 0, ?, ?)
+     on conflict do nothing`,
+    [
+      newId(),
+      row.merchant_id,
+      `العميل لغى الطلب رقم ${row.order_number}`,
+      `${order.customer_name ? `${order.customer_name} ` : 'العميل '}لغى الطلب رقم ${row.order_number} من صفحة الطلب خلال أول ${GUEST_CANCEL_MINUTES} دقايق${why[reason] ? ` (السبب: ${why[reason]})` : ''}.`,
+      `guest-cancel:${row.id}`,
+      ts(),
+    ]
+  );
+  return { orderId: row.id, merchantId: row.merchant_id, orderNumber: Number(row.order_number) };
+}
