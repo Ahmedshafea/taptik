@@ -42,7 +42,6 @@ test('the order page offers the order on WhatsApp: delivery and pickup by defaul
     expect(text).toContain('رقم الطلب: *#960001*');
     expect(text).toContain('2× بيتزا مارغريتا');
     expect(text).toContain('🛍️ استلام من الفرع');
-    await expect(guest.getByTestId('wa-preview')).toContainText('بيتزا مارغريتا');
 
     // a table order: not by default
     await guest.goto(`/m/al-waha-malaz/order/${tokens[table]}`);

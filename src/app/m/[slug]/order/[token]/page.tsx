@@ -129,7 +129,7 @@ export default async function OrderStatusPage({
         </div>
       ) : null}
 
-      {waChat && waOrder ? <WhatsAppCard order={waOrder} chat={waChat} shopName={menu?.merchant.name ?? ''} labels={{ send: t('waSend'), hint: t('waSendHint'), preview: t('waPreview') }} /> : null}
+      {waChat && waOrder ? <WhatsAppCard order={waOrder} chat={waChat} labels={{ send: t('waSend'), hint: t('waSendHint') }} /> : null}
 
       {/* on paper this is the invoice head: which shop, which order */}
       <div className="print-only mx-4 mt-4">
