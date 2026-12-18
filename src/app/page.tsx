@@ -380,7 +380,7 @@ export default async function LandingPage() {
                         <span className={`text-sm font-semibold ${featured ? 'text-[#9dbcb6]' : 'text-[#5b6b68]'}`}>{t('pricing.perMonth')}</span>
                       </p>
                       <p className={`mt-1 text-xs font-bold ${featured ? 'text-[#f2b632]' : 'text-primary'}`}>
-                        {t('pricing.introThen', { months: intro.months, price: plan.price })}
+                        {t('pricing.introThen', { months: intro.months, intro: intro.price, price: plan.price })}
                       </p>
                     </>
                   ) : (
