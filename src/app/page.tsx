@@ -281,7 +281,7 @@ export default async function LandingPage() {
               <div key={feature.key} className="overflow-hidden rounded-2xl border border-[#e3ecea] bg-white">
                 <div className={`bg-[#eef5f3] ${feature.wide ? 'p-5' : 'flex justify-center px-6 pt-6'}`}>
                   {feature.wide ? (
-                    <Screen src={feature.img} alt={t(`features.${feature.key}.title`)} className="aspect-[16/9]" />
+                    <Screen src={feature.img} alt={t(`features.${feature.key}.title`)} className="aspect-[2/1]" />
                   ) : (
                     <div className="w-[46%] max-w-[190px]">
                       <Phone src={feature.img} alt={t(`features.${feature.key}.title`)} />
@@ -308,7 +308,7 @@ export default async function LandingPage() {
             {STEPS.map((step, index) => (
               <li key={step.key} className="flex flex-col gap-5">
                 {step.wide ? (
-                  <Screen src={step.img} alt={t(`how.${step.key}.title`)} className="aspect-[16/10] w-full" />
+                  <Screen src={step.img} alt={t(`how.${step.key}.title`)} className="aspect-[5/2] w-full" />
                 ) : (
                   <Phone src={step.img} alt={t(`how.${step.key}.title`)} className="mx-auto w-[62%] max-w-[260px] sm:w-[78%]" />
                 )}
