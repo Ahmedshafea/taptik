@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Check } from 'lucide-react';
+import { Building2, Check, Coffee, Sandwich, UtensilsCrossed } from 'lucide-react';
 import { currentUser, homeForStaff } from '@/lib/auth';
 import { getStaffByUserId, getPublicMenu } from '@/lib/repo';
 import { listPlans, planLabel, planTagline } from '@/lib/billing/entitlements';
@@ -28,12 +28,22 @@ export async function generateMetadata() {
 }
 
 const STEPS = [
-  { key: 'scan', img: 'grill-menu' },
-  { key: 'order', img: 'order-cart' },
-  { key: 'receive', img: 'order-track' },
+  { key: 'scan', img: 'grill-menu', wide: false },
+  { key: 'order', img: 'order-cart', wide: false },
+  { key: 'receive', img: 'orders-board', wide: true },
 ] as const;
-const FEATURES = ['menu', 'orders', 'manage', 'loyalty'] as const;
-const AUDIENCES = ['cafes', 'restaurants', 'fast', 'chains'] as const;
+const FEATURES = [
+  { key: 'menu', img: 'grill-menu', wide: false },
+  { key: 'orders', img: 'order-cart', wide: false },
+  { key: 'manage', img: 'dashboard-stats', wide: true },
+  { key: 'loyalty', img: 'card', wide: false },
+] as const;
+const AUDIENCES = [
+  { key: 'cafes', Icon: Coffee },
+  { key: 'restaurants', Icon: UtensilsCrossed },
+  { key: 'fast', Icon: Sandwich },
+  { key: 'chains', Icon: Building2 },
+] as const;
 const FAQS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8'] as const;
 
 /**
@@ -72,6 +82,16 @@ function Phone({ src, alt, className = '', eager = false }: { src: string; alt: 
         decoding="async"
         className="block h-auto w-full rounded-[2rem]"
       />
+    </div>
+  );
+}
+
+/** A wide product screen (the orders board, the dashboard) in a plain frame. */
+function Screen({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
+  return (
+    <div className={`overflow-hidden rounded-xl border border-[#dbe6e3] bg-white shadow-[0_18px_40px_-24px_rgba(8,40,36,0.55)] ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/landing/${src}.webp`} alt={alt} loading="lazy" decoding="async" className="block h-full w-full object-cover object-top" />
     </div>
   );
 }
@@ -257,10 +277,21 @@ export default async function LandingPage() {
         <div className="mx-auto max-w-6xl px-5 py-20">
           <h2 className="max-w-2xl text-3xl font-black leading-tight md:text-4xl">{t('features.title')}</h2>
           <div className="mt-12 grid gap-6 sm:grid-cols-2">
-            {FEATURES.map((key) => (
-              <div key={key} className="rounded-2xl border border-[#e3ecea] bg-white p-6">
-                <p className="text-lg font-extrabold">{t(`features.${key}.title`)}</p>
-                <p className="mt-2 text-[15px] leading-relaxed text-[#4a5b58]">{t(`features.${key}.text`)}</p>
+            {FEATURES.map((feature) => (
+              <div key={feature.key} className="overflow-hidden rounded-2xl border border-[#e3ecea] bg-white">
+                <div className={`bg-[#eef5f3] ${feature.wide ? 'p-5' : 'flex justify-center px-6 pt-6'}`}>
+                  {feature.wide ? (
+                    <Screen src={feature.img} alt={t(`features.${feature.key}.title`)} className="aspect-[16/9]" />
+                  ) : (
+                    <div className="w-[46%] max-w-[190px]">
+                      <Phone src={feature.img} alt={t(`features.${feature.key}.title`)} />
+                    </div>
+                  )}
+                </div>
+                <div className="p-6">
+                  <p className="text-lg font-extrabold">{t(`features.${feature.key}.title`)}</p>
+                  <p className="mt-2 text-[15px] leading-relaxed text-[#4a5b58]">{t(`features.${feature.key}.text`)}</p>
+                </div>
               </div>
             ))}
           </div>
@@ -276,7 +307,11 @@ export default async function LandingPage() {
           <ol className="mt-12 grid gap-10 sm:grid-cols-3">
             {STEPS.map((step, index) => (
               <li key={step.key} className="flex flex-col gap-5">
-                <Phone src={step.img} alt={t(`how.${step.key}.title`)} className="mx-auto w-[62%] max-w-[260px] sm:w-[78%]" />
+                {step.wide ? (
+                  <Screen src={step.img} alt={t(`how.${step.key}.title`)} className="aspect-[16/10] w-full" />
+                ) : (
+                  <Phone src={step.img} alt={t(`how.${step.key}.title`)} className="mx-auto w-[62%] max-w-[260px] sm:w-[78%]" />
+                )}
                 <div>
                   <p className="flex items-center gap-2 text-lg font-extrabold">
                     <span className="grid h-7 w-7 place-items-center rounded-full bg-[#10201e] text-sm text-white" dir="ltr">
@@ -380,6 +415,11 @@ export default async function LandingPage() {
               {t('loyalty.big')}
             </p>
             <h2 className="mt-4 text-3xl font-black leading-tight md:text-4xl">{t('loyalty.title')}</h2>
+            <div className="mt-8 flex justify-center sm:justify-start">
+              <div className="w-[58%] max-w-[240px]">
+                <Phone src="card" alt={t('loyalty.title')} />
+              </div>
+            </div>
           </div>
           <div className="space-y-4 text-[15px] leading-relaxed text-[#4a5b58]">
             <p className="text-lg text-[#10201e]">{t('loyalty.lead')}</p>
@@ -402,8 +442,11 @@ export default async function LandingPage() {
         <div className="mx-auto max-w-6xl px-5 py-20">
           <h2 className="text-3xl font-black leading-tight md:text-4xl">{t('audiences.title')}</h2>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {AUDIENCES.map((key) => (
+            {AUDIENCES.map(({ key, Icon }) => (
               <div key={key} className="rounded-2xl border border-[#d5e1de] bg-white p-5">
+                <span className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#e7f3ef] text-[#0f5c4d]">
+                  <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
+                </span>
                 <p className="text-base font-extrabold">{t(`audiences.${key}.title`)}</p>
                 <p className="mt-2 text-sm leading-relaxed text-[#4a5b58]">{t(`audiences.${key}.text`)}</p>
               </div>
