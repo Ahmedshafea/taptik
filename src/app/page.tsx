@@ -37,7 +37,7 @@ const FEATURES = [
   { key: 'menu', img: 'zaytoun-menu.webp', fit: 'cover' },
   { key: 'orders', img: 'illus-orders.svg', fit: 'contain' },
   { key: 'manage', img: 'illus-manage.svg', fit: 'contain' },
-  { key: 'loyalty', img: 'card.webp', fit: 'cover' },
+  { key: 'loyalty', img: 'loyalty-card.svg', fit: 'cover' },
 ] as const;
 const AUDIENCES = [
   { key: 'cafes', img: 'illus-cafe.svg' },
@@ -423,7 +423,7 @@ export default async function LandingPage() {
             </p>
             <h2 className="mt-4 text-3xl font-black leading-tight md:text-4xl">{t('loyalty.title')}</h2>
             <div className="mt-8">
-              <Tile src="card.webp" alt={t('loyalty.title')} className="aspect-[4/5] w-[62%] max-w-[260px]" />
+              <Tile src="loyalty-card.svg" alt={t('loyalty.title')} className="aspect-[4/5] w-[62%] max-w-[260px]" />
             </div>
           </div>
           <div className="space-y-4 text-[15px] leading-relaxed text-[#4a5b58]">
