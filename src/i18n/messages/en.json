@@ -1869,17 +1869,21 @@
     },
     "hero": {
       "eyebrow": "For restaurants and cafés in Egypt",
-      "title": "A digital menu, orders and delivery for your restaurant, with no commission",
-      "subtitle": "Guests scan the code, see the menu with photos, and order from their phone at the table, for takeaway or for delivery. The order reaches you right away, and you pay a fixed subscription, not a cut of every order.",
+      "title": "Make ordering easier, and running your restaurant smarter",
+      "subtitle": "A digital menu, order taking and a customer loyalty programme, all in one place, with no commission on your orders.",
       "ctaPrimary": "Sign up your restaurant",
-      "ctaSecondary": "See prices",
-      "note": "Sign up and set up your menu; it opens to guests once you activate a plan.",
+      "ctaSecondary": "See the plans and prices",
+      "note": "No extra hardware, and your guest never has to install an app.",
       "phonesAlt": "A restaurant menu on a phone",
-      "ctaTrial": "Try {n} days free",
+      "ctaTrial": "Start your free trial",
       "noteTrial": "A {n}-day free trial on the plan you pick, no card needed.",
       "ctaTrialAny": "Start your free trial",
       "noteTrialSome": "Some plans come with a free trial, shown under each plan.",
-      "demoLink": "See a live restaurant menu on TapTik"
+      "demoLink": "See a live restaurant menu on TapTik",
+      "subtitle2": "Your guest scans a QR code, browses the menu with photos and prices, and orders from their own phone at the table, for takeaway or for delivery. You take every order and follow it from one screen.",
+      "flat": "A fixed monthly subscription, with no cut of sales and no fee per order.",
+      "trialBadge": "14 days free",
+      "trialBadgeNote": "No card needed"
     },
     "alt": {
       "menuClassic": "Menu in the Classic design",
@@ -1893,11 +1897,11 @@
       "ordersBoard": "Restaurant orders board on the cashier screen"
     },
     "pricing": {
-      "title": "Simple prices",
-      "subtitle": "Pick what you need now, and move up whenever you like.",
+      "title": "Pick the plan that fits your size",
+      "subtitle": "A fixed monthly subscription with no commission on orders. Start where you are and move up as you grow.",
       "perMonth": "EGP / month",
-      "cta": "Sign up your restaurant",
-      "note": "Pay by transfer (InstaPay or Vodafone Cash). No commission on orders, no contract, cancel any time.",
+      "cta": "Try this plan free for {n} days",
+      "note": "Prices are in Egyptian pounds. Every plan starts with a 14-day free trial. After the trial you pay by InstaPay or Vodafone Cash. No commission on orders, no binding contract.",
       "taglines": {
         "menu": "For a small single-branch shop",
         "orders": "Up to 3 branches and a bigger team",
@@ -1907,37 +1911,47 @@
       "popular": "Most popular"
     },
     "faq": {
-      "title": "Frequently asked questions",
+      "title": "Worth knowing before you subscribe",
       "q1": {
-        "q": "Do guests need to install an app?",
-        "a": "No. They scan the code and the menu opens in the browser, in Arabic or English."
+        "q": "Does the guest need to install an app?",
+        "a": "No. They open the menu from a QR code or a link, straight in their phone browser."
       },
       "q2": {
         "q": "Is there a commission on orders?",
-        "a": "No. You pay a fixed monthly subscription only, and every pound of the order is yours."
+        "a": "No. You pay a fixed monthly subscription, and however many orders you take we never take a percentage of your sales."
       },
       "q3": {
-        "q": "How do guests pay?",
-        "a": "Cash at the counter, or on delivery, as usual. The system takes the order and works out the total and the delivery fee."
+        "q": "Does the guest pay online?",
+        "a": "The guest sends their order through the system. Payment follows whatever methods the restaurant already accepts; the system is not a middleman for collecting the order value."
       },
       "q4": {
         "q": "Can I change prices and items myself?",
-        "a": "Yes, from your phone any time, and guests see the change at once. No more printing menus."
+        "a": "Yes. Add items, change prices, photos and extras, and mark anything unavailable at any time."
       },
       "q5": {
         "q": "How does delivery work?",
-        "a": "You set the delivery fee, the minimum order and the areas you cover. Guests type their address, and the order reaches you with the address and phone number; your own driver delivers it."
+        "a": "The guest chooses delivery, enters their details and address, and the order appears for you to manage and prepare. Delivery itself is run by the restaurant or the delivery company you already work with."
       },
       "q6": {
-        "q": "How do I subscribe?",
-        "a": "Sign up and set up your menu, then transfer the plan price by InstaPay or Vodafone Cash and message us on WhatsApp; we activate it the same day."
+        "q": "Can I run more than one branch?",
+        "a": "Yes, up to your plan limits, and you can pick the plan that matches your size."
+      },
+      "q7": {
+        "q": "How do I start?",
+        "a": "Pick a plan and start a 14-day free trial. No card needed. After the trial you continue by paying with InstaPay or Vodafone Cash."
+      },
+      "q8": {
+        "q": "Is there a contract or a minimum term?",
+        "a": "No. The subscription is monthly, with no binding contract."
       },
       "contactLead": "Still have a question?",
       "contactLink": "Message us on WhatsApp"
     },
     "closing": {
-      "title": "Set up your restaurant menu today",
-      "text": "Sign up, build the menu, and activate your plan when you are ready."
+      "title": "Ready to organise your orders and make it easier for your guests?",
+      "text": "Start with 14 days free: try the menu, the orders and the loyalty programme yourself, and decide whether it fits your business.",
+      "cta": "Start your free trial",
+      "note": "No card needed, and no commission on orders."
     },
     "footer": {
       "madeFor": "Built for restaurants and cafés in Egypt",
@@ -1955,21 +1969,22 @@
       "whatsapp": "WhatsApp"
     },
     "how": {
-      "title": "Just 3 steps",
-      "subtitle": "No devices and no app: everything runs on phones.",
+      "title": "Simple to use, in 3 steps",
+      "subtitle": "",
       "scan": {
-        "title": "The guest scans the code",
-        "text": "A QR code on the table or in your post, and the menu opens with photos and prices in a second."
+        "title": "Scan the code",
+        "text": "The guest opens the menu straight from a QR code."
       },
       "order": {
-        "title": "Orders from their phone",
-        "text": "Picks items and extras, and orders at the table, for takeaway or for delivery to their address."
+        "title": "Choose and order",
+        "text": "They pick items and extras and choose how they want it."
       },
       "receive": {
-        "title": "The order reaches you",
-        "text": "It shows up on your orders screen at once, and the guest follows it until it is ready or delivered."
+        "title": "Take the order",
+        "text": "It appears on your screen and you follow it through to handover."
       },
-      "seeExample": "See a live example"
+      "seeExample": "See a live example",
+      "note": "You need no hardware and no app of your own. You, your team and your guest all work from a phone."
     },
     "offer": {
       "title": "Don't have time to build the menu yourself?",
@@ -1979,6 +1994,58 @@
     "menu": {
       "open": "Menu",
       "close": "Close"
+    },
+    "features": {
+      "title": "Everything your restaurant needs, in one system",
+      "menu": {
+        "title": "A proper digital menu",
+        "text": "Show your items with photos, prices and extras, and change the menu any time without printing or extra cost."
+      },
+      "orders": {
+        "title": "Ordering without the fuss",
+        "text": "Guests order from their phone at the table, for takeaway or for delivery, and the order reaches you at once."
+      },
+      "manage": {
+        "title": "Orders you can actually follow",
+        "text": "Track new orders and their state from one screen, and let the guest see how far their order has got."
+      },
+      "loyalty": {
+        "title": "Loyalty that brings guests back",
+        "text": "Stamp or points cards and rewards that keep your regulars and bring them back more often."
+      }
+    },
+    "loyalty": {
+      "title": "A system that keeps your customers, not just takes their orders",
+      "big": "14",
+      "lead": "A guest who bought from you once can become a regular, if they have a reason to come back.",
+      "sub": "With the loyalty programme you can:",
+      "points": [
+        "Run a points or stamps reward programme.",
+        "Set the rewards that suit your business.",
+        "Add points or stamps for a customer purchase.",
+        "See which customers come most often.",
+        "Follow the customers who have stopped ordering."
+      ],
+      "close": "Turn every order into a relationship that lasts."
+    },
+    "audiences": {
+      "title": "It fits how you work",
+      "cafes": {
+        "title": "Cafés",
+        "text": "Drinks menus, extras and table orders."
+      },
+      "restaurants": {
+        "title": "Restaurants",
+        "text": "Items, orders and takeaway, managed in one place."
+      },
+      "fast": {
+        "title": "Fast food",
+        "text": "Taking orders and following them through preparation."
+      },
+      "chains": {
+        "title": "Restaurant groups",
+        "text": "Several branches managed on one plan."
+      }
     }
   },
   "menu": {

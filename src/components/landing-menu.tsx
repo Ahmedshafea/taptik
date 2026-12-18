@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { WhatsAppIcon } from './whatsapp-icon';
 
@@ -33,6 +34,8 @@ export function LandingMenu({
   whatsappLabel: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   // a sheet over a scrolling page scrolls the page underneath it otherwise
   useEffect(() => {
@@ -59,8 +62,9 @@ export function LandingMenu({
         </svg>
       </button>
 
-      {open ? (
-        <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={openLabel}>
+      {open && mounted
+        ? createPortal(
+            <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={openLabel}>
           <button type="button" aria-label={closeLabel} onClick={() => setOpen(false)} className="absolute inset-0 h-full w-full cursor-default bg-[#0b2e2b]/30" />
           <div className="absolute inset-x-0 top-0 border-b border-[#e3ecea] bg-white p-5 shadow-xl" data-testid="landing-menu-sheet">
             <div className="flex items-center justify-between">
@@ -106,8 +110,10 @@ export function LandingMenu({
               </Link>
             ) : null}
           </div>
-        </div>
-      ) : null}
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }
