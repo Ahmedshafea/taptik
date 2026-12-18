@@ -1392,7 +1392,12 @@
     "paymobSwitchOn": "شغّل الدفع الأونلاين بـ Paymob",
     "paymobSwitchOff": "اقفل Paymob وارجع للدفع اليدوي",
     "paymob_switched_on": "الدفع الأونلاين بـ Paymob اشتغل.",
-    "paymob_switched_off": "Paymob اتقفل. الاشتراكات بتتحصل يدوي من طلبات الدفع."
+    "paymob_switched_off": "Paymob اتقفل. الاشتراكات بتتحصل يدوي من طلبات الدفع.",
+    "planIntroPrice": "سعر أول المدة ({currency})",
+    "planIntroMonths": "عدد شهور العرض",
+    "planNoIntro": "بدون عرض",
+    "planIntroHint": "اتركه فاضي لو الباقة من غير عرض. الشهور المكتوبة هي اللي بتتاخد بسعر العرض، وبعدها السعر العادي. الشوب اللي دفع قبل كده مش بياخد العرض تاني.",
+    "planErrIntro": "سعر العرض أو عدد الشهور مش صح"
   },
   "programs": {
     "title": "برامج الولاء",

@@ -79,6 +79,36 @@ function PlanFields({ prefix, plan, currencies, featuredValue, platform }: { pre
       </div>
 
       <div className="grid grid-cols-2 gap-3">
+        {currencies.map((currency) => (
+          <div className="field" key={`intro_${currency}`}>
+            <Label htmlFor={id(`intro_price_${currency}`)}>{t('planIntroPrice', { currency })}</Label>
+            <Input
+              id={id(`intro_price_${currency}`)}
+              name={id(`intro_price_${currency}`)}
+              dir="ltr"
+              inputMode="decimal"
+              defaultValue={plan.intro_prices?.[currency] ?? ''}
+              placeholder={t('planNoIntro')}
+              className="num"
+            />
+          </div>
+        ))}
+        <div className="field">
+          <Label htmlFor={id('intro_months')}>{t('planIntroMonths')}</Label>
+          <Input
+            id={id('intro_months')}
+            name={id('intro_months')}
+            dir="ltr"
+            inputMode="numeric"
+            defaultValue={plan.intro_months ? String(plan.intro_months) : ''}
+            placeholder="0"
+            className="num"
+          />
+        </div>
+      </div>
+      <p className="hint-text">{t('planIntroHint')}</p>
+
+      <div className="grid grid-cols-2 gap-3">
         <div className="field flex flex-col">
           <span className="text-sm font-medium">{t('planTrial')}</span>
           {/* the trial is set on its own page; kept here as it is */}

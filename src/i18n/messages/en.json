@@ -1392,7 +1392,12 @@
     "paymobSwitchOn": "Switch on online payment with Paymob",
     "paymobSwitchOff": "Switch Paymob off and go back to paying by hand",
     "paymob_switched_on": "Online payment with Paymob is on.",
-    "paymob_switched_off": "Paymob is off. Subscriptions are paid by hand through payment requests."
+    "paymob_switched_off": "Paymob is off. Subscriptions are paid by hand through payment requests.",
+    "planIntroPrice": "Intro price ({currency})",
+    "planIntroMonths": "Intro months",
+    "planNoIntro": "no intro",
+    "planIntroHint": "Leave the price empty for no offer. The months you type are charged at the intro price, then the normal price. A shop that already paid never gets the intro again.",
+    "planErrIntro": "The intro price or the number of months is not valid"
   },
   "programs": {
     "title": "Loyalty programs",

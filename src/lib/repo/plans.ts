@@ -47,6 +47,10 @@ export type PlanAdminInput = {
   customer_limit: number | null;
   /** null = follow the platform trial, 0 = no trial, n = n days */
   trial_days: number | null;
+  /** the first-months price per currency; null = no intro for that currency */
+  intro_prices: Record<string, number | null>;
+  /** how many months the intro price covers; 0 = no intro */
+  intro_months: number;
   is_featured: boolean;
   features: string[];
   sort_order: number;
@@ -66,20 +70,35 @@ export async function listPlansAdmin(currencies: string[]): Promise<PlanAdminRow
     `select p.*, (select count(*) from subscriptions s where s.plan_id = p.id) as subscribers
        from plans p order by p.sort_order asc, p.id asc`
   );
-  const priceRows = await all<Record<string, unknown>>('select plan_id, currency, price from plan_prices');
+  const priceRows = await all<Record<string, unknown>>(
+    'select plan_id, currency, price, intro_price, intro_months from plan_prices'
+  );
 
   const byPlan = new Map<string, Record<string, number | null>>();
+  const introByPlan = new Map<string, Record<string, number | null>>();
+  const monthsByPlan = new Map<string, number>();
   for (const row of priceRows) {
     const planId = String(row.plan_id);
+    const code = String(row.currency).toUpperCase();
     const bucket = byPlan.get(planId) ?? {};
-    bucket[String(row.currency).toUpperCase()] = Number(row.price);
+    bucket[code] = Number(row.price);
     byPlan.set(planId, bucket);
+    const introBucket = introByPlan.get(planId) ?? {};
+    introBucket[code] = row.intro_price === null || row.intro_price === undefined ? null : Number(row.intro_price);
+    introByPlan.set(planId, introBucket);
+    const months = Number(row.intro_months ?? 0);
+    if (months > 0) monthsByPlan.set(planId, months);
   }
 
   return rows.map((row) => {
     const stored = byPlan.get(String(row.id)) ?? {};
+    const storedIntro = introByPlan.get(String(row.id)) ?? {};
     const prices: Record<string, number | null> = {};
-    for (const currency of currencies) prices[currency.toUpperCase()] = stored[currency.toUpperCase()] ?? null;
+    const introPrices: Record<string, number | null> = {};
+    for (const currency of currencies) {
+      prices[currency.toUpperCase()] = stored[currency.toUpperCase()] ?? null;
+      introPrices[currency.toUpperCase()] = storedIntro[currency.toUpperCase()] ?? null;
+    }
     let features: string[] = [];
     try {
       const parsed = JSON.parse(String(row.features ?? '[]'));
@@ -104,6 +123,8 @@ export async function listPlansAdmin(currencies: string[]): Promise<PlanAdminRow
       sort_order: Number(row.sort_order ?? 0),
       is_active: bool(row.is_active),
       prices,
+      intro_prices: introPrices,
+      intro_months: monthsByPlan.get(String(row.id)) ?? 0,
       subscribers: Number(row.subscribers ?? 0),
     };
   });
@@ -168,8 +189,16 @@ export async function savePlansAdmin(plans: PlanAdminInput[], currencies: string
         });
       } else {
         statements.push({
-          sql: 'insert into plan_prices (plan_id, currency, price) values (?, ?, ?) on conflict (plan_id, currency) do update set price = excluded.price',
-          params: [plan.id, entry.code, entry.value],
+          sql: `insert into plan_prices (plan_id, currency, price, intro_price, intro_months) values (?, ?, ?, ?, ?)
+                on conflict (plan_id, currency) do update set price = excluded.price,
+                  intro_price = excluded.intro_price, intro_months = excluded.intro_months`,
+          params: [
+            plan.id,
+            entry.code,
+            entry.value,
+            plan.intro_prices?.[entry.code] ?? null,
+            plan.intro_months > 0 ? plan.intro_months : 0,
+          ],
         });
       }
     }

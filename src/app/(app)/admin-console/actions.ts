@@ -225,11 +225,18 @@ function readPlan(formData: FormData, prefix: string, isNew: boolean): ReadPlan 
   if (features.some((item) => !/^[a-z0-9_]+$/.test(item))) return { ok: false, error: 'admin.planErrFeatures' };
 
   const prices: Record<string, number | null> = {};
+  const introPrices: Record<string, number | null> = {};
   for (const currency of PLAN_CURRENCIES) {
     const parsed = parsePrice(field(`price_${currency}`));
     if (!parsed.ok) return { ok: false, error: 'admin.planErrPrice' };
     prices[currency] = parsed.value;
+    const intro = parsePrice(field(`intro_price_${currency}`));
+    if (!intro.ok) return { ok: false, error: 'admin.planErrIntro' };
+    introPrices[currency] = intro.value;
   }
+  const monthsRaw = field('intro_months').trim();
+  const introMonths = monthsRaw ? Number(monthsRaw) : 0;
+  if (!Number.isInteger(introMonths) || introMonths < 0 || introMonths > 24) return { ok: false, error: 'admin.planErrIntro' };
 
   return {
     ok: true,
@@ -249,6 +256,8 @@ function readPlan(formData: FormData, prefix: string, isNew: boolean): ReadPlan 
       // a new plan starts shown
       is_active: isNew || formData.get(`${prefix}active`) !== null,
       prices,
+      intro_prices: introPrices,
+      intro_months: introMonths,
     },
   };
 }
