@@ -112,8 +112,7 @@
     "deploymentEnabled": {
       "*": false,
       "**": false,
-      "main": true,
-      "fix/landing-page": true
+      "main": true
     }
   }
 }
