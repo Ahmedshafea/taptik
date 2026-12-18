@@ -378,6 +378,10 @@ export default async function AdminSettingsPage({
                     <span className="text-xs font-medium">{t('contactEmail')}</span>
                     <input name="contact_email" dir="ltr" type="email" defaultValue={contact.email} className="h-9 rounded-md border bg-background px-3 text-sm" />
                   </label>
+                  <label className="field flex flex-col">
+                    <span className="text-xs font-medium">{t('contactWhatsapp')}</span>
+                    <input name="contact_whatsapp" dir="ltr" inputMode="tel" defaultValue={contact.whatsapp} placeholder="01284887431" className="h-9 rounded-md border bg-background px-3 text-sm" />
+                  </label>
                   <div className="sm:col-span-3">
                     <button type="submit" className="h-9 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">{t('save')}</button>
                   </div>

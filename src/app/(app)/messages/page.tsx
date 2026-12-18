@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { requireRole } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
-import { walletLive } from '@/lib/wallet/config';
+import { walletLive, getWalletState } from '@/lib/wallet/config';
 import { pushConfigured } from '@/lib/push';
 import {
   BODY_MAX,
@@ -48,6 +48,10 @@ export default async function MessagesPage({
   // messages go out by Wallet (once it's live), by the card's notifications, or both
   const live = await walletLive();
   const canSend = live || pushConfigured();
+  // the shop should never be told "nothing can be sent" without being told why: two
+  // different things stop it, and they need two different fixes
+  const wallet = await getWalletState();
+  const offReason = canSend ? null : !wallet.configured ? t('whyNoWallet') : t('whyWalletButtonOff');
   // until Google Wallet is live the page speaks of notifications only
   const w = (key: 'subtitle' | 'needWallet' | 'noRecipients' | 'winbackHint' | 'winbackAwayNow' | 'winbackWaitsWallet' | 'planFeature' | 'rule', values?: Record<string, string | number>) =>
     live ? t(key, values) : t(`${key}NoWallet`, values);
@@ -90,7 +94,8 @@ export default async function MessagesPage({
 
       {!canSend ? (
         <div data-testid="wallet-off" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900">
-          {w('needWallet')}
+          <p className="font-medium">{offReason}</p>
+          <p className="mt-1 text-xs">{w('needWallet')}</p>
         </div>
       ) : (
         <>
@@ -173,7 +178,7 @@ export default async function MessagesPage({
               <Textarea name="winback_body" maxLength={BODY_MAX} rows={2} defaultValue={winback.body} required className="mt-1" />
             </label>
             <p className="num text-xs text-muted-foreground" data-testid="winback-away">{w('winbackAwayNow', { n: awayNow, days: winback.days })}</p>
-            {!canSend ? <p className="text-xs text-amber-800">{w('winbackWaitsWallet')}</p> : null}
+            {!canSend ? <p className="text-xs text-amber-800">{t('winbackNotSending')}</p> : null}
             <Button type="submit">{t('winbackSave')}</Button>
           </form>
         </CardContent>
@@ -199,6 +204,11 @@ export default async function MessagesPage({
                   {c.notify ? '' : ` · ${t('noNotify')}`}
                   {c.audience_days ? ` · ${t('awayTag', { days: c.audience_days })}` : ''}
                 </p>
+                {c.failed > 0 && c.last_error ? (
+                  <p dir="ltr" className="mt-1 rounded bg-red-50 px-2 py-1 text-[11px] leading-relaxed text-red-900">
+                    {t('lastError', { error: c.last_error })}
+                  </p>
+                ) : null}
               </div>
             ))}
           </CardContent>

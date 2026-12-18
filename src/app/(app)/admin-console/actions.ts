@@ -468,10 +468,13 @@ export async function saveContactAction(formData: FormData): Promise<void> {
   const address = String(formData.get('contact_address') ?? '').trim().slice(0, 200);
   const phoneRaw = String(formData.get('contact_phone') ?? '').trim();
   const emailRaw = String(formData.get('contact_email') ?? '').trim();
+  const whatsappRaw = String(formData.get('contact_whatsapp') ?? '').trim();
   const phone = phoneRaw ? normalisePhone(phoneRaw) : '';
   const email = emailRaw ? normaliseEmail(emailRaw) : '';
+  const whatsapp = whatsappRaw ? normalisePhone(whatsappRaw) : '';
   if (phoneRaw && !phone) redirect('/admin-console/settings?tab=identity&contact=bad_phone');
   if (emailRaw && !email) redirect('/admin-console/settings?tab=identity&contact=bad_email');
+  if (whatsappRaw && !whatsapp) redirect('/admin-console/settings?tab=identity&contact=bad_phone');
 
   const save = async (key: string, label: string, value: string) => {
     if (!value) await deletePlatformSetting(key);
@@ -480,6 +483,7 @@ export async function saveContactAction(formData: FormData): Promise<void> {
   await save(CONTACT_KEYS.address, CONTACT_LABELS.address, address);
   await save(CONTACT_KEYS.phone, CONTACT_LABELS.phone, phone ?? '');
   await save(CONTACT_KEYS.email, CONTACT_LABELS.email, email ?? '');
+  await save(CONTACT_KEYS.whatsapp, CONTACT_LABELS.whatsapp, whatsapp ?? '');
 
   await logAdmin({ admin: { id: user.id, email: user.email }, action: 'contact_details' });
   revalidatePath('/admin-console', 'layout');

@@ -365,12 +365,17 @@ export async function listCampaigns(merchantId: string, limit = 10) {
     sent: number;
     failed: number;
     queued: number;
+    /** why the last card that failed did: Google's own words, so the shop sees the reason, not a count */
+    last_error: string | null;
   }>(
     `select m.id, m.header, m.body, m.notify, m.created_at, m.kind, m.audience_days,
             (select count(*) from wallet_message_deliveries d where d.message_id = m.id) as total,
             (select count(*) from wallet_message_deliveries d where d.message_id = m.id and d.status = 'sent') as sent,
             (select count(*) from wallet_message_deliveries d where d.message_id = m.id and d.status = 'failed') as failed,
-            (select count(*) from wallet_message_deliveries d where d.message_id = m.id and d.status = 'queued') as queued
+            (select count(*) from wallet_message_deliveries d where d.message_id = m.id and d.status = 'queued') as queued,
+            (select d.last_error from wallet_message_deliveries d
+              where d.message_id = m.id and d.status = 'failed' and d.last_error is not null
+              order by d.updated_at desc limit 1) as last_error
      from wallet_messages m where m.merchant_id = ? order by m.created_at desc limit ?`,
     [merchantId, limit]
   );

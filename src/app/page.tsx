@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Check } from 'lucide-react';
 import { currentUser, homeForStaff } from '@/lib/auth';
-import { getStaffByUserId } from '@/lib/repo';
+import { getStaffByUserId, getPublicMenu } from '@/lib/repo';
 import { listPlans, planLabel, planTagline } from '@/lib/billing/entitlements';
 import { getLandingTexts } from '@/lib/landing-content';
 import { trialTexts } from '@/lib/trial-copy';
@@ -13,6 +13,9 @@ import LocaleSwitcher from '@/components/locale-switcher';
 import { BrandLogo } from '@/components/brand-logo';
 import { productTagline } from '@/lib/product';
 import { ContactDetails, LegalLinks, TaxNumber } from '@/components/legal-footer';
+import { getContact, contactWhatsappHref } from '@/lib/contact';
+import { LandingMenu } from '@/components/landing-menu';
+import { WhatsAppIcon } from '@/components/whatsapp-icon';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +33,14 @@ const STEPS = [
   { key: 'receive', img: 'order-track' },
 ] as const;
 const FAQS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6'] as const;
+
+/**
+ * The menu the home page offers as a live example: a real restaurant's page, not a
+ * picture of one. A visitor taps it and sees exactly what a guest sees. It only
+ * renders when that menu actually loads, so a renamed or deleted example can never
+ * leave a dead link in the hero.
+ */
+const DEMO_MENU_SLUG = 'zaytoun';
 
 /**
  * A phone with a real screenshot inside. Screens are 600×1298.
@@ -67,6 +78,9 @@ export default async function LandingPage() {
   const locale = await getLocale();
   const plans = await listPlans();
   const texts = await getLandingTexts(locale);
+  const [demoMenu, contact] = await Promise.all([getPublicMenu(DEMO_MENU_SLUG), getContact()]);
+  const demoHref = demoMenu ? `/m/${encodeURIComponent(demoMenu.branch.menu_slug)}` : null;
+  const whatsappHref = contactWhatsappHref(contact.whatsapp) || null;
   const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
   const tagline = await productTagline(locale);
 
@@ -107,6 +121,18 @@ export default async function LandingPage() {
           </nav>
           <div className="flex items-center gap-2">
             <LocaleSwitcher />
+            {whatsappHref ? (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                data-testid="header-whatsapp"
+                className="hidden items-center gap-2 rounded-lg border border-[#cfdcd9] px-3 py-2 text-sm font-semibold text-[#0f5c4d] hover:bg-[#f4f8f7] md:inline-flex"
+              >
+                <WhatsAppIcon className="h-4 w-4 text-[#25D366]" />
+                {t('nav.whatsapp')}
+              </a>
+            ) : null}
             {user ? (
               <>
                 <span
@@ -133,6 +159,22 @@ export default async function LandingPage() {
                 </Link>
               </>
             )}
+            <LandingMenu
+              links={[
+                { href: '#how', label: t('nav.how') },
+                { href: '#pricing', label: t('nav.pricing') },
+                { href: '#faq', label: t('nav.faq') },
+              ]}
+              account={
+                user
+                  ? { href: homeHref, label: !staff ? t('nav.start') : staff.is_platform_admin ? tNav('admin') : tNav('dashboard') }
+                  : { href: '/login', label: t('nav.login') }
+              }
+              whatsapp={whatsappHref}
+              openLabel={t('menu.open')}
+              closeLabel={t('menu.close')}
+              whatsappLabel={t('nav.whatsapp')}
+            />
           </div>
         </div>
       </header>
@@ -152,6 +194,16 @@ export default async function LandingPage() {
                 {t('hero.ctaSecondary')}
               </a>
             </div>
+            {demoHref ? (
+              <Link
+                href={demoHref}
+                data-testid="hero-demo"
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0f5c4d] underline underline-offset-4 hover:text-[#0b2e2b]"
+              >
+                {t('hero.demoLink')}
+                <span aria-hidden>←</span>
+              </Link>
+            ) : null}
             <p className="text-sm text-[#5b6b68]">{heroNote}</p>
           </div>
 
@@ -200,10 +252,37 @@ export default async function LandingPage() {
                     {t(`how.${step.key}.title`)}
                   </p>
                   <p className="mt-2 text-[15px] leading-relaxed text-[#4a5b58]">{t(`how.${step.key}.text`)}</p>
+                  {index === 0 && demoHref ? (
+                    <Link href={demoHref} className="mt-2 inline-block text-sm font-bold text-primary underline underline-offset-4">
+                      {t('how.seeExample')}
+                    </Link>
+                  ) : null}
                 </div>
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* Done-for-you: the offer the ads make, in the place where it convinces */}
+      <section className="border-t border-[#e3ecea] bg-[#0b2e2b] text-white" data-testid="done-for-you">
+        <div className="mx-auto grid max-w-6xl items-center gap-6 px-5 py-14 md:grid-cols-[1.5fr_1fr]">
+          <div>
+            <h2 className="text-2xl font-black leading-tight md:text-3xl">{t('offer.title')}</h2>
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-[#cfe3df]">{t('offer.text')}</p>
+          </div>
+          {whatsappHref ? (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="offer-whatsapp"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-base font-bold text-[#0b2e2b] hover:bg-[#f3f8f7] md:justify-self-end"
+            >
+              <WhatsAppIcon className="h-5 w-5 text-[#25D366]" />
+              {t('offer.cta')}
+            </a>
+          ) : null}
         </div>
       </section>
 
@@ -276,6 +355,20 @@ export default async function LandingPage() {
               </details>
             ))}
           </div>
+          {whatsappHref ? (
+            <p className="mt-6 text-sm text-[#5b6b68]">
+              {t('faq.contactLead')}{' '}
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                data-testid="faq-whatsapp"
+                className="font-bold text-[#0f5c4d] underline underline-offset-4 hover:text-[#0b2e2b]"
+              >
+                {t('faq.contactLink')}
+              </a>
+            </p>
+          ) : null}
         </div>
       </section>
 
@@ -312,6 +405,20 @@ export default async function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* The phone header cannot hold a WhatsApp button next to the logo, so it floats */}
+      {whatsappHref ? (
+        <a
+          href={whatsappHref}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={t('nav.whatsapp')}
+          data-testid="float-whatsapp"
+          className="fixed bottom-4 end-4 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg ring-4 ring-white/60 md:hidden"
+        >
+          <WhatsAppIcon className="h-7 w-7" />
+        </a>
+      ) : null}
     </div>
   );
 }

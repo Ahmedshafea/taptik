@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { contactPhoneHref, getContact, TAX_REGISTRATION_NUMBER } from '@/lib/contact';
+import { contactPhoneHref, contactWhatsappHref, getContact, TAX_REGISTRATION_NUMBER } from '@/lib/contact';
 
 /** One click to each legal page, from the landing footer, the app and the pages themselves. */
 export async function LegalLinks({ className = '' }: { className?: string }) {
@@ -50,6 +50,14 @@ export async function ContactDetails({ className = '' }: { className?: string })
           {contact.phone}
         </a>
       </p>
+      {contactWhatsappHref(contact.whatsapp) ? (
+        <p>
+          {t('whatsapp')}:{' '}
+          <a href={contactWhatsappHref(contact.whatsapp)} target="_blank" rel="noreferrer" dir="ltr" className="hover:underline">
+            {contact.whatsapp}
+          </a>
+        </p>
+      ) : null}
       <p>
         {t('email')}:{' '}
         <a href={`mailto:${contact.email}`} dir="ltr" className="hover:underline">

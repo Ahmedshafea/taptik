@@ -1098,6 +1098,7 @@
     "contactAddress": "Address",
     "contactPhone": "Phone",
     "contactEmail": "Email",
+    "contactWhatsapp": "WhatsApp (home page)",
     "contactSaved": "Contact details saved.",
     "contactBadPhone": "That phone number is not valid. Use an Egyptian mobile such as 01228160348.",
     "contactBadEmail": "That email address is not valid.",
@@ -1683,7 +1684,11 @@
     "winbackAwayNowNoWallet": "{n} guests with notifications on haven't come in {days} days.",
     "winbackWaitsWalletNoWallet": "The message is ready and starts going out once notifications are on.",
     "planFeatureNoWallet": "Guest messages are not in your current plan. Upgrade from the subscription page.",
-    "ruleNoWallet": "So guests aren't bothered: a limited number of messages every 24 hours."
+    "ruleNoWallet": "So guests aren't bothered: a limited number of messages every 24 hours.",
+    "whyNoWallet": "Google Wallet is not connected, so there is no pass to deliver a message to and no card for a customer to save. Connect it in the admin console first.",
+    "whyWalletButtonOff": "Google Wallet is connected, but the \"Add to Google Wallet\" button is still switched off for customers, so nobody has the card in their wallet. Switch it on in the admin console.",
+    "lastError": "Last error: {error}",
+    "winbackNotSending": "This is switched on, but nothing will be sent until delivery above works."
   },
   "billing": {
     "title": "Plan & billing",
@@ -1859,7 +1864,8 @@
       "pricing": "Prices",
       "faq": "FAQ",
       "login": "Log in",
-      "start": "Sign up"
+      "start": "Sign up",
+      "whatsapp": "WhatsApp"
     },
     "hero": {
       "eyebrow": "For restaurants and cafés in Egypt",
@@ -1872,7 +1878,8 @@
       "ctaTrial": "Try {n} days free",
       "noteTrial": "A {n}-day free trial on the plan you pick, no card needed.",
       "ctaTrialAny": "Start your free trial",
-      "noteTrialSome": "Some plans come with a free trial, shown under each plan."
+      "noteTrialSome": "Some plans come with a free trial, shown under each plan.",
+      "demoLink": "See a live restaurant menu on TapTik"
     },
     "alt": {
       "menuClassic": "Menu in the Classic design",
@@ -1924,7 +1931,9 @@
       "q6": {
         "q": "How do I subscribe?",
         "a": "Sign up and set up your menu, then transfer the plan price by InstaPay or Vodafone Cash and message us on WhatsApp; we activate it the same day."
-      }
+      },
+      "contactLead": "Still have a question?",
+      "contactLink": "Message us on WhatsApp"
     },
     "closing": {
       "title": "Set up your restaurant menu today",
@@ -1942,7 +1951,8 @@
       "phone": "Phone",
       "email": "Email",
       "emailNotSet": "to be set before launch",
-      "taxNumber": "Tax registration number"
+      "taxNumber": "Tax registration number",
+      "whatsapp": "WhatsApp"
     },
     "how": {
       "title": "Just 3 steps",
@@ -1958,7 +1968,17 @@
       "receive": {
         "title": "The order reaches you",
         "text": "It shows up on your orders screen at once, and the guest follows it until it is ready or delivered."
-      }
+      },
+      "seeExample": "See a live example"
+    },
+    "offer": {
+      "title": "Don't have time to build the menu yourself?",
+      "text": "Send us your menu as it is: a photo, a PDF or a link. We set it up for you on TapTik, sections, items, prices and photos. You get a ready menu with a link and a QR code, and you can change anything yourself afterwards.",
+      "cta": "Send your menu on WhatsApp"
+    },
+    "menu": {
+      "open": "Menu",
+      "close": "Close"
     }
   },
   "menu": {
