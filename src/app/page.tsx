@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { currentUser, homeForStaff } from '@/lib/auth';
 import { getStaffByUserId, getPublicMenu } from '@/lib/repo';
 import { listPlans, planLabel, planTagline } from '@/lib/billing/entitlements';
+import { planIntroFor } from '@/lib/repo/plans';
 import { getLandingTexts } from '@/lib/landing-content';
 import { trialTexts } from '@/lib/trial-copy';
 import { resolveTrialDays } from '@/lib/billing/trial';
@@ -115,6 +116,8 @@ export default async function LandingPage() {
   const demoHref = demoMenu ? `/m/${encodeURIComponent(demoMenu.branch.menu_slug)}` : null;
   const whatsappHref = contactWhatsappHref(contact.whatsapp) || null;
   const pointsByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planPoints(plan)] as const)));
+  // an intro price per plan, shown as «first N months, then the full price»
+  const introByPlan = new Map(await Promise.all(plans.map(async (plan) => [plan.id, await planIntroFor(plan.id, plan.currency)] as const)));
   const tagline = await productTagline(locale);
 
   // the trial comes from the platform setting and each plan's override; the wording
@@ -356,6 +359,7 @@ export default async function LandingPage() {
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {plans.map((plan) => {
               const featured = plan.is_featured;
+              const intro = introByPlan.get(plan.id) ?? null;
               const points = (pointsByPlan.get(plan.id) ?? []).filter((point) => !UNDELIVERED.some((pattern) => pattern.test(point)));
               return (
                 <div
@@ -369,10 +373,22 @@ export default async function LandingPage() {
                   ) : null}
                   <p className="text-base font-extrabold">{planLabel(plan, locale)}</p>
                   <p className={`text-sm ${featured ? 'text-[#9dbcb6]' : 'text-[#5b6b68]'}`}>{planTagline(plan, locale)}</p>
-                  <p className="mt-5 flex items-baseline gap-1.5">
-                    <span className="text-4xl font-black" dir="ltr">{plan.price}</span>
-                    <span className={`text-sm font-semibold ${featured ? 'text-[#9dbcb6]' : 'text-[#5b6b68]'}`}>{t('pricing.perMonth')}</span>
-                  </p>
+                  {intro ? (
+                    <>
+                      <p className="mt-5 flex items-baseline gap-1.5">
+                        <span className="text-4xl font-black" dir="ltr">{intro.price}</span>
+                        <span className={`text-sm font-semibold ${featured ? 'text-[#9dbcb6]' : 'text-[#5b6b68]'}`}>{t('pricing.perMonth')}</span>
+                      </p>
+                      <p className={`mt-1 text-xs font-bold ${featured ? 'text-[#f2b632]' : 'text-primary'}`}>
+                        {t('pricing.introThen', { months: intro.months, price: plan.price })}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-5 flex items-baseline gap-1.5">
+                      <span className="text-4xl font-black" dir="ltr">{plan.price}</span>
+                      <span className={`text-sm font-semibold ${featured ? 'text-[#9dbcb6]' : 'text-[#5b6b68]'}`}>{t('pricing.perMonth')}</span>
+                    </p>
+                  )}
                   <ul className="mt-5 flex-1 space-y-2.5 text-sm">
                     {points.map((point) => (
                       <li key={point} className="flex items-start gap-2">

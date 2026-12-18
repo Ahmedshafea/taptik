@@ -14,6 +14,24 @@ export async function planPriceMap(currency: string): Promise<Map<string, number
   return new Map(plans.map((plan) => [String(plan.id), byId.get(String(plan.id)) ?? null]));
 }
 
+export interface PlanIntro {
+  /** the price of one month during the intro */
+  price: number;
+  /** how many months the intro price covers */
+  months: number;
+}
+
+/** The intro price a plan sells its first months at, or null when it has none. */
+export async function planIntroFor(planId: string, currency: string): Promise<PlanIntro | null> {
+  const row = await one<{ intro_price: number | null; intro_months: number | null }>(
+    'select intro_price, intro_months from plan_prices where plan_id = ? and currency = ?',
+    [planId, currency.toUpperCase()]
+  );
+  const months = Number(row?.intro_months ?? 0);
+  if (!row || row.intro_price === null || !(months > 0)) return null;
+  return { price: Number(row.intro_price), months };
+}
+
 /* ------------------------------------------------------- platform plans */
 
 export type PlanAdminInput = {

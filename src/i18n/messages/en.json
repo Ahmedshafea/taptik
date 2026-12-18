@@ -1908,7 +1908,8 @@
         "loyalty": "No limits at all"
       },
       "noteTrial": "Every plan starts with a free {n}-day trial. After that, pay by transfer (InstaPay or Vodafone Cash). No commission on orders, no contract.",
-      "popular": "Most popular"
+      "popular": "Most popular",
+      "introThen": "First {months} months, then {price} EGP/month"
     },
     "faq": {
       "title": "Worth knowing before you subscribe",

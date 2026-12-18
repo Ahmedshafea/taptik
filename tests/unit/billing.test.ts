@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { noticeState, reminderStage } from '@/lib/billing/renewals';
-import { upgradeQuote } from '@/lib/billing/service';
+import { introForShop, upgradeQuote } from '@/lib/billing/service';
 
 const DAY = 86_400_000;
 const rules = { reminderDays: [7, 3, 1], afterReminderDays: [1, 4, 7], graceDays: 7 };
@@ -62,5 +62,28 @@ describe('upgradeQuote: what a dearer plan costs mid-period', () => {
     expect(upgradeQuote(sub(500), 300, now.getTime())).toBeNull();
     expect(upgradeQuote({ ...sub(300), current_period_end: at(-1) }, 500, now.getTime())).toBeNull();
     expect(upgradeQuote({ ...sub(300), status: 'trialing' as const }, 500, now.getTime())).toBeNull();
+  });
+});
+
+describe('introForShop: who pays the intro price', () => {
+  const intro = { price: 149, months: 3 };
+  const trial = { status: 'trialing', intro_ends_at: null };
+
+  it('a trial shop gets the intro, once', () => {
+    expect(introForShop(trial, intro, 249)).toEqual(intro);
+    expect(introForShop(null, intro, 249)).toEqual(intro);
+  });
+
+  it('a shop already paying full price does not', () => {
+    expect(introForShop({ status: 'active', intro_ends_at: null }, intro, 249)).toBeNull();
+    expect(introForShop({ status: 'past_due', intro_ends_at: null }, intro, 249)).toBeNull();
+    expect(introForShop({ status: 'trialing', intro_ends_at: '2027-01-01T00:00:00.000Z' }, intro, 249)).toBeNull();
+  });
+
+  it('no intro, or one that is not cheaper, means the full price', () => {
+    expect(introForShop(trial, null, 249)).toBeNull();
+    expect(introForShop(trial, { price: 249, months: 3 }, 249)).toBeNull();
+    expect(introForShop(trial, { price: 300, months: 3 }, 249)).toBeNull();
+    expect(introForShop(trial, { price: 149, months: 0 }, 249)).toBeNull();
   });
 });

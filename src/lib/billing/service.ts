@@ -1,4 +1,5 @@
 import { all, newId, nowIso, one, run, write } from '../db';
+import { planIntroFor } from '../repo/plans';
 import { deliverMail } from '../email';
 import { getAppBaseUrl } from '../repo';
 import { DAY_MS, getEntitlement, PERIOD_DAYS } from './entitlements';
@@ -30,6 +31,9 @@ export interface SubscriptionRow {
   status: 'pending' | 'trialing' | 'active' | 'past_due' | 'canceled';
   price_per_month: number;
   custom_price: number | null;
+  /** when the intro price stops; null = never had one, or already paying full price */
+  intro_ends_at: string | null;
+  intro_price: number | null;
   currency: string;
   trial_ends_at: string | null;
   current_period_start: string;
@@ -57,6 +61,7 @@ export interface PaymentRow {
   kind: string;
   provider: 'paymob' | 'test' | 'manual';
   status: 'pending' | 'paid' | 'failed';
+  intro_months: number;
   method: string | null;
   invoice_no: number | null;
   months: number | null;
@@ -81,6 +86,33 @@ export async function getPlan(planId: string): Promise<PlanLite | null> {
 /** Any plan, shown or hidden: the admin may put one shop on a plan that is no longer sold. */
 export async function getPlanAny(planId: string): Promise<PlanLite | null> {
   return one<PlanLite>('select id, name, price, currency from plans where id = ?', [planId]);
+}
+
+/**
+ * The intro offer a shop can still use: only a shop that has never paid full
+ * price (a trial, or a brand-new subscription) gets it, and only once.
+ */
+export function introForShop(
+  sub: { status: string; intro_ends_at: string | null } | null,
+  intro: { price: number; months: number } | null,
+  fullPrice: number
+): { price: number; months: number } | null {
+  // a shop that already pays full price never gets the intro again
+  if (sub && (sub.intro_ends_at || sub.status === 'active' || sub.status === 'past_due')) return null;
+  // an intro that is not cheaper than the plan is not an offer
+  if (!intro || intro.price <= 0 || intro.price >= fullPrice || intro.months <= 0) return null;
+  return intro;
+}
+
+async function introOffer(
+  merchantId: string,
+  planId: string,
+  currency: string,
+  fullPrice: number
+): Promise<{ price: number; months: number } | null> {
+  const sub = await getSubscriptionRow(merchantId);
+  const intro = await planIntroFor(planId, currency);
+  return introForShop(sub, intro, fullPrice);
 }
 
 /** The plan's price in one currency, or null when that currency has no price yet. */
@@ -136,16 +168,19 @@ export async function createCheckout(
   const price = await planPriceFor(plan.id, currency);
   // No price in the shop's currency means nothing can be charged yet.
   if (price === null || price <= 0) throw new BillingError('plan_not_priced');
-  const amountCents = upgrade ? upgrade.amountCents : Math.round(price * 100);
+  // a first checkout can be charged at the intro price; renewals and upgrades never
+  const intro = upgrade || kind !== 'checkout' ? null : await introOffer(merchantId, plan.id, currency, price);
+  const amountCents = upgrade ? upgrade.amountCents : Math.round((intro?.price ?? price) * 100);
+  const introMonths = intro?.months ?? 0;
   const id = newId();
   const reference = `sub_${id.replace(/-/g, '')}`;
   const time = nowIso();
   const provider = cfg.mode === 'live' ? 'paymob' : 'test';
 
   await run(
-    `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, note, created_at, updated_at)
-     values (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
-    [id, merchantId, plan.id, amountCents, currency, kind, provider, reference, upgrade?.note ?? null, time, time]
+    `insert into payments (id, merchant_id, plan_id, amount_cents, currency, kind, provider, status, special_reference, note, intro_months, created_at, updated_at)
+     values (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
+    [id, merchantId, plan.id, amountCents, currency, kind, provider, reference, upgrade?.note ?? null, introMonths, time, time]
   );
 
   if (cfg.mode === 'test') {
@@ -546,7 +581,12 @@ async function handleTransaction(obj: Record<string, unknown>): Promise<Callback
   const now = Date.now();
   const currentEnd = sub.status === 'trialing' ? sub.trial_ends_at ?? sub.current_period_end : sub.current_period_end;
   const startMs = currentEnd && new Date(currentEnd).getTime() > now ? new Date(currentEnd).getTime() : now;
-  const newEnd = new Date(startMs + PERIOD_DAYS * DAY_MS).toISOString();
+  // an intro payment buys several months at once, so the first renewal lands
+  // when the intro price stops, at the plan's full price
+  const months = Number(payment.intro_months ?? 0) > 0 ? Number(payment.intro_months) : 1;
+  const newEnd = new Date(startMs + PERIOD_DAYS * DAY_MS * months).toISOString();
+  const fullMonthly =
+    (await planPriceFor(plan.id, payment.currency)) ?? Number(payment.amount_cents) / 100 / months;
   const time = nowIso();
 
   await write([
@@ -558,8 +598,21 @@ async function handleTransaction(obj: Record<string, unknown>): Promise<Callback
     {
       sql: `update subscriptions set plan_id = ?, plan = ?, price_per_month = ?, currency = ?, status = 'active',
               trial_ends_at = null, current_period_start = ?, current_period_end = ?, provider = ?, provider_ref = ?,
-              renewal_notice_for = null, updated_at = ? where merchant_id = ?`,
-      params: [plan.id, plan.id, payment.amount_cents / 100, payment.currency, new Date(startMs).toISOString(), newEnd, payment.provider, txnId, time, payment.merchant_id],
+              intro_ends_at = ?, intro_price = ?, renewal_notice_for = null, updated_at = ? where merchant_id = ?`,
+      params: [
+        plan.id,
+        plan.id,
+        fullMonthly,
+        payment.currency,
+        new Date(startMs).toISOString(),
+        newEnd,
+        payment.provider,
+        txnId,
+        months > 1 ? newEnd : null,
+        months > 1 ? Number(payment.amount_cents) / 100 / months : null,
+        time,
+        payment.merchant_id,
+      ],
     },
   ]);
   return { status: 200, body: { activated: true, merchantId: payment.merchant_id, periodEnd: newEnd } };
