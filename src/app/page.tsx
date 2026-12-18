@@ -29,21 +29,21 @@ export async function generateMetadata() {
 }
 
 const STEPS = [
-  { key: 'scan', img: 'illus-scan.svg' },
-  { key: 'order', img: 'illus-choose.svg' },
-  { key: 'receive', img: 'illus-receive.svg' },
+  { key: 'scan', img: 'tile-s2a.webp' },
+  { key: 'order', img: 'tile-s2b.webp' },
+  { key: 'receive', img: 'tile-s2c.webp' },
 ] as const;
 const FEATURES = [
-  { key: 'menu', img: 'zaytoun-menu.webp', fit: 'cover' },
-  { key: 'orders', img: 'illus-orders.svg', fit: 'contain' },
-  { key: 'manage', img: 'illus-manage.svg', fit: 'contain' },
-  { key: 'loyalty', img: 'loyalty-card.svg', fit: 'cover' },
+  { key: 'menu', img: 'tile-s1a.webp' },
+  { key: 'orders', img: 'tile-s1b.webp' },
+  { key: 'manage', img: 'tile-s1c.webp' },
+  { key: 'loyalty', img: 'tile-s1d.webp' },
 ] as const;
 const AUDIENCES = [
-  { key: 'cafes', img: 'illus-cafe.svg' },
-  { key: 'restaurants', img: 'illus-restaurant.svg' },
-  { key: 'fast', img: 'illus-fast.svg' },
-  { key: 'chains', img: 'illus-chain.svg' },
+  { key: 'cafes', img: 'tile-s4a.webp' },
+  { key: 'restaurants', img: 'tile-s4c.webp' },
+  { key: 'fast', img: 'tile-s4b.webp' },
+  { key: 'chains', img: 'tile-s4d.webp' },
 ] as const;
 const FAQS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8'] as const;
 
@@ -285,7 +285,7 @@ export default async function LandingPage() {
           <div className="mt-12 grid gap-6 sm:grid-cols-2">
             {FEATURES.map((feature) => (
               <div key={feature.key} className="overflow-hidden rounded-2xl border border-[#e3ecea] bg-white">
-                <Tile src={feature.img} alt={t(`features.${feature.key}.title`)} fit={feature.fit} className="aspect-[4/3] rounded-none border-0 shadow-none" />
+                <Tile src={feature.img} alt={t(`features.${feature.key}.title`)} className="aspect-[4/3] rounded-none border-0 shadow-none" />
                 <div className="p-6">
                   <p className="text-lg font-extrabold">{t(`features.${feature.key}.title`)}</p>
                   <p className="mt-2 text-[15px] leading-relaxed text-[#4a5b58]">{t(`features.${feature.key}.text`)}</p>
@@ -416,29 +416,26 @@ export default async function LandingPage() {
 
       {/* Loyalty: the reason a guest comes back */}
       <section className="border-t border-[#e3ecea]">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 md:grid-cols-[1fr_1.3fr] md:items-start">
-          <div>
-            <p className="text-[5rem] font-black leading-none text-primary" aria-hidden>
-              {t('loyalty.big')}
-            </p>
-            <h2 className="mt-4 text-3xl font-black leading-tight md:text-4xl">{t('loyalty.title')}</h2>
-            <div className="mt-8">
-              <Tile src="loyalty-card.svg" alt={t('loyalty.title')} className="aspect-[4/5] w-[62%] max-w-[260px]" />
-            </div>
+        <div className="mx-auto max-w-6xl px-5 py-20">
+          <h2 className="max-w-3xl text-3xl font-black leading-tight md:text-4xl">{t('loyalty.title')}</h2>
+          <p className="mt-4 max-w-2xl text-lg text-[#10201e]">{t('loyalty.lead')}</p>
+          <div className="mt-10 grid gap-6 sm:grid-cols-3">
+            {(['tile-s3a.webp', 'tile-s3b.webp', 'tile-s3c.webp'] as const).map((img, index) => (
+              <div key={img} className="overflow-hidden rounded-2xl border border-[#e3ecea] bg-white">
+                <Tile src={img} alt={t(`loyalty.points.${index}` as never)} className="aspect-[4/3] rounded-none border-0 shadow-none" />
+                <p className="p-5 text-base font-bold text-[#10201e]">{t(`loyalty.points.${index}` as never)}</p>
+              </div>
+            ))}
           </div>
-          <div className="space-y-4 text-[15px] leading-relaxed text-[#4a5b58]">
-            <p className="text-lg text-[#10201e]">{t('loyalty.lead')}</p>
-            <p className="font-semibold text-[#10201e]">{t('loyalty.sub')}</p>
-            <ul className="space-y-2">
-              {[0, 1, 2, 3, 4].map((index) => (
-                <li key={index} className="flex items-start gap-2">
-                  <Check className="mt-1 h-4 w-4 shrink-0 text-primary" strokeWidth={3} />
-                  <span>{t(`loyalty.points.${index}` as never)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="pt-2 font-semibold text-[#0f5c4d]">{t('loyalty.close')}</p>
-          </div>
+          <ul className="mt-6 grid max-w-2xl gap-2 text-[15px] text-[#4a5b58] sm:grid-cols-2">
+            {[3, 4].map((index) => (
+              <li key={index} className="flex items-start gap-2">
+                <Check className="mt-1 h-4 w-4 shrink-0 text-primary" strokeWidth={3} />
+                <span>{t(`loyalty.points.${index}` as never)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 max-w-2xl text-[15px] font-semibold text-[#0f5c4d]">{t('loyalty.close')}</p>
         </div>
       </section>
 
