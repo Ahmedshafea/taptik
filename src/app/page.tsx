@@ -33,7 +33,7 @@ const STEPS = [
   { key: 'receive', img: 'illus-receive.svg' },
 ] as const;
 const FEATURES = [
-  { key: 'menu', img: 'grill-menu.webp', fit: 'cover' },
+  { key: 'menu', img: 'zaytoun-menu.webp', fit: 'cover' },
   { key: 'orders', img: 'illus-orders.svg', fit: 'contain' },
   { key: 'manage', img: 'illus-manage.svg', fit: 'contain' },
   { key: 'loyalty', img: 'card.webp', fit: 'cover' },
