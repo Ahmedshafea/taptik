@@ -266,14 +266,40 @@ export async function updateWalletPass(cardId: string): Promise<SyncResult> {
 
   // A card needs its program's class at Google first. A program saved before
   // Wallet was set up has none yet, so it is made here on the card's first push.
-  const insertWithClass = async (body: Record<string, unknown>) => {
+  // Google already holds this object (a first push that half-succeeded, a retry
+  // after the card row lost its id, or a pass saved from a JWT): the create is a
+  // no-op there and answers 409, so the object is adopted and updated instead.
+  // Otherwise the card sits in a permanent "already exists" retry loop.
+  const adoptExistingObject = async () => {
+    const patch = buildObjectPatch({
+      program: context.program,
+      card: context.card,
+      heroImageUrl: hero,
+      hadHeroImage: false,
+    });
+    await patchObject(state.config, objectId, patch);
+  };
+
+  const insertOnce = async (body: Record<string, unknown>) => {
     try {
       await insertObject(state.config, body);
+    } catch (error) {
+      if (error instanceof WalletApiError && error.status === 409) {
+        await adoptExistingObject();
+        return;
+      }
+      throw error;
+    }
+  };
+
+  const insertWithClass = async (body: Record<string, unknown>) => {
+    try {
+      await insertOnce(body);
     } catch (error) {
       if (!(error instanceof WalletApiError && error.status === 404)) throw error;
       const made = await syncProgramClass(context.card.merchant_id, context.program.id);
       if (!made.ok) throw new Error(`class for ${context.program.id}: ${made.error ?? made.skipped ?? 'not made'}`);
-      await insertObject(state.config, body);
+      await insertOnce(body);
     }
   };
 
@@ -378,6 +404,21 @@ export async function drainWalletQueue(limit = 10): Promise<DrainResult> {
   }
 
   return result;
+}
+
+/**
+ * Put the rows that ran out of attempts back in the queue, for the admin
+ * "retry now" button: a failure caused by a bug (the 409 above, for example)
+ * is worth another run once the bug is gone.
+ */
+export async function requeueFailedPasses(): Promise<number> {
+  const row = await one<{ n: number }>("select count(*) as n from wallet_sync_queue where status = 'failed'");
+  await run(
+    `update wallet_sync_queue set status = 'queued', attempts = 0, next_attempt_at = null, last_error = null, updated_at = ?
+     where status = 'failed'`,
+    [nowIso()]
+  );
+  return Number(row?.n ?? 0);
 }
 
 /** Admin summary: is it on, and what is stuck. */

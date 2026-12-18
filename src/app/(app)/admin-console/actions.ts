@@ -162,7 +162,10 @@ export async function setWalletButtonAction(formData: FormData) {
 
 export async function retryWalletNow() {
   await requirePlatformAdmin('full');
-  const { drainWalletQueue } = await import('@/lib/wallet/sync');
+  const { drainWalletQueue, requeueFailedPasses } = await import('@/lib/wallet/sync');
+  // rows that used up their attempts are put back too: a failure caused by a
+  // bug (a 409 on a pass Google already holds) clears once the bug is fixed
+  await requeueFailedPasses();
   await drainWalletQueue(25);
   revalidatePath('/admin-console', 'layout');
 }

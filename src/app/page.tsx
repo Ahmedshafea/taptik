@@ -28,21 +28,21 @@ export async function generateMetadata() {
 }
 
 const STEPS = [
-  { key: 'scan', img: 'grill-menu' },
-  { key: 'order', img: 'order-cart' },
-  { key: 'receive', img: 'orders-card' },
+  { key: 'scan', img: 'illus-scan.svg' },
+  { key: 'order', img: 'illus-choose.svg' },
+  { key: 'receive', img: 'illus-receive.svg' },
 ] as const;
 const FEATURES = [
-  { key: 'menu', img: 'grill-item' },
-  { key: 'orders', img: 'order-cart' },
-  { key: 'manage', img: 'dashboard-tile' },
-  { key: 'loyalty', img: 'card' },
+  { key: 'menu', img: 'grill-menu.webp', fit: 'cover' },
+  { key: 'orders', img: 'illus-orders.svg', fit: 'contain' },
+  { key: 'manage', img: 'illus-manage.svg', fit: 'contain' },
+  { key: 'loyalty', img: 'card.webp', fit: 'cover' },
 ] as const;
 const AUDIENCES = [
-  { key: 'cafes', img: 'menu-bakery' },
-  { key: 'restaurants', img: 'grill-menu' },
-  { key: 'fast', img: 'menu-night' },
-  { key: 'chains', img: 'menu-classic' },
+  { key: 'cafes', img: 'illus-cafe.svg' },
+  { key: 'restaurants', img: 'illus-restaurant.svg' },
+  { key: 'fast', img: 'illus-fast.svg' },
+  { key: 'chains', img: 'illus-chain.svg' },
 ] as const;
 const FAQS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8'] as const;
 
@@ -90,11 +90,11 @@ function Phone({ src, alt, className = '', eager = false }: { src: string; alt: 
  * One tile for every picture on the page: same shape, same frame, same weight, so
  * the sections read as one design. Portrait, because the product is used on a phone.
  */
-function Tile({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
+function Tile({ src, alt, fit = 'cover', className = '' }: { src: string; alt: string; fit?: 'cover' | 'contain'; className?: string }) {
   return (
     <div className={`overflow-hidden rounded-2xl border border-[#dbe6e3] bg-[#eef5f3] shadow-[0_18px_40px_-26px_rgba(8,40,36,0.55)] ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/landing/${src}.webp`} alt={alt} loading="lazy" decoding="async" className="block h-full w-full object-cover object-top" />
+      <img src={`/landing/${src}`} alt={alt} loading="lazy" decoding="async" className={`block h-full w-full ${fit === 'contain' ? 'object-contain' : 'object-cover object-top'}`} />
     </div>
   );
 }
@@ -282,7 +282,7 @@ export default async function LandingPage() {
           <div className="mt-12 grid gap-6 sm:grid-cols-2">
             {FEATURES.map((feature) => (
               <div key={feature.key} className="overflow-hidden rounded-2xl border border-[#e3ecea] bg-white">
-                <Tile src={feature.img} alt={t(`features.${feature.key}.title`)} className="aspect-[4/3] rounded-none border-0 shadow-none" />
+                <Tile src={feature.img} alt={t(`features.${feature.key}.title`)} fit={feature.fit} className="aspect-[4/3] rounded-none border-0 shadow-none" />
                 <div className="p-6">
                   <p className="text-lg font-extrabold">{t(`features.${feature.key}.title`)}</p>
                   <p className="mt-2 text-[15px] leading-relaxed text-[#4a5b58]">{t(`features.${feature.key}.text`)}</p>
@@ -302,7 +302,7 @@ export default async function LandingPage() {
           <ol className="mt-12 grid gap-10 sm:grid-cols-3">
             {STEPS.map((step, index) => (
               <li key={step.key} className="flex flex-col gap-5">
-                <Tile src={step.img} alt={t(`how.${step.key}.title`)} className="aspect-[4/5] w-full" />
+                <Tile src={step.img} alt={t(`how.${step.key}.title`)} fit="cover" className="aspect-[4/3] w-full" />
                 <div>
                   <p className="flex items-center gap-2 text-lg font-extrabold">
                     <span className="grid h-7 w-7 place-items-center rounded-full bg-[#10201e] text-sm text-white" dir="ltr">
@@ -407,7 +407,7 @@ export default async function LandingPage() {
             </p>
             <h2 className="mt-4 text-3xl font-black leading-tight md:text-4xl">{t('loyalty.title')}</h2>
             <div className="mt-8">
-              <Tile src="card" alt={t('loyalty.title')} className="aspect-[4/5] w-[62%] max-w-[260px]" />
+              <Tile src="card.webp" alt={t('loyalty.title')} className="aspect-[4/5] w-[62%] max-w-[260px]" />
             </div>
           </div>
           <div className="space-y-4 text-[15px] leading-relaxed text-[#4a5b58]">
@@ -433,7 +433,7 @@ export default async function LandingPage() {
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {AUDIENCES.map(({ key, img }) => (
               <div key={key} className="overflow-hidden rounded-2xl border border-[#d5e1de] bg-white">
-                <Tile src={img} alt={t(`audiences.${key}.title`)} className="aspect-[4/3] rounded-none border-0 shadow-none" />
+                <Tile src={img} alt={t(`audiences.${key}.title`)} fit="cover" className="aspect-[4/3] rounded-none border-0 shadow-none" />
                 <div className="p-5">
                   <p className="text-base font-extrabold">{t(`audiences.${key}.title`)}</p>
                   <p className="mt-2 text-sm leading-relaxed text-[#4a5b58]">{t(`audiences.${key}.text`)}</p>
